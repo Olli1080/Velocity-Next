@@ -124,6 +124,7 @@
     <addaction name="menuProfile_Editor"/>
     <addaction name="actionGamer_Picture_Pack_Creator"/>
     <addaction name="actionTitle_ID_Finder"/>
+    <addaction name="actionDisc_Extractor"/>
     <addaction name="actionTheme_Creator"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
@@ -295,6 +296,14 @@
   <action name="actionXenia_Save_Exporter">
    <property name="text">
     <string>Xenia Savegame Exporter</string>
+   </property>
+   <property name="iconVisibleInMenu">
+    <bool>true</bool>
+   </property>
+  </action>
+  <action name="actionDisc_Extractor">
+   <property name="text">
+    <string>Disc Extractor (Games/Content)</string>
    </property>
    <property name="iconVisibleInMenu">
     <bool>true</bool>

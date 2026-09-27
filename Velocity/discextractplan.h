@@ -1,0 +1,81 @@
+#ifndef DISCEXTRACTPLAN_H
+#define DISCEXTRACTPLAN_H
+
+// Planning logic for the disc extract wizard: decides which files of one or more
+// discs go to the Games folder, which to the Content folder, and which are skipped.
+// Deliberately free of Qt so it can be exercised from a small test harness.
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <XboxInternals/Iso/IsoDefinitions.h>
+
+namespace DiscExtract
+{
+
+enum class Target
+{
+    Games,
+    Content,
+    Skip
+};
+
+// Description: one top-level entry (file or folder) of a disc with its aggregated size
+struct TopLevelEntry
+{
+    std::string name;
+    bool isDirectory = false;
+    uint64_t fileCount = 0;
+    uint64_t totalSize = 0;
+};
+
+// Description: one file to extract; relPath is relative to the target's root folder
+// and always uses '/' separators
+struct PlannedFile
+{
+    size_t discIndex = 0;
+    XboxInternals::Iso::IsoEntry entry;
+    Target target = Target::Games;
+    std::string relPath;
+};
+
+struct Plan
+{
+    std::vector<PlannedFile> files;
+    // Entries dropped because their path would leave the target folder (e.g. "..")
+    std::vector<std::string> rejected;
+    // Files present on more than one disc for the same target path (later disc wins)
+    size_t collisions = 0;
+    uint64_t gamesBytes = 0;
+    uint64_t contentBytes = 0;
+};
+
+// Description: name of the top-level folder whose content belongs on the HDD's Content
+// folder instead of the Games folder
+inline constexpr const char *kContentFolder = "Content";
+inline constexpr const char *kSystemUpdateFolder = "$SystemUpdate";
+
+// Description: default target for a top-level entry: "Content" -> Content,
+// "$SystemUpdate" -> Skip (when skipSystemUpdate), everything else -> Games
+Target classifyTopLevel(const std::string &name, bool skipSystemUpdate);
+
+// Description: aggregate the flat entry list of a disc (IsoImage::listEntries) into its
+// top-level entries, in the order they first appear
+std::vector<TopLevelEntry> summarizeTopLevel(const std::vector<XboxInternals::Iso::IsoEntry> &entries);
+
+// Description: true if the path is a plain relative path without empty, "." or ".."
+// components, drive letters or backslashes
+bool isSafeRelativePath(const std::string &path);
+
+// Description: build the extraction plan. discs[i] is the entry list of disc i and
+// targets[i] maps each of its top-level names to a target (missing names use
+// classifyTopLevel(name, true)). Files of later discs replace files of earlier discs
+// that map to the same target path (compared case-insensitively).
+Plan buildPlan(const std::vector<std::vector<XboxInternals::Iso::IsoEntry>> &discs,
+               const std::vector<std::map<std::string, Target>> &targets);
+
+}
+
+#endif // DISCEXTRACTPLAN_H

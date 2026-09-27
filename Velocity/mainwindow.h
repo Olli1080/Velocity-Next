@@ -33,6 +33,7 @@
 #include "themecreationwizard.h"
 #include "gameadderdialog.h"
 #include "xeniasaveexportwizard.h"
+#include "discextractwizard.h"
 #include "titleidfinderdialog.h"
 #include "gamerpicturepackdialog.h"
 #include "preferencesdialog.h"
@@ -115,6 +116,8 @@ private slots:
     void on_actionGame_Adder_triggered();
 
     void on_actionXenia_Save_Exporter_triggered();
+
+    void on_actionDisc_Extractor_triggered();
 
     void on_actionGamer_Picture_Pack_Creator_triggered();
 

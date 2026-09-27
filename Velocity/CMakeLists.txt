@@ -26,6 +26,8 @@ set(SOURCES
   clustertooldialog.cpp
   creationwizard.cpp
   deviceviewer.cpp
+  discextractplan.cpp
+  discextractwizard.cpp
   dragdroptreewidget.cpp
   fatxfiledialog.cpp
   fatxpathgendialog.cpp
@@ -116,6 +118,7 @@ set(UI_FORMS
   multiprogressdialog.ui
   ytgrdialog.ui
   deviceviewer.ui
+  discextractwizard.ui
   clustertooldialog.ui
   fatxfiledialog.ui
   partitiondialog.ui

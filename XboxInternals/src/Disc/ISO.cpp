@@ -341,6 +341,20 @@ std::vector<IsoEntry> IsoImage::listEntries() const {
     return legacyEntries;
 }
 
+// Description: build a path from a std::string that holds UTF-8 (as produced by
+// QString::toStdString); on Windows the narrow fs::path constructor would decode it in the
+// ANSI code page and mangle e.g. umlauts
+static fs::path Utf8ToPath(const std::string& utf8) {
+#ifdef _WIN32
+    try {
+        return fs::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+    } catch (const std::exception&) {
+        // not valid UTF-8 - fall back to the narrow-path behavior
+    }
+#endif
+    return fs::path(utf8);
+}
+
 bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& outputDir,
                            void(*progress)(void*, uint32_t, uint32_t), void *arg) {
     if (!impl_->io) return false;
@@ -354,7 +368,7 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
     
     std::replace(fullPathStr.begin(), fullPathStr.end(), '\\', '/');
     
-    fs::path fullPath = fs::path(outputDir) / fullPathStr;
+    fs::path fullPath = Utf8ToPath(outputDir) / Utf8ToPath(fullPathStr);
     fs::path dir = fullPath.parent_path();
     
     std::error_code ec;
