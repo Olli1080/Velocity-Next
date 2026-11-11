@@ -64,6 +64,11 @@ set(SOURCES
   isodialog.cpp
   isosectordialog.cpp
   xexdialog.cpp
+  xuizdialog.cpp
+  fatxdevicenotifier.cpp
+  profileselectiondialog.cpp
+  devicecontentviewer.cpp
+  devicehelperclient.cpp
   svodvolumedescriptordialog.cpp
   stfsvolumedescriptordialog.cpp
   themecreationwizard.cpp
@@ -169,7 +174,9 @@ target_link_libraries(VelocityNext
     Qt6::Widgets
     Qt6::Network
     Qt6::Concurrent
-    XboxInternals::XboxInternals  # Use namespaced target (modern CMake); pulls in Botan::Botan transitively
+    XboxInternals::XboxInternals  # Use namespaced target (modern CMake)
+    BotanAmalgamation  # Our custom amalgamation on ALL platforms
+    device_helper_protocol  # Portable helper IPC framing
     velocity_compiler_flags  # Inherit common compile options
 )
 
