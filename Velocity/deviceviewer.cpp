@@ -3,6 +3,8 @@
 
 #include <QDebug>
 
+
+
 DeviceViewer::DeviceViewer(QStatusBar *statusBar, QList<QAction *> gpdActions,
         QList<QAction *> gameActions, QWidget *parent) :
     QDialog(parent), ui(new Ui::DeviceViewer), currentDrive(nullptr), parentEntry(nullptr),
@@ -350,10 +352,35 @@ void DeviceViewer::LoadDrives()
 
     try
     {
-        loadedDrives = FatxDriveDetection::GetAllFatxDrives();
+        std::vector<DeviceDiagnostic> diagnostics;
+        loadedDrives = FatxDriveDetection::GetAllFatxDrives(&diagnostics);
+
         if (loadedDrives.size() < 1)
         {
             statusBar->showMessage("No drives detected", 3000);
+
+            bool permissionDenied = false;
+            QString deniedPath;
+            for (const auto &diagnostic : diagnostics)
+            {
+                if (diagnostic.code == DeviceErrorCode::PermissionDenied)
+                {
+                    permissionDenied = true;
+                    deniedPath = QString::fromStdWString(diagnostic.path);
+                    break;
+                }
+            }
+
+            if (permissionDenied)
+            {
+                QMessageBox::warning(this, "Device Access Required",
+                        "Raw device access was denied" +
+                        (deniedPath.isEmpty() ? QString(".") : " for " + deniedPath + ".") +
+                        "\n\n"
+                        "Linux: run with sudo or add your user to the disk group.\n"
+                        "Windows: browsing may work read-only; writes need elevation or the helper.\n"
+                        "macOS: run with sudo.");
+            }
             return;
         }
 
