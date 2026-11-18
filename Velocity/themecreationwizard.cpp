@@ -112,7 +112,7 @@ void ThemeCreationWizard::onFinished(int status)
         theme->InjectFile(dashStyleFilePath.toStdString(), "DashStyle");
 
         // fix the package
-        theme->RebuildHashes();
+        theme->Rehash();
         QtHelpers::ResignWithKV(theme->metaData->certificate.ownerConsoleType, this,
                 [theme](const std::string &kv) { theme->Resign(kv); });
 

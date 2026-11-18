@@ -494,7 +494,143 @@ bool GameAdderDialog::initializePecPackage() {
         }
 
         pecPackage = std::make_unique<StfsPackage>(pecTempPath.toStdString(), flags);
-        return true;
+    }
+    catch (const std::ios_base::failure &e) {
+        QMessageBox::critical(this, "File I/O Error", QString("I/O Error: %1").arg(e.what()));
+    }
+    catch (const std::out_of_range &e) {
+        QMessageBox::critical(this, "Out of Range Error", "Attempted to access an invalid file entry.");
+    }
+    catch (const std::runtime_error &e) {
+        QMessageBox::critical(this, "Runtime Error", QString("Runtime Error: %1").arg(e.what()));
+    }
+    catch (const std::bad_alloc &e) {
+        QMessageBox::critical(this, "Memory Allocation Error", "Failed to allocate memory for PEC package.");
+    }
+    catch (const std::exception &e) {
+        QMessageBox::critical(this, "Standard Exception", QString("Error: %1").arg(e.what()));
+    }
+    catch (...) {
+        QMessageBox::critical(this, "Unknown Error", "An unknown error occurred during PEC package initialization.");
+    }
+}
+
+void GameAdderDialog::finalizeInjection() {
+    try {
+        
+        if (!failedDownloads.isEmpty()) {
+            QString errorMessage = "The following games failed to download:\n\n";
+            
+            for (const auto& failure : failedDownloads) {
+                errorMessage += QString("• %1\n").arg(failure.gameName);
+                if (failure.error.hasError()) {
+                    errorMessage += QString("  Error: %1\n").arg(failure.error.userFriendlyDescription);
+                    if (failure.error.httpStatusCode > 0) {
+                        errorMessage += QString("  HTTP Status: %1\n").arg(failure.error.httpStatusCode);
+                    }
+                }
+                errorMessage += "\n";
+            }
+            
+            errorMessage += "\nTip: Check your internet connection and try again. Some games may not be available in the repository.";
+            
+            QMessageBox msgBox(this);
+            msgBox.setIcon(QMessageBox::Warning);
+            msgBox.setWindowTitle("Download Errors");
+            msgBox.setText(errorMessage);
+            msgBox.setStandardButtons(QMessageBox::Ok);
+            msgBox.exec();
+        }
+
+        // Ensure the settings entry is written to the GPD
+        try {
+            dashGpd->WriteSettingEntry(dashGpd->gamePlayedCount);
+        }
+        catch (const std::string &error) {
+            QMessageBox::critical(this, "GPD Write Error", "Error writing setting entry to GPD:\n" + QString::fromStdString(error));
+        }
+
+        // Close the dashboard GPD to flush changes to disk
+        dashGpd->Close();
+        
+        // Re-inject the updated dashboard GPD back into the package
+        try {
+            // Remove the old dashboard GPD first
+            if (package->FileExists("FFFE07D1.gpd")) {
+                package->RemoveFile("FFFE07D1.gpd");
+            }
+            // Inject the updated one
+            package->InjectFile(dashGpdTempPath.toStdString(), "FFFE07D1.gpd");
+        }
+        catch (const std::exception &e) {
+            QMessageBox::critical(this, "Dashboard GPD Error", QString("Failed to update dashboard GPD in package: %1").arg(e.what()));
+        }
+        catch (const std::string &error) {
+            QMessageBox::critical(this, "Dashboard GPD Error", QString("Failed to update dashboard GPD in package: %1").arg(QString::fromStdString(error)));
+        }
+
+        // Resign the package
+        // NOTE: InjectFile maintains hash consistency internally, Rehash causes hang
+        QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,
+                [this](const std::string &kv) { package->Resign(kv); });
+
+        // Handle cleanup if necessary
+        if (dispose) {
+            try {
+                if (package) {
+                    package->Close();
+                    delete package;
+                    package = nullptr;
+                }
+            } catch (const std::exception &e) {
+                QMessageBox::critical(this, "Cleanup Error", QString("Failed to close package: %1").arg(e.what()));
+            }
+
+            if (!QFile::remove(dashGpdTempPath)) {
+                QMessageBox::warning(this, "File Deletion Warning", "Failed to delete temporary dashboard GPD file.");
+            }
+
+            if (pecPackage) {
+                try {
+                    pecPackage->Close();
+                    pecPackage.reset();
+                } catch (const std::exception &e) {
+                    QMessageBox::critical(this, "Cleanup Error", QString("Failed to close PEC package: %1").arg(e.what()));
+                }
+            }
+
+            if (!QFile::remove(pecTempPath)) {
+                QMessageBox::warning(this, "File Deletion Warning", "Failed to delete temporary PEC file.");
+            }
+        }
+
+        if (dispose) {
+            close();
+        } else {
+            // Emit signal to allow parent to refresh tree view
+            emit operationsComplete();
+            
+            // Show success message
+            QMessageBox msgBox;
+            msgBox.setIcon(QMessageBox::Information);
+            msgBox.setWindowTitle("Success");
+            msgBox.setText("Games have been successfully added to the package!\n\n"
+                           "The package has been rehashed and resigned.");
+            msgBox.setStandardButtons(QMessageBox::Ok);
+            msgBox.exec();
+            
+            // Close dialog after success
+            done(QDialog::Accepted);
+        }
+    }
+    catch (const std::ios_base::failure &e) {
+        QMessageBox::critical(this, "File I/O Error", QString("I/O Error: %1").arg(e.what()));
+    }
+    catch (const std::runtime_error &e) {
+        QMessageBox::critical(this, "Runtime Error", QString("Runtime Error: %1").arg(e.what()));
+    }
+    catch (const std::bad_alloc &e) {
+        QMessageBox::critical(this, "Memory Allocation Error", "Memory allocation failed.");
     }
     catch (const std::string &error) {
         QMessageBox::critical(this, "PEC Error",

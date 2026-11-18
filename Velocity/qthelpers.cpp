@@ -2,7 +2,7 @@
 
 #include <QFileInfo>
 
-QString QtHelpers::ByteArrayToString(u8 *buffer, u32 len, bool spacesBetween)
+QString QtHelpers::ByteArrayToString(BYTE *buffer, DWORD len, bool spacesBetween)
 {
     if (spacesBetween)
     {
@@ -83,22 +83,11 @@ std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
     else
         kvName += "D.bin";
 
-    if (!QFile::exists(QString::fromStdString(kvName)))
+    const auto isKeyvault = [](const QString &path)
     {
         const QFileInfo info(path);
-        if (!info.isFile() || !info.isReadable())
-            return false;
-
-        // Single source of truth for the accepted keyvault sizes.
-        try
-        {
-            XContentHeader::KeyvaultOffsetShift(static_cast<u64>(info.size()));
-            return true;
-        }
-        catch (...)
-        {
-            return false;
-        }
+        return info.isFile() && info.isReadable() &&
+               (info.size() == 0x4000 || info.size() == 0x4010);
     };
 
     const QString bundledKv = QString::fromStdString(kvName);
@@ -110,7 +99,7 @@ std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
         {
             QMessageBox::warning(parent, QObject::tr("Invalid KeyVault"),
                     QObject::tr("%1 exists but is not a keyvault "
-                                "(expected 0x4000 or 0x3FF0 bytes).\n\n"
+                                "(expected 0x4000 or 0x4010 bytes).\n\n"
                                 "Select a keyvault file instead.").arg(bundledKv));
         }
 
@@ -118,20 +107,21 @@ std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
         dialog.setFileMode(QFileDialog::ExistingFile);
         dialog.setViewMode(QFileDialog::Detail);
         dialog.setWindowModality(Qt::ApplicationModal);
+        dialog.setNameFilter(QObject::tr("KeyVault (*.bin);;All files (*)"));
 
-        if (dialog.exec() == QFileDialog::Accepted)
+        if (dialog.exec() != QFileDialog::Accepted || dialog.selectedFiles().isEmpty())
+            return std::string();
+
+        const QString selected = dialog.selectedFiles().at(0);
+        if (!isKeyvault(selected))
         {
             QMessageBox::critical(parent, QObject::tr("Invalid KeyVault"),
                     QObject::tr("%1 is not a keyvault "
-                                "(expected 0x4000 or 0x3FF0 bytes).").arg(selected));
+                                "(expected 0x4000 or 0x4010 bytes).").arg(selected));
             return std::string();
         }
 
-            if(files.size() > 0)
-                kvName = files.at(0).toStdString();
-        }
-        else
-            kvName = "";
+        return selected.toStdString();
     }
 
     return kvName;

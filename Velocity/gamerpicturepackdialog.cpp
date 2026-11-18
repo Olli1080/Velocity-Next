@@ -460,7 +460,7 @@ void GamerPicturePackDialog::on_btnCreatePack_clicked()
         }
 
         // fix the package
-        picturePack.RebuildHashes();
+        picturePack.Rehash();
         QtHelpers::ResignWithKV(Retail, this,
                 [&picturePack](const std::string &kv) { picturePack.Resign(kv); });
 
