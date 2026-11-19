@@ -192,7 +192,7 @@ void CreationWizard::onFinished(int status)
         package.metaData->WriteMetaData();
 
         // fix the pacakge
-        package.Rehash();
+        package.RebuildHashes();
         if (package.metaData->magic == CON)
             package.Resign(QtHelpers::GetKVPath(package.metaData->certificate.ownerConsoleType, this));
     }
