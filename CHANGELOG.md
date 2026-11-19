@@ -1,5 +1,96 @@
 # Changelog
 
+## Unreleased
+
+### 🕒 FATX
+
+- Written file timestamps match the console codec again. The FAT date/time
+  encoder used `tm_year - 4` and masked the year with `0xEF`, so years whose
+  `(year - 1980)` has bit 4 set (1996, 2028, 2030, ...) were stored and read
+  back 16 years later; it also wrote plain seconds where the kernel stores
+  two-second units. The encoder/decoder now match `FatxFatTimestampToTime` /
+  `FatxTimeToFatTimestamp` (and the identical STFS pair), verified against the
+  16547 kernel and covered by a 1980..2050 round-trip test in
+  `tests/smoke.cpp`.
+
+### 🧩 XEX
+
+- The LZX decoder takes the window size from the XEX base-file descriptor
+  instead of assuming 32 KiB. Retail 17559 `xam.xex` and `dash.xex` use a 1 MiB
+  window and 42 position slots (instead of 30); they now decompress to valid
+  PE32 images, verified byte-for-byte against an independent decoder.
+
+### 🧍 Avatar assets
+
+- Creating an avatar award package no longer fails at the final rehash. The
+  creation, theme, gamer-picture and profile wizards now use the new
+  `StfsPackage::RebuildHashes()`, which is also allowed for the LIVE/PIRS
+  packages we create ourselves; `Rehash()` keeps refusing retail LIVE/PIRS
+  content so its signature is never silently invalidated.
+- The package skeleton version now reports "both" when both asset versions are
+  injected, instead of always "Natal". The per-asset value inside the STRB is
+  unchanged and remains the value the SDK and the console validate.
+
+### 🔑 KeyVault
+
+- A failed resign no longer damages the package. The certificate, header hash
+  and signature are built in memory and only written once signing succeeds; a
+  wrong or unusable keyvault now throws with the file untouched. Previously the
+  failed resign left the rejected keyvault's empty certificate in memory, the
+  next rehash wrote it to disk, and the package could no longer be opened
+  (`STFS: Invalid console type`).
+- Cancelling the keyvault picker in the Package Viewer reports
+  "No KeyVault ... the package was not resigned" instead of announcing a
+  successful rehash.
+
+### 🔍 Device Content Viewer
+
+- The "Scanning for content..." overlay and the busy bar track their own state,
+  so opening the viewer while it is hidden or minimised no longer leaves them
+  running.
+
+## Velocity-Next v0.3.2 - 2026-11-18
+
+### 🐞 Extraction
+
+- Closing an ISO or package dialog during a copy no longer frees the device
+  under the worker. Both dialog types cancel and join their worker before
+  releasing state, refuse a second concurrent extraction, and delete
+  themselves when the worker finishes. This is the same lifetime class as #11,
+  on the ISO path.
+
+### 🔑 KeyVault
+
+- Cancelling the keyvault picker, or choosing a missing, short or foreign file,
+  no longer crashes or silently skips resigning. The resigner rejects an empty
+  path and any file that is not 0x4000/0x4010 bytes, the UI warns when nothing
+  is selected, and backend errors are shown instead of escaping the event loop.
+
+### 🛡️ Robustness
+
+- Enum values read from packages are validated at the read boundary
+  (`BaseIO::ReadEnum` / `EnumTraits`) instead of being cast, so malformed
+  headers can no longer produce out-of-range enumerators. STFS magic and
+  `MemoryIO` writes are bounds-checked as well.
+- LZX: invalid pretree deltas and code lengths above 16 are rejected; a
+  fuzzer-found out-of-bounds write in the Huffman table is fixed.
+
+### 🧱 Build
+
+- **MSVC support removed.** Windows builds use the MinGW kit only. The
+  `windows-msvc-*` presets, `cmake/msvc-toolchain.cmake`, the MSVC CI job and
+  `Velocity-Next-Windows-MSVC.zip` are gone; the remaining Windows artifact is
+  `Velocity-Next-Windows.zip`. The library's C++ ABI is compiler-family
+  specific, so an MSVC build was never linkable from MinGW consumers or the
+  reverse; a C ABI is the planned interoperability path.
+- **Qt 6.12 is the minimum.** `QT_MIN_VERSION`, the CI jobs and the Windows
+  preset now require Qt 6.12.0 (the releases are built against it).
+- **Sanitizer and fuzz gates.** CI runs an ASan/UBSan smoke target plus
+  libFuzzer targets for the LZX decoder and the XEX header parser on every push
+  and pull request.
+- CMake presets require 3.25+ (schema version 6); 3.20+ still works when
+  configuring manually.
+
 ## Velocity-Next v0.3.1 - 2026-11-18
 
 ### 📀 Disc images
