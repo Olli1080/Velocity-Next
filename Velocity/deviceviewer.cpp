@@ -110,8 +110,8 @@ DeviceViewer::~DeviceViewer()
 
 void DeviceViewer::DrawMemoryGraph()
 {
-    UINT64 totalFreeSpace = 0;
-    UINT64 totalSpace = 0;
+    u64 totalFreeSpace = 0;
+    u64 totalSpace = 0;
 
     if (!drivesLoaded)
     {
@@ -122,10 +122,10 @@ void DeviceViewer::DrawMemoryGraph()
 
     // load the partion information
     std::vector<Partition*> parts = currentDrive->GetPartitions();
-    for (DWORD i = 0; i < parts.size(); i++)
+    for (u32 i = 0; i < parts.size(); i++)
     {
         totalFreeSpace += currentDrive->GetFreeMemory(parts.at(i), updateUI);
-        totalSpace += (UINT64)parts.at(i)->clusterCount * parts.at(i)->clusterSize;
+        totalSpace += (u64)parts.at(i)->clusterCount * parts.at(i)->clusterSize;
     }
 
     if (!drivesLoaded)
@@ -1567,7 +1567,7 @@ void DeviceViewer::LoadFolderTree(QTreeWidgetItem *item)
 
         currentDrive->GetChildFileEntries(folder);
 
-        for (DWORD i = 0; i < folder->cachedFiles.size(); i++)
+        for (u32 i = 0; i < folder->cachedFiles.size(); i++)
         {
             // if it isn't a folder then don't bother loading it
             FatxFileEntry *entry = &folder->cachedFiles.at(i);
@@ -1650,7 +1650,7 @@ void DeviceViewer::GetSubFilesFATX(FatxFileEntry *parent, QList<void *> &entries
 
     currentDrive->GetChildFileEntries(parent);
 
-    for (DWORD i = 0; i < parent->cachedFiles.size(); i++)
+    for (u32 i = 0; i < parent->cachedFiles.size(); i++)
         if (parent->cachedFiles.at(i).nameLen != FATX_ENTRY_DELETED)
             GetSubFilesFATX(&parent->cachedFiles.at(i), entries);
 }

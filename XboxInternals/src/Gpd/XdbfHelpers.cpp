@@ -41,43 +41,44 @@ bool XdbfHelpers::CompareEntries(XdbfEntry a, XdbfEntry b)
         return a.id < b.type;
 }
 
-time_t XdbfHelpers::FILETIMEtoTimeT(WINFILETIME time)
+time_t XdbfHelpers::FILETIMEtoTimeT(FileTime time)
 {
-    const u64 ticks = FileTimeTicks(time);
-    if (ticks >= kUnixEpochTicks)
-        return static_cast<time_t>((ticks - kUnixEpochTicks) / kTicksPerSecond);
-
-    // Floor, so a time before 1970 does not round toward zero.
-    return -static_cast<time_t>((kUnixEpochTicks - ticks + kTicksPerSecond - 1) / kTicksPerSecond);
+    i64 ticks = (((i64)(time.highDateTime)) << 32) + time.lowDateTime;
+    return (time_t)((ticks - 116444736000000000) / 10000000);
 }
 
-unsigned int XdbfHelpers::FILETIMEtoMilliseconds(WINFILETIME time)
+unsigned int XdbfHelpers::FILETIMEtoMilliseconds(FileTime time)
 {
-    // The epoch offset is a whole number of seconds, so the remainder is the
-    // sub-second part for dates on both sides of 1970.
-    return static_cast<unsigned int>((FileTimeTicks(time) % kTicksPerSecond) / 10000);
+    /* Effectively the same as FILETIMEtoTimeT, but we're leaving
+      the milliseconds on, and stripping them out with a modulus.
+
+      TODO: Maybe just make this void with two reference parameters
+      to fill a time_t and unsigned int.
+      */
+    i64 ticks = (((i64)(time.highDateTime)) << 32) + time.lowDateTime;
+    return (unsigned int)(((ticks - 116444736000000000) / 10000) % 1000);
 }
 
-WINFILETIME XdbfHelpers::TimeTtoFILETIME(time_t time)
+FileTime XdbfHelpers::TimeTtoFILETIME(time_t time)
 {
-    WINFILETIME toReturn;
+    FileTime toReturn;
 
-    UINT64 ll = ((UINT64)(time * (UINT64)10000000)) + 116444736000000000;
-    toReturn.dwLowDateTime = (DWORD)ll;
-    toReturn.dwHighDateTime = ll >> 32;
+    u64 ll = ((u64)(time * (u64)10000000)) + 116444736000000000;
+    toReturn.lowDateTime = (u32)ll;
+    toReturn.highDateTime = ll >> 32;
     return toReturn;
 }
 
-WINFILETIME XdbfHelpers::TimeTtoFILETIME(time_t time, unsigned int millis)
+FileTime XdbfHelpers::TimeTtoFILETIME(time_t time, unsigned int millis)
 {
     // TODO: Can just have the old function call this with 0ms
     millis = millis % 1000; // make sure 0-999 ms
 
-    WINFILETIME toReturn;
+    FileTime toReturn;
 
-    UINT64 ll = ((UINT64)(time * (UINT64)10000000)) + ((UINT64)(millis * (UINT64)10000)) + 116444736000000000;
-    toReturn.dwLowDateTime = (DWORD)ll;
-    toReturn.dwHighDateTime = ll >> 32;
+    u64 ll = ((u64)(time * (u64)10000000)) + ((u64)(millis * (u64)10000)) + 116444736000000000;
+    toReturn.lowDateTime = (u32)ll;
+    toReturn.highDateTime = ll >> 32;
     return toReturn;
 }
 
@@ -124,7 +125,7 @@ string XdbfHelpers::AssetGenderToString(AssetGender gender)
     return AssetHelpers::AssetGenderToString(gender);
 }
 
-string XdbfHelpers::IDtoString(UINT64 id)
+string XdbfHelpers::IDtoString(u64 id)
 {
     switch (id)
     {

@@ -39,7 +39,9 @@ namespace Ui
 class MultiProgressDialog;
 }
 
-void updateProgress(void *form, DWORD curProgress, DWORD total);
+class QCloseEvent;
+
+void updateProgress(void *form, u32 curProgress, u32 total);
 
 // Forward declaration
 class MultiProgressDialog;
@@ -54,7 +56,7 @@ public:
     void run() override;
 
 signals:
-    void progressUpdate(int fileIndex, DWORD curProgress, DWORD total);
+    void progressUpdate(int fileIndex, u32 curProgress, u32 total);
     void fileComplete(int fileIndex);
     void extractionComplete(bool success, QString errorMessage);
     void windowTitleUpdate(QString title);
@@ -77,7 +79,7 @@ public:
     void start();
 
 private slots:
-    void onProgressUpdate(int fileIndex, DWORD curProgress, DWORD total);
+    void onProgressUpdate(int fileIndex, u32 curProgress, u32 total);
     void onFileComplete(int fileIndex);
     void onExtractionComplete(bool success, QString errorMessage);
     void onWindowTitleUpdate(QString title);
@@ -90,9 +92,9 @@ private:
     QString outDir;
     QList<void*> internalFiles;
     int fileIndex;
-    DWORD overallProgress;
-    DWORD overallProgressTotal;
-    DWORD prevProgress;
+    u32 overallProgress;
+    u32 overallProgressTotal;
+    u32 prevProgress;
     QString rootPath;
     Operation op;
     FatxFileEntry *parentEntry;
@@ -101,7 +103,7 @@ private:
 
     void operateOnNextFile();
 
-    friend void updateProgress(void *form, DWORD curProgress, DWORD total);
+    friend void updateProgress(void *form, u32 curProgress, u32 total);
     friend class ExtractionWorker;
 };
 

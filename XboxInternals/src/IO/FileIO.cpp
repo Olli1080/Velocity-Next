@@ -44,7 +44,7 @@ FileIO::FileIO(string path, bool truncate) :
     }
 }
 
-void FileIO::SetPosition(UINT64 pos, ios_base::seekdir dir)
+void FileIO::SetPosition(u64 pos, ios_base::seekdir dir)
 {
     if (readOnly)
     {
@@ -73,14 +73,14 @@ void FileIO::SetPosition(UINT64 pos, ios_base::seekdir dir)
     writeNeedsSync = false;
 }
 
-UINT64 FileIO::GetPosition()
+u64 FileIO::GetPosition()
 {
     // The get pointer is current after a read (or a fresh seek); the put pointer
     // is current after a write.
     return (readOnly || writeNeedsSync) ? fstr->tellg() : fstr->tellp();
 }
 
-UINT64 FileIO::Length()
+u64 FileIO::Length()
 {
     return length;
 }
@@ -117,7 +117,7 @@ string FileIO::GetFilePath()
     return filePath;
 }
 
-void FileIO::ReadBytes(BYTE *outBuffer, DWORD len)
+void FileIO::ReadBytes(u8 *outBuffer, u32 len)
 {
     // Reading does not move the put pointer; if a write left it elsewhere, first
     // bring the get pointer to the logical position the caller expects.
@@ -140,7 +140,7 @@ void FileIO::ReadBytes(BYTE *outBuffer, DWORD len)
     writeNeedsSync = true;
 }
 
-void FileIO::WriteBytes(BYTE *buffer, DWORD len)
+void FileIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (readOnly)
         throw string("FileIO: File was opened read-only.\n");
