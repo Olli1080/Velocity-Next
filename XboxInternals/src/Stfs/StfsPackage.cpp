@@ -1934,6 +1934,7 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     io->Write(data.data(), fileSize);
 
         fileSize = 0;
+        prevBlock = block;
 
         // update the progress if needed
         if (injectProgress != NULL)
@@ -1941,7 +1942,10 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     }
     fileIn.Close();
 
-    SetNextBlock(block, BLOCK_CHAIN_TERMINATOR);
+    // An empty file has no block 0 to link; writing the terminator here would
+    // overwrite the first block's next-block field.
+    if (prevBlock != kBlockChainTerminator)
+        SetNextBlock(prevBlock, kBlockChainTerminator);
 
     folder->fileEntries.push_back(entry);
     WriteFileListing();
@@ -2045,13 +2049,16 @@ StfsFileEntry StfsPackage::InjectData(BYTE* data, DWORD length, string pathInPac
         io->Write(blockData, fileSize);
 
         fileSize = 0;
+        prevBlock = block;
 
         // update the progress if needed
         if (injectProgress != NULL)
             injectProgress(arg, entry.blocksForFile, entry.blocksForFile);
     }
 
-    SetNextBlock(block, BLOCK_CHAIN_TERMINATOR);
+    // Empty data has no last block; do not write the terminator into block 0.
+    if (prevBlock != kBlockChainTerminator)
+        SetNextBlock(prevBlock, kBlockChainTerminator);
 
     folder->fileEntries.push_back(entry);
     WriteFileListing();
