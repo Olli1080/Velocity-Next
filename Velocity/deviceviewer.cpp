@@ -1,8 +1,59 @@
 #include "deviceviewer.h"
 #include "ui_deviceviewer.h"
 
-#include <QDebug>
-#include <QPushButton>
+#include <QDir>
+#include <QSignalBlocker>
+
+#include <cctype>
+#include <functional>
+
+namespace
+{
+    // Local covers discovered while resolving names, keyed by title ID or file path.
+    QHash<QString, QByteArray> g_titleThumbnails;
+    QHash<QString, QByteArray> g_dataThumbnails;
+
+    // Largest in-memory read allowed for the image/text/XML viewers. FATX
+    // sizes are 32-bit and ReadBytes takes a u32 length.
+    constexpr u32 kMaxMemoryViewerSize = 64u * 1024u * 1024u;
+
+    QString MakeTempFile(const QString &suffix)
+    {
+        return QDir::tempPath() + "/velocity-" +
+                QUuid::createUuid().toString(QUuid::WithoutBraces) + suffix;
+    }
+
+    struct TempFileRemoval
+    {
+        QString path;
+        ~TempFileRemoval()
+        {
+            if (!path.isEmpty())
+                QFile::remove(path);
+        }
+    };
+}
+#include <QRegularExpression>
+#include <QSettings>
+#include <QUuid>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+
+#include "contentnames.h"
+#include "titlenameservice.h"
+
+#include <XboxInternals/Stfs/StfsPackage.h>
+
+#include "xdbfdialog.h"
+#include "strbdialog.h"
+#include "ytgrdialog.h"
+#include "xuizdialog.h"
+#include "imagedialog.h"
+#include "textdialog.h"
+#include "xmldialog.h"
+#include "zipviewer.h"
+#include "isodialog.h"
 
 
 
@@ -10,7 +61,8 @@ DeviceViewer::DeviceViewer(QStatusBar *statusBar, QList<QAction *> gpdActions,
         QList<QAction *> gameActions, QWidget *parent) :
     QDialog(parent), ui(new Ui::DeviceViewer), currentDrive(nullptr), parentEntry(nullptr),
     gpdActions(gpdActions), gameActions(gameActions), statusBar(statusBar), drivesLoaded(false),
-    loadingFolder(false)
+    friendlyNames(QSettings("Exetelek", "Velocity").value("FriendlyNames", false).toBool()),
+    loadingFolder(false), openingDeviceFile(false), refreshTreePending(false)
 {
     ui->setupUi(this);
 
@@ -119,8 +171,56 @@ void DeviceViewer::showContextMenu(QPoint point)
     if (parentEntry == nullptr || parentEntry->name == "Drive Root")
         return;
 
+    QAction *open = nullptr;
     if (items.size() >= 1)
     {
+        QString detected;
+        FatxFileEntry *firstEntry = GetFatxFileEntry(items.at(0));
+        const bool singleFile = items.size() == 1 && firstEntry != nullptr &&
+                (firstEntry->fileAttributes & FatxDirectory) == 0;
+
+        if (singleFile)
+            detected = items.at(0)->data(1, Qt::UserRole).toString();
+
+        if (singleFile && IsOpenableType(detected))
+        {
+            open = contextMenu.addAction(items.at(0)->icon(0), "Open");
+            contextMenu.setDefaultAction(open);
+        }
+
+        if (singleFile)
+        {
+            QMenu *openAs = contextMenu.addMenu("Open As");
+            const auto addType = [&openAs, &detected](const char *label, const char *type)
+            {
+                QAction *action = openAs->addAction(QString::fromLatin1(label));
+                action->setData(QString::fromLatin1(type));
+                action->setCheckable(true);
+                action->setChecked(QString::fromLatin1(type) == detected);
+            };
+
+            addType("Package (STFS)", "STFS");
+            addType("GOD / SVOD", "SVOD");
+            addType("PEC award", "PEC");
+            openAs->addSeparator();
+            addType("XEX executable", "XEX");
+            addType("XUIZ resource", "XUIZ");
+            openAs->addSeparator();
+            addType("XDBF / GPD", "Xdbf");
+            addType("Avatar asset (STRB)", "STRB");
+            addType("Avatar texture (YTGR)", "YTGR");
+            openAs->addSeparator();
+            addType("Image", "Image");
+            addType("ZIP archive", "ZIP");
+            addType("Text", "Text");
+            addType("XML", "XML");
+            openAs->addSeparator();
+            addType("ISO image", "ISO");
+        }
+
+        if (open != nullptr || singleFile)
+            contextMenu.addSeparator();
+
         contextMenu.addAction(QPixmap(":/Images/extract.png"), "Copy Selected to Local Disk");
         contextMenu.addAction(QPixmap(":/Images/add.png"), "Copy File(s) Here");
         contextMenu.addAction(QPixmap(":/Images/NewFolder.png"), "Copy Folder Here");
@@ -152,7 +252,15 @@ void DeviceViewer::showContextMenu(QPoint point)
 
     try
     {
-        if (selectedItem->text() == "Copy Selected to Local Disk")
+        if (open != nullptr && selectedItem == open)
+        {
+            OpenFileEntry(items.at(0));
+        }
+        else if (!selectedItem->data().toString().isEmpty())
+        {
+            OpenEntryAs(items.at(0), selectedItem->data().toString());
+        }
+        else if (selectedItem->text() == "Copy Selected to Local Disk")
         {
             QList<void*> filesToExtract;
 
@@ -536,17 +644,8 @@ void DeviceViewer::on_treeWidget_doubleClicked(const QModelIndex &index)
         // set the current parent
         FatxFileEntry *currentParent = GetFatxFileEntry(item);
 
-        if (item->data(1, Qt::UserRole).toString() == "STFS")
-        {
-            FatxIO io = currentDrive->GetFatxIO(currentParent);
-            StfsPackage package(&io);
-
-            PackageViewer viewer(statusBar, &package, gpdActions, gameActions, this, false);
-            viewer.exec();
-
-            package.Close();
-            io.Close();
-        }
+        if (OpenFileEntry(item))
+            return;
 
         if ((currentParent->fileAttributes & FatxDirectory) == 0)
             return;
@@ -576,7 +675,622 @@ FatxFileEntry* DeviceViewer::GetFatxFileEntry(QTreeWidgetItem *item)
     return currentParent;
 }
 
-void DeviceViewer::LoadFolderAll(FatxFileEntry *folder)
+bool DeviceViewer::IsOpenableType(const QString &type)
+{
+    static const QSet<QString> types = {
+        "STFS", "SVOD", "PEC", "XEX", "XUIZ", "Xdbf", "STRB", "YTGR",
+        "Image", "Text", "XML", "ZIP", "ISO"
+    };
+    return types.contains(type);
+}
+
+bool DeviceViewer::OpenFileEntry(QTreeWidgetItem *item)
+{
+    if (item == nullptr)
+        return false;
+
+    FatxFileEntry *entry = GetFatxFileEntry(item);
+    if (entry == nullptr || (entry->fileAttributes & FatxDirectory))
+        return false;
+
+    const QString type = item->data(1, Qt::UserRole).toString();
+    if (!IsOpenableType(type))
+        return false;
+
+    return OpenEntryAs(item, type);
+}
+
+bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
+{
+    if (item == nullptr)
+        return false;
+
+    FatxFileEntry *entry = GetFatxFileEntry(item);
+    if (entry == nullptr || (entry->fileAttributes & FatxDirectory))
+        return false;
+
+    FatxDrive *drive = (entry->partition != nullptr) ? entry->partition->drive : currentDrive;
+    if (drive == nullptr)
+        return false;
+
+    openingDeviceFile = true;
+    struct ResetOpening
+    {
+        DeviceViewer *viewer;
+        ~ResetOpening()
+        {
+            viewer->openingDeviceFile = false;
+
+            const auto icons = viewer->pendingTitleIcons;
+            viewer->pendingTitleIcons.clear();
+            for (const auto &icon : icons)
+                viewer->ApplyTitleIcon(icon.first, icon.second);
+
+            if (viewer->refreshTreePending)
+            {
+                viewer->refreshTreePending = false;
+                viewer->RefreshTreeNames();
+            }
+        }
+    } resetOpening{this};
+
+    try
+    {
+        if (type == "STFS" || type == "PEC")
+        {
+            FatxIO io = drive->GetFatxIO(entry);
+            StfsPackage package(&io, (type == "PEC") ? StfsPackagePEC : 0);
+
+            PackageViewer viewer(statusBar, &package, gpdActions, gameActions, this, false);
+            viewer.exec();
+
+            package.Close();
+            io.Close();
+            return true;
+        }
+
+        if (type == "SVOD")
+        {
+            const std::string rootFilePath = entry->path + entry->name;
+            SVOD *svod = new SVOD(rootFilePath, drive);
+
+            // the dialog takes ownership of the SVOD
+            SvodDialog dialog(svod, statusBar, this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "XEX")
+        {
+            // the dialog owns the Xex, the stack FatxIO stays alive for exec()
+            FatxIO io = drive->GetFatxIO(entry);
+            Xex *xex = new Xex(&io);
+
+            XexDialog dialog(xex, this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "XUIZ")
+        {
+            // the dialog owns the Xuiz; the stack FatxIO must outlive it
+            FatxIO io = drive->GetFatxIO(entry);
+            Xuiz *xuiz = new Xuiz(&io);
+
+            XuizDialog dialog(statusBar, xuiz, this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "Xdbf")
+        {
+            const QString tempPath = MakeTempFile(".gpd");
+            TempFileRemoval remover{tempPath};
+
+            FatxIO io = drive->GetFatxIO(entry);
+            io.SaveFile(tempPath.toStdString());
+            io.Close();
+
+            auto gpd = std::make_unique<GpdBase>(tempPath.toStdString());
+            bool changed = false;
+            {
+                XdbfDialog dialog(statusBar, std::move(gpd), &changed, this);
+                dialog.exec();
+            }
+
+            if (changed)
+            {
+                FatxIO replaceIo = drive->GetFatxIO(entry);
+                replaceIo.ReplaceFile(tempPath.toStdString());
+                replaceIo.Close();
+
+                entry->fileSize = static_cast<u32>(QFileInfo(tempPath).size());
+                item->setText(1, QString::fromStdString(ByteSizeToString(entry->fileSize)));
+                gpdTitleCache.remove(QString::fromStdString(entry->path + entry->name).toUpper());
+                RefreshTreeNames();
+            }
+            return true;
+        }
+
+        if (type == "STRB")
+        {
+            const QString tempPath = MakeTempFile(".strb");
+            TempFileRemoval remover{tempPath};
+
+            FatxIO io = drive->GetFatxIO(entry);
+            io.SaveFile(tempPath.toStdString());
+            io.Close();
+
+            // the dialog owns the asset and the file it keeps open
+            AvatarAsset *asset = new AvatarAsset(tempPath.toStdString());
+            StrbDialog dialog(asset, this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "YTGR")
+        {
+            const QString tempPath = MakeTempFile(".ytgr");
+            TempFileRemoval remover{tempPath};
+
+            FatxIO io = drive->GetFatxIO(entry);
+            io.SaveFile(tempPath.toStdString());
+            io.Close();
+
+            Ytgr *ytgr = new Ytgr(tempPath.toStdString());
+            YtgrDialog dialog(ytgr, statusBar, this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "Image" || type == "Text" || type == "XML" || type == "ZIP")
+        {
+            if (type != "ZIP")
+            {
+                if (entry->fileSize == 0)
+                    throw string("The file is empty.");
+                if (entry->fileSize > kMaxMemoryViewerSize)
+                    throw string("The file is too large to open in memory (limit 64 MiB).");
+            }
+
+            if (type == "ZIP")
+            {
+                const QString tempPath = MakeTempFile(".zip");
+                TempFileRemoval remover{tempPath};
+
+                FatxIO io = drive->GetFatxIO(entry);
+                io.SaveFile(tempPath.toStdString());
+                io.Close();
+
+                // ZipViewer keeps no handle open, but delete the temp copy when
+                // the non-modal viewer closes.
+                ZipViewer *dialog = new ZipViewer(tempPath, item->text(0), this);
+                dialog->setAttribute(Qt::WA_DeleteOnClose);
+                QObject::connect(dialog, &QObject::destroyed, dialog,
+                        [tempPath]() { QFile::remove(tempPath); });
+                remover.path.clear();
+                dialog->show();
+                return true;
+            }
+
+            std::vector<u8> buffer(entry->fileSize);
+            FatxIO io = drive->GetFatxIO(entry);
+            io.SetPosition(0);
+            io.ReadBytes(buffer.data(), static_cast<u32>(buffer.size()));
+            io.Close();
+
+            if (type == "Image")
+            {
+                QImage image;
+                if (!image.loadFromData(buffer.data(), static_cast<int>(buffer.size())))
+                    throw string("The file is not a supported image.");
+
+                ImageDialog dialog(image, item->text(0), this);
+                dialog.exec();
+                return true;
+            }
+
+            if (type == "Text")
+            {
+                const QByteArray text(reinterpret_cast<const char *>(buffer.data()),
+                        static_cast<int>(buffer.size()));
+                TextDialog dialog(text, item->text(0), this);
+                dialog.exec();
+                return true;
+            }
+
+            const QString xml = QString::fromUtf8(
+                    reinterpret_cast<const char *>(buffer.data()), static_cast<int>(buffer.size()));
+            XmlDialog dialog(xml, item->text(0), this);
+            dialog.exec();
+            return true;
+        }
+
+        if (type == "ISO")
+        {
+            // The dialog takes ownership of the IO; the drive stays alive
+            // because exec() blocks until the viewer is closed.
+            auto imageIo = std::make_unique<FatxIO>(drive->GetFatxIO(entry));
+            IsoDialog dialog(statusBar, this);
+            if (dialog.loadIsoContents(std::move(imageIo), QString::fromStdString(entry->name)))
+                dialog.exec();
+            return true;
+        }
+    }
+    catch (const std::string &error)
+    {
+        QMessageBox::warning(this, "Problem Opening",
+                "The file could not be opened.\n\n" + QString::fromStdString(error));
+    }
+    catch (const std::exception &error)
+    {
+        QtHelpers::ShowUnexpectedError(this, error);
+    }
+
+    // The type is routable, so never fall through to folder navigation.
+    return true;
+}
+
+void DeviceViewer::ApplyLocalIcon(QTreeWidgetItem *item, FatxFileEntry *entry)
+{
+    if (!friendlyNames || item == nullptr || entry == nullptr)
+        return;
+
+    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
+    QByteArray thumbnail;
+
+    if (isDirectory && ContentNames::IsTitleId(entry->name))
+    {
+        thumbnail = g_titleThumbnails.value(QString::fromStdString(entry->name).toUpper());
+    }
+    else if (!isDirectory && ContentNames::IsDataFile(entry->name))
+    {
+        thumbnail = g_dataThumbnails.value(
+                QString::fromStdString(entry->path + entry->name).toUpper());
+    }
+
+    if (thumbnail.isEmpty())
+        return;
+
+    QPixmap pixmap;
+    if (pixmap.loadFromData(thumbnail))
+    {
+        item->setIcon(0, QIcon(pixmap.scaled(50, 50, Qt::KeepAspectRatio,
+                                             Qt::SmoothTransformation)));
+    }
+}
+
+void DeviceViewer::RefreshTreeNames()
+{
+    if (openingDeviceFile)
+    {
+        refreshTreePending = true;
+        return;
+    }
+
+    std::function<void(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *item) {
+        for (int i = 0; i < item->childCount(); ++i)
+            visit(item->child(i));
+
+        auto *entry = item->data(0, Qt::UserRole).value<FatxFileEntry *>();
+        if (entry != nullptr)
+        {
+            item->setText(0, DisplayName(entry));
+            ApplyLocalIcon(item, entry);
+        }
+    };
+
+    for (int i = 0; i < ui->treeWidget->topLevelItemCount(); ++i)
+        visit(ui->treeWidget->topLevelItem(i));
+}
+
+void DeviceViewer::ApplyTitleIcon(const QString &titleId, const QPixmap &icon)
+{
+    if (openingDeviceFile)
+    {
+        pendingTitleIcons.append(qMakePair(titleId, icon));
+        return;
+    }
+    std::function<void(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *item) {
+        for (int i = 0; i < item->childCount(); ++i)
+            visit(item->child(i));
+
+        auto *entry = item->data(0, Qt::UserRole).value<FatxFileEntry *>();
+        if (entry == nullptr)
+            return;
+        if ((entry->fileAttributes & FatxDirectory) == 0)
+            return;
+        if (QString::fromStdString(entry->name).compare(titleId, Qt::CaseInsensitive) != 0)
+            return;
+
+        item->setIcon(0, QIcon(icon.scaled(50, 50, Qt::KeepAspectRatio,
+                                           Qt::SmoothTransformation)));
+    };
+
+    for (int i = 0; i < ui->treeWidget->topLevelItemCount(); ++i)
+        visit(ui->treeWidget->topLevelItem(i));
+}
+
+void DeviceViewer::ToggleFriendlyNames()
+{
+    friendlyNames = !friendlyNames;
+
+    QSettings("Exetelek", "Velocity").setValue("FriendlyNames", friendlyNames);
+
+    // Rebuild the current listing so the new mode applies immediately.
+    if (parentEntry != nullptr)
+        LoadFolderAll(parentEntry);
+}
+
+bool DeviceViewer::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == ui->treeWidget->header() && event->type() == QEvent::MouseButtonRelease)
+    {
+        auto *mouseEvent = static_cast<QMouseEvent *>(event);
+        if (mouseEvent->button() == Qt::LeftButton &&
+            mouseEvent->modifiers().testFlag(Qt::ControlModifier))
+        {
+            ToggleFriendlyNames();
+            return true;
+        }
+    }
+
+    return QDialog::eventFilter(watched, event);
+}
+
+QString DeviceViewer::ResolveTitleName(FatxFileEntry *entry)
+{
+    // Reading a package header is expensive, so results are cached per title ID.
+    static QHash<QString, QString> cache;
+
+    const QString titleId = QString::fromStdString(entry->name).toUpper();
+    if (cache.contains(titleId))
+        return cache.value(titleId);
+
+    QString resolved;
+    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
+
+    if (drive != nullptr)
+    {
+        // GODspeed looks for the game in the title folder first, then rewrites a
+        // profile path to the shared Content\0000000000000000 folder so titles
+        // whose install lives elsewhere on the drive still get named.
+        QStringList bases;
+        const QString path = QString::fromStdString(entry->path);
+        bases << path;
+
+        static const QRegularExpression profilePath("Content[\\\\/]E0000[0-9A-Fa-f]{11}",
+                                                    QRegularExpression::CaseInsensitiveOption);
+        if (profilePath.match(path).hasMatch())
+        {
+            QString shared = path;
+            // Regex replacement needs a doubled backslash for a literal one.
+            shared.replace(profilePath, "Content\\\\0000000000000000");
+            bases << shared;
+        }
+
+        // 5841xxxx titles (XBLA / Games on Demand) use 000D0000; retail titles
+        // use 00007000. 00080000 covers the remaining content layout.
+        QStringList typeDirs;
+        typeDirs << (titleId.startsWith("5841") ? "000D0000" : "00007000") << "00080000";
+        if (!typeDirs.contains("000D0000"))
+            typeDirs << "000D0000";
+
+        try
+        {
+            for (const QString &base : bases)
+            {
+                for (const QString &typeDir : typeDirs)
+                {
+                    const std::string dirPath =
+                            (base + titleId + "\\" + typeDir).toStdString();
+
+                    FatxFileEntry *dir = drive->GetFileEntry(dirPath);
+                    if (dir == nullptr)
+                        continue;
+
+                    drive->GetChildFileEntries(dir);
+                    for (FatxFileEntry &package : dir->cachedFiles)
+                    {
+                        if (package.fileAttributes & FatxDirectory)
+                            continue;
+
+                        FatxIO io = drive->GetFatxIO(&package);
+                        StfsPackage stfs(&io);
+
+                        // The package's own title ID has to agree with the folder.
+                        const QString packageTitle =
+                                QString::number(stfs.metaData->titleID, 16).toUpper()
+                                        .rightJustified(8, '0');
+                        if (packageTitle == titleId && !stfs.metaData->titleName.empty())
+                        {
+                            resolved = QString::fromStdWString(stfs.metaData->titleName);
+
+                            if (!stfs.metaData->thumbnailImage.empty())
+                            {
+                                g_titleThumbnails.insert(titleId,
+                                        QByteArray(reinterpret_cast<const char *>(
+                                                stfs.metaData->thumbnailImage.data()),
+                                                   static_cast<int>(stfs.metaData->thumbnailImage.size())));
+                            }
+                        }
+
+                        stfs.Close();
+                        io.Close();
+
+                        if (!resolved.isEmpty())
+                            break;
+                    }
+
+                    if (!resolved.isEmpty())
+                        break;
+                }
+
+                if (!resolved.isEmpty())
+                    break;
+            }
+        }
+        catch (...)
+        {
+            // Unreadable or foreign content: fall back to the generic label.
+        }
+    }
+
+    // Only cache successes so a missing/removed package can be retried later.
+    if (!resolved.isEmpty())
+        cache.insert(titleId, resolved);
+
+    return resolved;
+}
+
+QString DeviceViewer::ResolveDataFileName(FatxFileEntry *entry)
+{
+    // GODspeed shows a data file's display name plus the title-update build.
+    static QHash<QString, QString> cache;
+
+    const QString key = QString::fromStdString(entry->path + entry->name).toUpper();
+    if (cache.contains(key))
+        return cache.value(key);
+
+    QString resolved;
+    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
+
+    if (drive != nullptr)
+    {
+        try
+        {
+            FatxIO io = drive->GetFatxIO(entry);
+            StfsPackage stfs(&io);
+
+            resolved = QString::fromStdWString(stfs.metaData->displayName);
+            if (stfs.metaData->installerType == TitleUpdate)
+                resolved += QString(" (TU%1)").arg(stfs.metaData->installerVersion.build);
+
+            if (!stfs.metaData->thumbnailImage.empty())
+            {
+                g_dataThumbnails.insert(key,
+                        QByteArray(reinterpret_cast<const char *>(
+                                stfs.metaData->thumbnailImage.data()),
+                                   static_cast<int>(stfs.metaData->thumbnailImage.size())));
+            }
+
+            stfs.Close();
+            io.Close();
+        }
+        catch (...)
+        {
+            resolved.clear();
+        }
+    }
+
+    if (!resolved.isEmpty())
+        cache.insert(key, resolved);
+
+    return resolved;
+}
+
+QString DeviceViewer::ResolveGpdTitle(FatxFileEntry *entry)
+{
+    // GODspeed uses the first string in a <TitleID>.gpd as the game name.
+    const QString key = QString::fromStdString(entry->path + entry->name).toUpper();
+    if (gpdTitleCache.contains(key))
+        return gpdTitleCache.value(key);
+
+    QString resolved;
+    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
+
+    if (drive != nullptr)
+    {
+        QString tempPath;
+        try
+        {
+            FatxIO io = drive->GetFatxIO(entry);
+            const u64 size = io.Length();
+
+            if (size > 0 && size <= 0x4000000)
+            {
+                std::vector<u8> buffer(static_cast<size_t>(size));
+                io.SetPosition(0);
+                io.ReadBytes(buffer.data(), static_cast<u32>(size));
+
+                tempPath = QDir::tempPath() + "/velocity-" +
+                        QUuid::createUuid().toString(QUuid::WithoutBraces) + ".gpd";
+
+                QFile file(tempPath);
+                if (file.open(QIODevice::WriteOnly))
+                {
+                    file.write(reinterpret_cast<const char *>(buffer.data()),
+                               static_cast<qint64>(size));
+                    file.close();
+
+                    GpdBase gpd(tempPath.toStdString());
+                    for (const StringEntry &string : gpd.strings)
+                    {
+                        if (!string.ws.empty())
+                        {
+                            resolved = QString::fromStdWString(string.ws);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            io.Close();
+        }
+        catch (...)
+        {
+        }
+
+        if (!tempPath.isEmpty())
+            QFile::remove(tempPath);
+    }
+
+    if (!resolved.isEmpty())
+        gpdTitleCache.insert(key, resolved);
+
+    return resolved;
+}
+
+QString DeviceViewer::DisplayName(FatxFileEntry *entry)
+{
+    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
+
+    if (friendlyNames && isDirectory && ContentNames::IsTitleId(entry->name))
+    {
+        const QString titleId = QString::fromStdString(entry->name).toUpper();
+
+        QString title = ResolveTitleName(entry);
+        if (title.isEmpty())
+            title = TitleNameService::instance().cached(titleId);
+
+        // Optional online fallback; no-op unless enabled in Preferences.
+        if (title.isEmpty())
+            TitleNameService::instance().request(titleId);
+
+        if (!title.isEmpty())
+            return title + " (" + QString::fromStdString(entry->name) + ")";
+    }
+
+    // <TitleID>.gpd files carry the game name in their first string.
+    if (friendlyNames && !isDirectory && ContentNames::IsTitleIdFile(entry->name))
+    {
+        const QString title = ResolveGpdTitle(entry);
+        if (!title.isEmpty())
+            return title + " (" + QString::fromStdString(entry->name) + ")";
+    }
+
+    // Title updates and other data files carry their own name.
+    if (friendlyNames && !isDirectory && ContentNames::IsDataFile(entry->name))
+    {
+        const QString name = ResolveDataFileName(entry);
+        if (!name.isEmpty())
+            return name + " (" + QString::fromStdString(entry->name) + ")";
+    }
+
+    return ContentNames::Display(entry->name, isDirectory, friendlyNames);
+}
+
+bool DeviceViewer::LoadFolderAll(FatxFileEntry *folder)
 {
     if (loadingFolder)
         return;
