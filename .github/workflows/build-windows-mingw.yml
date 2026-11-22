@@ -20,28 +20,17 @@ jobs:
       - name: Prepare vcpkg binary cache
         shell: bash
         run: |
-          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          echo "VCPKG_SUBMODULE_SHA=$(git rev-parse HEAD:externals/vcpkg)" >> "$GITHUB_ENV"
-
-      - name: Cache vcpkg binaries
-        uses: actions/cache@v5
-        with:
-          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
-          key: vcpkg-windows-mingw-${{ env.VCPKG_SUBMODULE_SHA }}-${{ hashFiles('vcpkg.json') }}
-          restore-keys: |
-            vcpkg-windows-mingw-${{ env.VCPKG_SUBMODULE_SHA }}-
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          host: 'windows'
-          target: 'desktop'
-          arch: 'win64_mingw'
-          modules: 'qtnetworkauth'
-          cache: true
-          tools: 'tools_mingw1310,qt.tools.win64_mingw1310'
-          add-tools-to-path: true
+          python -m pip install --upgrade pip
+          # aqt 3.3.0 cannot read the Qt 6.11+ Windows repository layout; the
+          # fix is PR #1000 and is not in a release yet. Drop this pin once aqt
+          # ships it.
+          python -m pip install "aqtinstall @ git+https://github.com/miurahr/aqtinstall.git@refs/pull/1000/head"
+          python -m aqt install-qt windows desktop 6.12.0 win64_mingw --outputdir C:/Qt --autodesktop -m qtnetworkauth qtmultimedia
+          python -m aqt install-tool windows desktop tools_mingw1310 --outputdir C:/Qt
+          "QT_ROOT_DIR=C:/Qt/6.12.0/mingw_64" >> $env:GITHUB_ENV
+          "CMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64" >> $env:GITHUB_ENV
+          "C:/Qt/6.12.0/mingw_64/bin" >> $env:GITHUB_PATH
+          "C:/Qt/Tools/mingw1310_64/bin" >> $env:GITHUB_PATH
       
       - name: Setup MinGW environment
         id: mingw-setup
@@ -145,6 +134,12 @@ jobs:
           cp out/build/windows-mingw-release/VelocityNext/VelocityNext.exe release-mingw/
           cp out/build/windows-mingw-release/XboxInternals/libXboxInternals.dll release-mingw/
           windeployqt release-mingw/VelocityNext.exe
+
+      - name: Verify multimedia deployment
+        shell: bash
+        run: |
+          test -n "$(find release-mingw -iname 'ffmpegmediaplugin.dll' -print -quit)" || \
+            { echo "Qt multimedia backend missing"; find release-mingw -maxdepth 3 -type d; exit 1; }
       
       - name: Upload artifact
         uses: actions/upload-artifact@v6

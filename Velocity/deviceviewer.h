@@ -92,6 +92,8 @@ private:
     QProgressBar *progressBar;
     QTreeWidgetItem *currentDriveItem;
     QString previousName;
+    // Last path the path box showed; restored when a typed path is rejected.
+    QString shownPath;
     bool drivesLoaded;
     // Guards against re-entering a folder load from the event loop that
     // GetChildFileEntries pumps: a nested load would clear the tree the outer

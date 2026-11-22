@@ -2,7 +2,18 @@
 
 ## Prerequisites
 
-- **CMake 3.21+** (needed for the `$<TARGET_RUNTIME_DLLS:...>` generator expression that copies Qt's runtime DLLs)
+- **Qt 6.12.0 or higher** (Components: Core, Xml, Widgets, Network;
+  optionally Multimedia and MultimediaWidgets for video playback)
+  - The package browser uses `qzipreader_p.h`. Qt 6.10 stopped exporting the
+    private include directories from `Qt6::Core`, so CMake requests
+    `CorePrivate` when the installation provides it (Qt 6.10+) and falls back
+    to `Qt6::Core` include paths on older releases
+  - On Linux the private headers may be a separate package
+    (`qt6-base-private-dev` on Debian/Ubuntu, `qt6-qtbase-private-devel` on
+    Fedora, included in `qt6-base` on Arch)
+  - Qt 6.12.0 is the minimum and the version used by CI and the releases
+- **CMake 3.25+** (the presets use schema version 6; 3.20+ works when configuring
+  manually without `--preset`)
 - **C++20 compiler**:
   - **Windows**: MinGW 13.1.0+ or MSVC 2022 (Visual Studio 17.0+)
   - **macOS**: Clang (Xcode Command Line Tools)
@@ -64,6 +75,29 @@ The cryptography library is managed by [vcpkg](https://vcpkg.io), pinned as a Gi
 - **Static linkage**: Built as a static library and embedded into XboxInternals (see the `VCPKG_TARGET_TRIPLET` set per-preset in `CMakePresets.json`)
 - **Submodule required**: Run `git submodule update --init --recursive` if you cloned without `--recurse-submodules`
 - **First configure is slow**: Botan is compiled from source the first time; subsequent configures reuse the vcpkg build cache
+
+## Video playback
+
+Video playback uses Qt Multimedia when it is available and is controlled by
+`VELOCITY_VIDEO`:
+
+- `AUTO` (default): enabled when Qt Multimedia and MultimediaWidgets are found,
+  otherwise the app builds without a player and reports that when a video is
+  opened.
+- `ON`: fail the configure when the modules are missing. Release presets use
+  this so packages never silently lose video support.
+- `OFF`: always build the stub.
+
+Changing `VELOCITY_VIDEO` in an existing build tree requires a fresh AUTOMOC
+output (`VelocityNext_autogen`) or a clean build directory, because the source
+list changes when the option changes.
+
+The player needs a working Qt Multimedia backend at runtime: Media Foundation on
+Windows, GStreamer (with `gst-libav` for WMV/VC-1) or the Qt FFmpeg backend on
+Linux, and the Qt FFmpeg backend on macOS. The Linux tarball does not bundle Qt,
+so `libQt6Multimedia` and a backend plugin must be installed on the target
+system. Marketplace video content is DRM-protected (PlayReady) and cannot be
+played.
 
 ## Qt Configuration
 
