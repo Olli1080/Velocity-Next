@@ -36,3 +36,6 @@ $RECYCLE.BIN/
 # local build output
 build-tests/
 build-cli/
+
+# Python bytecode of the test generators
+__pycache__/

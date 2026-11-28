@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_test_iso as gen  # noqa: E402
+import make_test_pkg as pkg  # noqa: E402
 
 failures = 0
 
@@ -36,6 +37,35 @@ def tree_files(root):
             full = os.path.join(base, n)
             out[os.path.relpath(full, root).replace(os.sep, "/")] = open(full, "rb").read()
     return out
+
+
+def check_header(cli, work):
+    """`header --json` on synthetic packages; skipped when the CLI was built without Botan (exit code 3)."""
+    pkg_dir = os.path.join(work, "pkgs")
+    pkg.main(pkg_dir)
+    names = ["dlc.pkg", "update.pkg", "game.pkg", "badhash.pkg", "truncated.pkg", "bound.pkg", "notpkg.txt"]
+    rc, out, err = run(cli, "header", "--json", *[os.path.join(pkg_dir, n) for n in names])
+    if rc == 3:
+        print("skipped: header checks (xbstore-cli built without Botan)")
+        return
+    check(rc == 0, f"header exits 0 ({rc}: {err.strip()})")
+    got = {os.path.basename(p["path"]): p for p in json.loads(out)["packages"]}
+    expected = json.load(open(os.path.join(pkg_dir, "expected.json")))
+    for name, want in expected.items():
+        p = got.get(name, {})
+        check("error" not in p, f"{name}: readable ({p.get('error')})")
+        for key, value in want.items():
+            if key == "licenses":
+                check(len(p.get("licenses", [])) == value, f"{name}: {value} license entries")
+            elif key == "license_type_name":
+                check(p.get("licenses", [{}])[0].get("type_name") == value, f"{name}: license type {value}")
+            else:
+                check(p.get(key) == value, f"{name}: {key} is {p.get(key)!r}, expected {value!r}")
+    check(got["dlc.pkg"]["magic"] == "LIVE" and got["dlc.pkg"]["file_system"] == "stfs", "dlc.pkg: LIVE, stfs")
+    check(got["dlc.pkg"]["title_name"] == "Test Game" and got["dlc.pkg"]["publisher_name"] == "Test Publisher",
+          "dlc.pkg: names decoded")
+    check(got["dlc.pkg"]["media_id"] == "11223344", "dlc.pkg: media id")
+    check("error" in got["notpkg.txt"], "notpkg.txt: reported as unreadable")
 
 
 def main():
@@ -90,6 +120,8 @@ def main():
     out2 = os.path.join(work, "out-set")
     rc, _, _ = run(cli, "extract", "--set", "$SystemUpdate=games", "--out", out2, good_iso)
     check(rc == 0 and any("SystemUpdate" in k for k in tree_files(out2)), "--set puts $SystemUpdate under Games")
+
+    check_header(cli, work)
 
     print("all checks passed" if failures == 0 else f"{failures} check(s) failed")
     return 0 if failures == 0 else 1

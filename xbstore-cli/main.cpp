@@ -3,6 +3,7 @@
 //   xbstore-cli list    [--json] <iso>
 //   xbstore-cli plan    [--json] [options] <iso>...
 //   xbstore-cli extract --out <dir> [options] <iso>...
+//   xbstore-cli header  --json <package>...        (only when built with Botan, see CMakeLists.txt)
 //
 // options: --set <TopLevelName>=games|content|skip   (applies to every disc; repeatable)
 //          --prefix-len <n>   on-console path length in front of a planned path (FATX limit 240)
@@ -13,6 +14,17 @@
 #include "discextractplan.h"
 
 #include <XboxInternals/Disc/ISO.h>
+
+#ifdef XBSTORE_WITH_HEADER
+#include <XboxInternals/IO/FileIO.h>
+#include <XboxInternals/Stfs/XContentHeader.h>
+
+#include <botan/hash.h>
+
+#include <algorithm>
+#include <cstring>
+#include <fstream>
+#endif
 
 #include <cstdint>
 #include <cstdio>
@@ -122,7 +134,8 @@ void usage()
         "usage:\n"
         "  xbstore-cli list    [--json] <iso>\n"
         "  xbstore-cli plan    [--json] [--set Name=games|content|skip] [--prefix-len N] <iso>...\n"
-        "  xbstore-cli extract --out <dir> [--set ...] [--prefix-len N] [--ignore-fatx-errors] <iso>...\n");
+        "  xbstore-cli extract --out <dir> [--set ...] [--prefix-len N] [--ignore-fatx-errors] <iso>...\n"
+        "  xbstore-cli header  --json <package>...\n");
 }
 
 bool parseArgs(int argc, char **argv, int first, Options &opt)
@@ -358,6 +371,265 @@ int cmdExtract(const Options &opt)
     return 0;
 }
 
+#ifdef XBSTORE_WITH_HEADER
+
+// ---- header: what the XContent header (STFS/SVOD, LIVE/PIRS/CON) of a package says ----------------
+
+std::string wideToUtf8(const std::wstring &w)
+{
+    std::string out;
+    for (size_t i = 0; i < w.size(); i++)
+    {
+        uint32_t c = static_cast<uint32_t>(w[i]);
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < w.size())
+        {
+            uint32_t d = static_cast<uint32_t>(w[i + 1]);
+            if (d >= 0xDC00 && d <= 0xDFFF)
+            {
+                c = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+                i++;
+            }
+        }
+        if (c >= 0xD800 && c <= 0xDFFF)
+            c = 0xFFFD; // lone surrogate
+        if (c < 0x80)
+            out += static_cast<char>(c);
+        else if (c < 0x800)
+        {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+        else if (c < 0x10000)
+        {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+        else
+        {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+}
+
+std::string hexOf(const unsigned char *data, size_t len)
+{
+    static const char *digits = "0123456789ABCDEF";
+    std::string out;
+    for (size_t i = 0; i < len; i++)
+    {
+        out += digits[data[i] >> 4];
+        out += digits[data[i] & 0xF];
+    }
+    return out;
+}
+
+std::string hex32(uint32_t v)
+{
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "%08X", v);
+    return buf;
+}
+
+const char *magicName(Magic m)
+{
+    switch (m)
+    {
+    case CON: return "CON ";
+    case LIVE: return "LIVE";
+    case PIRS: return "PIRS";
+    }
+    return "?";
+}
+
+const char *contentTypeName(DWORD t)
+{
+    switch (t)
+    {
+    case SavedGame: return "saved_game";
+    case MarketPlaceContent: return "marketplace_content";
+    case Publisher: return "publisher";
+    case Xbox360Title: return "xbox360_title";
+    case IPTVPauseBuffer: return "iptv_pause_buffer";
+    case InstalledGame: return "installed_game";
+    case XboxOriginalGame: return "xbox_original_game";
+    case GameOnDemand: return "game_on_demand";
+    case AvatarAssetPack: return "avatar_asset_pack";
+    case AvatarItem: return "avatar_item";
+    case Profile: return "profile";
+    case GamerPicture: return "gamer_picture";
+    case Theme: return "theme";
+    case CacheFile: return "cache_file";
+    case StorageDownload: return "storage_download";
+    case XboxSavedGame: return "xbox_saved_game";
+    case XboxDownload: return "xbox_download";
+    case GameDemo: return "game_demo";
+    case Video: return "video";
+    case GameTrailer: return "game_trailer";
+    case Installer: return "installer";
+    case ArcadeGame: return "arcade_game";
+    case XNA: return "xna";
+    case LicenseStore: return "license_store";
+    case Movie: return "movie";
+    case MusicVideo: return "music_video";
+    case PodcastVideo: return "podcast_video";
+    case ViralVideo: return "viral_video";
+    case CommunityGame: return "community_game";
+    case GamerTitle: return "gamer_title";
+    case GameVideo: return "game_video";
+    }
+    return "unknown";
+}
+
+const char *installerTypeName(DWORD t)
+{
+    switch (t)
+    {
+    case None: return "none";
+    case SystemUpdate: return "system_update";
+    case TitleUpdate: return "title_update";
+    case SystemUpdateProgressCache: return "system_update_progress_cache";
+    case TitleUpdateProgressCache: return "title_update_progress_cache";
+    case TitleContentProgressCache: return "title_content_progress_cache";
+    }
+    return "unknown";
+}
+
+const char *licenseTypeName(DWORD t)
+{
+    switch (t)
+    {
+    case Unused: return "unused";
+    case Unrestricted: return "unrestricted";
+    case ConsoleProfileLicense: return "console_profile";
+    case WindowsProfileLicense: return "windows_profile";
+    case ConsoleLicense: return "console";
+    case MediaFlags: return "media_flags";
+    case KeyVaultPrivileges: return "keyvault_privileges";
+    case HyperVisorFlags: return "hypervisor_flags";
+    case UserPrivileges: return "user_privileges";
+    }
+    return "unknown";
+}
+
+std::string versionText(const Version &v)
+{
+    char buf[40];
+    std::snprintf(buf, sizeof buf, "%u.%u.%u.%u", v.major, v.minor, v.build, v.revision);
+    return buf;
+}
+
+fs::path pathOf(const std::string &utf8)
+{
+    return fs::path(std::u8string(reinterpret_cast<const char8_t *>(utf8.data()), utf8.size()));
+}
+
+// Same range and algorithm as XContentHeader::FixHeaderHash, but only reads: SHA-1 over
+// [0x344, header size rounded up to 4 KB), cut at the end of the file.
+bool headerHashMatches(const std::string &path, DWORD headerSize, const BYTE *stored, uint64_t fileSize, bool &complete)
+{
+    uint64_t end = (static_cast<uint64_t>(headerSize) + 0xFFF) & 0xFFFFF000ull;
+    complete = fileSize >= end;
+    if (fileSize < end)
+        end = fileSize;
+    if (end < 0x344)
+        return false;
+    std::ifstream in(pathOf(path), std::ios::binary);
+    if (!in)
+        return false;
+    std::vector<BYTE> data(static_cast<size_t>(end - 0x344));
+    in.seekg(0x344);
+    in.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size()));
+    if (static_cast<size_t>(in.gcount()) != data.size())
+        return false;
+    const auto sha1 = Botan::HashFunction::create_or_throw("SHA-1");
+    sha1->update(data.data(), data.size());
+    BYTE digest[0x14];
+    sha1->final(digest);
+    return std::memcmp(digest, stored, 0x14) == 0;
+}
+
+void printHeaderJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
+{
+    bool complete = false;
+    bool hashOk = headerHashMatches(path, h.headerSize, h.headerHash, fileSize, complete);
+    std::printf("{\"path\":\"%s\",\"size\":%llu,\"magic\":\"%s\",\"file_system\":\"%s\",", jsonEscape(path).c_str(),
+                (unsigned long long)fileSize, magicName(h.magic), h.fileSystem == FileSystemSTFS ? "stfs" : "svod");
+    std::printf("\"content_type\":%u,\"content_type_name\":\"%s\",\"title_id\":\"%s\",\"media_id\":\"%s\",",
+                (unsigned)h.contentType, contentTypeName(h.contentType), hex32(h.titleID).c_str(),
+                hex32(h.mediaID).c_str());
+    std::printf("\"version\":%u,\"base_version\":%u,\"disc_number\":%u,\"disc_in_set\":%u,", (unsigned)h.version,
+                (unsigned)h.baseVersion, (unsigned)h.discNumber, (unsigned)h.discInSet);
+    std::printf("\"header_size\":%u,\"header_complete\":%s,\"header_hash_ok\":%s,", (unsigned)h.headerSize,
+                complete ? "true" : "false", hashOk ? "true" : "false");
+    std::printf("\"profile_id\":\"%s\",\"console_id\":\"%s\",\"data_file_count\":%u,",
+                hexOf(h.profileID, 8).c_str(), hexOf(h.consoleID, 5).c_str(), (unsigned)h.dataFileCount);
+    std::printf("\"display_name\":\"%s\",\"display_description\":\"%s\",\"publisher_name\":\"%s\",\"title_name\":\"%s\",",
+                jsonEscape(wideToUtf8(h.displayName)).c_str(), jsonEscape(wideToUtf8(h.displayDescription)).c_str(),
+                jsonEscape(wideToUtf8(h.publisherName)).c_str(), jsonEscape(wideToUtf8(h.titleName)).c_str());
+    std::printf("\"installer_type\":\"%s\"", installerTypeName(h.installerType));
+    if (h.installerType == TitleUpdate || h.installerType == SystemUpdate)
+        std::printf(",\"installer_base_version\":\"%s\",\"installer_version\":\"%s\"",
+                    versionText(h.installerBaseVersion).c_str(), versionText(h.installerVersion).c_str());
+    std::printf(",\"licenses\":[");
+    bool first = true;
+    for (const auto &l : h.licenseData)
+    {
+        if (l.type == Unused && l.data == 0 && l.bits == 0 && l.flags == 0)
+            continue;
+        char data[24];
+        std::snprintf(data, sizeof data, "%012llX", (unsigned long long)l.data);
+        std::printf("%s{\"type\":%u,\"type_name\":\"%s\",\"data\":\"%s\",\"bits\":%u,\"flags\":%u}", first ? "" : ",",
+                    (unsigned)l.type, licenseTypeName(l.type), data, (unsigned)l.bits, (unsigned)l.flags);
+        first = false;
+    }
+    std::printf("]}");
+}
+
+// One entry per file; a file that is not a readable package gets {"path":..., "error":...}.
+int cmdHeader(const Options &opt)
+{
+    if (opt.isos.empty() || !opt.json)
+    {
+        usage();
+        return 1;
+    }
+    std::printf("{\"packages\":[");
+    for (size_t i = 0; i < opt.isos.size(); i++)
+    {
+        const std::string &path = opt.isos[i];
+        std::printf("%s", i ? "," : "");
+        std::string error;
+        try
+        {
+            uint64_t size = fs::file_size(pathOf(path));
+            FileIO io(path);
+            XContentHeader header(&io);
+            printHeaderJson(path, header, size);
+            continue;
+        }
+        catch (const std::string &e)
+        {
+            error = e;
+        }
+        catch (const std::exception &e)
+        {
+            error = e.what();
+        }
+        while (!error.empty() && (error.back() == '\n' || error.back() == ' '))
+            error.pop_back();
+        std::printf("{\"path\":\"%s\",\"error\":\"%s\"}", jsonEscape(path).c_str(), jsonEscape(error).c_str());
+    }
+    std::printf("]}\n");
+    return 0;
+}
+
+#endif // XBSTORE_WITH_HEADER
+
 }
 
 int main(int argc, char **argv)
@@ -377,6 +649,15 @@ int main(int argc, char **argv)
     if (cmd == "list") return cmdList(opt);
     if (cmd == "plan") return cmdPlan(opt);
     if (cmd == "extract") return cmdExtract(opt);
+    if (cmd == "header")
+    {
+#ifdef XBSTORE_WITH_HEADER
+        return cmdHeader(opt);
+#else
+        std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
+        return 3;
+#endif
+    }
     usage();
     return 1;
 }

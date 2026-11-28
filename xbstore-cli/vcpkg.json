@@ -1,0 +1,5 @@
+{
+  "name": "xbstore-cli",
+  "version": "0",
+  "dependencies": [ "botan" ]
+}
