@@ -32,3 +32,7 @@ CMakeSettings.json
 Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# local build output
+build-tests/
+build-cli/

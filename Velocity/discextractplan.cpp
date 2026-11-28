@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
+#include <set>
 #include <unordered_map>
 
 namespace DiscExtract
@@ -84,6 +86,98 @@ bool isSafeRelativePath(const std::string &path)
         start = end + 1;
     }
     return true;
+}
+
+namespace
+{
+
+bool isKnownFatxCharacter(unsigned char c)
+{
+    return (c < 0x80 && std::isalnum(c)) || c == ' ' || c == '$' || c == '.' || c == '_';
+}
+
+}
+
+std::vector<FatxViolation> validateFatx(const Plan &plan, const FatxLimits &limits)
+{
+    std::vector<FatxViolation> result;
+    std::set<std::string> reported;
+    // "<target>|<lower-case directory path>" -> lower-case names of its direct children
+    std::map<std::string, std::set<std::string>> children;
+    std::map<std::string, std::string> directoryPath;
+
+    auto report = [&](FatxSeverity severity, Target target, const std::string &path, const std::string &reason)
+    {
+        std::string key = std::string(target == Target::Games ? "g|" : "c|") + path + "|" + reason;
+        if (reported.insert(key).second)
+            result.push_back({severity, target, path, reason});
+    };
+
+    for (const auto &file : plan.files)
+    {
+        const std::string targetKey = file.target == Target::Games ? "g|" : "c|";
+
+        if (limits.pathPrefixLength + file.relPath.size() > limits.maxPathLength)
+            report(FatxSeverity::Error, file.target, file.relPath,
+                   "path is " + std::to_string(limits.pathPrefixLength + file.relPath.size()) +
+                       " characters, limit " + std::to_string(limits.maxPathLength));
+
+        if (file.entry.size > limits.maxFileSize)
+            report(FatxSeverity::Error, file.target, file.relPath,
+                   "file is " + std::to_string(file.entry.size) + " bytes, limit " +
+                       std::to_string(limits.maxFileSize));
+
+        std::string dir;
+        size_t start = 0;
+        while (start <= file.relPath.size())
+        {
+            size_t end = file.relPath.find('/', start);
+            std::string part = file.relPath.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            std::string current = dir.empty() ? part : dir + "/" + part;
+
+            if (part.size() > limits.maxNameLength)
+                report(FatxSeverity::Error, file.target, current,
+                       "name is " + std::to_string(part.size()) + " characters, limit " +
+                           std::to_string(limits.maxNameLength));
+
+            bool unusual = false;
+            for (unsigned char c : part)
+                if (!isKnownFatxCharacter(c))
+                    unusual = true;
+            if (unusual)
+                report(FatxSeverity::Warning, file.target, current,
+                       "name has characters not seen in names on real FATX disks");
+
+            std::string dirKey = targetKey + toLower(dir);
+            children[dirKey].insert(toLower(part));
+            directoryPath.emplace(dirKey, dir);
+
+            if (end == std::string::npos)
+                break;
+            dir = current;
+            start = end + 1;
+        }
+    }
+
+    for (const auto &[key, names] : children)
+    {
+        if (names.size() > limits.maxEntriesPerDirectory)
+        {
+            Target target = key.front() == 'g' ? Target::Games : Target::Content;
+            std::string dir = directoryPath[key];
+            report(FatxSeverity::Error, target, dir.empty() ? std::string(".") : dir,
+                   "directory has " + std::to_string(names.size()) + " entries, limit " +
+                       std::to_string(limits.maxEntriesPerDirectory));
+        }
+    }
+
+    return result;
+}
+
+bool hasFatxErrors(const std::vector<FatxViolation> &violations)
+{
+    return std::any_of(violations.begin(), violations.end(),
+                       [](const FatxViolation &v) { return v.severity == FatxSeverity::Error; });
 }
 
 Plan buildPlan(const std::vector<std::vector<XboxInternals::Iso::IsoEntry>> &discs,

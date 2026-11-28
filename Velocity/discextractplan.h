@@ -69,6 +69,42 @@ std::vector<TopLevelEntry> summarizeTopLevel(const std::vector<XboxInternals::Is
 // components, drive letters or backslashes
 bool isSafeRelativePath(const std::string &path);
 
+// Description: FATX limits from the Free60 wiki (https://free60.org/System-Software/Systems/FATX/):
+// file name 42 characters, path 240 characters, file size below 4 GB, 4096 entries per
+// directory. The wiki lists only the characters seen in names on real disk images, so a name
+// outside that set is reported as a warning, not an error.
+struct FatxLimits
+{
+    size_t maxNameLength = 42;
+    size_t maxPathLength = 240;
+    uint64_t maxFileSize = 0xFFFFFFFFull;
+    size_t maxEntriesPerDirectory = 4096;
+    // Length of the on-console path in front of a planned relPath (e.g. the game's own folder
+    // below the Games folder); counted against maxPathLength
+    size_t pathPrefixLength = 0;
+};
+
+enum class FatxSeverity
+{
+    Warning,
+    Error
+};
+
+struct FatxViolation
+{
+    FatxSeverity severity = FatxSeverity::Error;
+    Target target = Target::Games;
+    std::string path;   // offending file, directory or component path (relative to the target root)
+    std::string reason;
+};
+
+// Description: check every planned file against the FATX limits. Never changes the plan: names
+// are reported, not shortened. Each offending path/reason pair is reported once.
+std::vector<FatxViolation> validateFatx(const Plan &plan, const FatxLimits &limits = {});
+
+// Description: true if any violation has Error severity
+bool hasFatxErrors(const std::vector<FatxViolation> &violations);
+
 // Description: build the extraction plan. discs[i] is the entry list of disc i and
 // targets[i] maps each of its top-level names to a target (missing names use
 // classifyTopLevel(name, true)). Files of later discs replace files of earlier discs
