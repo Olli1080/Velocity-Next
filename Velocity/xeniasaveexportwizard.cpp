@@ -170,7 +170,7 @@ void XeniaSaveExportWizard::on_btnBrowseSource_clicked()
 QString XeniaSaveExportWizard::contentTypeLabel(const QString &contentTypeHex) const
 {
     bool ok = false;
-    DWORD value = contentTypeHex.toUInt(&ok, 16);
+    u32 value = contentTypeHex.toUInt(&ok, 16);
     if (ok)
     {
         try
@@ -438,7 +438,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
     // file, so it must be patched here, before we hand the bytes to StfsPackage.
     if (headerBytes.size() > 31)
     {
-        BYTE consoleTypeByte = static_cast<BYTE>(headerBytes[31]);
+        u8 consoleTypeByte = static_cast<u8>(headerBytes[31]);
         if ((consoleTypeByte & 3) != DevKit && (consoleTypeByte & 3) != Retail)
             headerBytes[31] = static_cast<char>((consoleTypeByte & 0xFC) | Retail);
     }
@@ -479,7 +479,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
         newPkg.metaData->savegameID = srcPkg.metaData->savegameID;
         // Xenia's own header reports contentSize=0 (it doesn't track this for its
         // split storage format); use the real body size instead of inheriting that.
-        newPkg.metaData->contentSize = static_cast<UINT64>(QFileInfo(entry.bodyPath).size());
+        newPkg.metaData->contentSize = static_cast<u64>(QFileInfo(entry.bodyPath).size());
         newPkg.metaData->displayName = srcPkg.metaData->displayName;
         newPkg.metaData->displayDescription = srcPkg.metaData->displayDescription;
         newPkg.metaData->publisherName = srcPkg.metaData->publisherName;
@@ -518,7 +518,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
             std::copy(srcPkg.metaData->licenseData, srcPkg.metaData->licenseData + 0x10, newPkg.metaData->licenseData);
 
             bool ok = false;
-            UINT64 xuidValue = targetXuidHex.toULongLong(&ok, 16);
+            u64 xuidValue = targetXuidHex.toULongLong(&ok, 16);
             if (ok)
             {
                 for (int i = 0; i < 0x10; i++)
