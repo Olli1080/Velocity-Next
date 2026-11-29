@@ -6,7 +6,7 @@ GpdUploader::GpdUploader(QStringList gamePaths, QStringList avatarPaths, QString
         bool deleteGpds, QObject *parent = 0) : QObject(parent), gamePaths(gamePaths),
     avatarPaths(avatarPaths), titleIDs(titleIDs), deleteGpds(deleteGpds)
 {
-    settings = new QSettings("Exetelek", "Velocity");
+    settings = new QSettings("Exetelek", "Velocity", this);
 
     // only if they selected to share data with Velocity
     if (settings->value("AnonData").toBool())
@@ -17,6 +17,8 @@ GpdUploader::GpdUploader(QStringList gamePaths, QStringList avatarPaths, QString
         currentIndex = 0;
 
         networkAccessManager = new QNetworkAccessManager(this);
+
+        networkAccessManager->setAutoDeleteReplies(true);
         connect(networkAccessManager, SIGNAL(finished(QNetworkReply*)), this, SLOT(reply(QNetworkReply*)));
 
         // begin the first upload
@@ -60,18 +62,18 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
 
         // calculate total gamerscore
         int totalGamerscore = 0;
-        for (DWORD x = 0; x < gpd->achievements.size(); x++)
+        for (u32 x = 0; x < gpd->achievements.size(); x++)
             totalGamerscore += gpd->achievements.at(x).gamerscore;
 
         // check for award Gpd
-        DWORD awards = 0, mAwards = 0, fAwards = 0;
+        u32 awards = 0, mAwards = 0, fAwards = 0;
         if (QFile::exists(awardPath))
         {
             // open the award gpd, get the amount of awards
         AvatarAwardGpd agpd(awardPath.toStdString());
             awards = agpd.avatarAwards.size();
 
-            for (DWORD x = 0; x < agpd.avatarAwards.size(); x++)
+            for (u32 x = 0; x < agpd.avatarAwards.size(); x++)
             {
                 AvatarAwardData award = agpd.avatarAwards.at(x);
                 AssetGender g = AvatarAwardGpd::GetAssetGender(&award);
@@ -114,7 +116,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         }
 
         // lock all achievements
-        for (DWORD x = 0; x < gpd->achievements.size(); x++)
+        for (u32 x = 0; x < gpd->achievements.size(); x++)
         {
             AchievementEntry chiev = gpd->achievements.at(x);
             chiev.flags &= 0xF;
@@ -131,7 +133,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
 
         // get the arguments before deleting the gpd
     QString titleName = QString::fromStdWString(gpd->gameName.ws);
-    DWORD achievementCount = gpd->achievements.size();
+    u32 achievementCount = gpd->achievements.size();
     gpd.reset();
 
         // send the Gpd(s) to the server
@@ -168,8 +170,8 @@ void GpdUploader::reply(QNetworkReply *reply)
 }
 
 void GpdUploader::sendRequest(QString filePath, QString awardFilePath, QString gameName,
-        QString titleID, DWORD achievementCount, DWORD gamerscoreTotal, DWORD awards, DWORD mAwards,
-        DWORD fAwards)
+        QString titleID, u32 achievementCount, u32 gamerscoreTotal, u32 awards, u32 mAwards,
+        u32 fAwards)
 {
     try
     {
@@ -191,8 +193,11 @@ void GpdUploader::sendRequest(QString filePath, QString awardFilePath, QString g
 
         // open the award file (if there is one)
         QFile awardFile(awardFilePath);
-        if (awardFilePath != "")
-            awardFile.open(QIODevice::ReadWrite);
+        if (awardFilePath != "" && !awardFile.open(QIODevice::ReadWrite))
+        {
+            qDebug() << titleID << " Error: could not open award file" << awardFilePath;
+            return;
+        }
 
         // initialize boundary
         QString boundary = "-----------------------------7d935033608e2";

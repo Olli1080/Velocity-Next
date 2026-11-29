@@ -18,10 +18,18 @@
 #include <QCheckBox>
 #include <QProgressBar>
 #include <QMdiArea>
+#include <QMessageBox>
+
+#include <exception>
+
+#include <XboxInternals/Stfs/XContentHeader.h>
 #include <QStandardPaths>
+#include <QStringList>
+
+#include <vector>
 
 // other
-#include <XboxInternals/TypeDefinitions.h>
+#include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
 #include <ctype.h>
 
@@ -39,15 +47,20 @@ enum VelocityDropAction
 class QtHelpers
 {
 public:
-    static QString ByteArrayToString(BYTE *buffer, DWORD len, bool spacesBetween);
+    static QString ByteArrayToString(u8 *buffer, u32 len, bool spacesBetween);
 
-    static QString ByteArrayToHexQString(BYTE *buffer, DWORD len);
+    static QString ByteArrayToHexQString(u8 *buffer, u32 len);
 
-    static DWORD ParseHexString(QString string);
+    static u32 ParseHexString(QString string);
 
-    static void ParseHexStringBuffer(QString bytes, BYTE *outBuffer, int len);
+    static void ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len);
 
     static QString DefaultLocation();
+
+    // Report an exception that escaped C++ code into a UI handler. Backend
+    // code throws std::string, but containers throw std::exception types
+    // (std::out_of_range and friends) that a std::string handler misses.
+    static void ShowUnexpectedError(QWidget *parent, const std::exception &error);
 
     static bool VerifyHexString(QString str);
 
@@ -57,9 +70,47 @@ public:
 
     static std::string GetKVPath(ConsoleType type, QWidget *parent = 0);
 
+    // Asks for a keyvault and runs `resign` with it. Warns when nothing is
+    // selected and shows an error when resigning fails, so a backend
+    // std::string can never escape into the Qt event loop.
+    template <typename ResignFn>
+    static bool ResignWithKV(ConsoleType type, QWidget *parent, ResignFn &&resign)
+    {
+        const std::string kvPath = GetKVPath(type, parent);
+        if (kvPath.empty())
+        {
+            QMessageBox::warning(parent, QObject::tr("No KeyVault"),
+                    QObject::tr("No keyvault was selected, so the package was not resigned.\n\n"
+                                "A console may refuse to load it."));
+            return false;
+        }
+
+        try
+        {
+            resign(kvPath);
+            return true;
+        }
+        catch (const std::string &error)
+        {
+            QMessageBox::critical(parent, QObject::tr("Resign Failed"),
+                    QObject::tr("The package could not be resigned.\n\n%1")
+                            .arg(QString::fromStdString(error)));
+        }
+        catch (const std::exception &error)
+        {
+            QMessageBox::critical(parent, QObject::tr("Resign Failed"),
+                    QObject::tr("The package could not be resigned.\n\n%1")
+                            .arg(QString::fromUtf8(error.what())));
+        }
+
+        return false;
+    }
+
     static bool ParseVersionString(QString version, Version *out);
 
     static QString ExecutingDirectory();
+
+    static QStringList StdStringArrayToQStringList(std::vector<std::string> strings);
 
     static void GenAdjustWidgetAppearanceToOS(QWidget *rootWidget);
 
@@ -71,7 +122,8 @@ public:
 
     static void CollapseAllChildren(QTreeWidgetItem *item);
 
-    static void GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWidgetItem &item);
+    static void GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidgetItem &item,
+                            FileSystem fileSystem = FileSystemSTFS);
 
     static void AddSubWindow(QMdiArea *mdiArea, QWidget *widget);
 

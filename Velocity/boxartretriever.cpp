@@ -4,10 +4,12 @@ BoxArtRetriever::BoxArtRetriever(QObject *parent) :
     QObject(parent)
 {
     manager = new QNetworkAccessManager(this);
+
+    manager->setAutoDeleteReplies(true);
     connect(manager, SIGNAL(finished(QNetworkReply*)), this, SLOT(onNetworkManagerFinished(QNetworkReply*)));
 }
 
-void BoxArtRetriever::FetchBoxArt(DWORD titleID, BoxArtSize size)
+void BoxArtRetriever::FetchBoxArt(u32 titleID, BoxArtSize size)
 {
     QString url;
     QString titleIDStr = QString::number(titleID, 16).toLower();

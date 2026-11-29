@@ -36,13 +36,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential cmake ninja-build
       
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
       - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.0'
+          setup-python: false
+          version: '6.12.0'
           host: 'linux'
           target: 'desktop'
-          modules: 'qtnetworkauth'
+          modules: 'qtnetworkauth qtmultimedia'
           cache: true
       
       - name: Configure CMake
@@ -50,6 +55,9 @@ jobs:
       
       - name: Build
         run: cmake --build --preset linux-release
+      
+      - name: Test
+        run: ctest --test-dir out/build/linux-release --output-on-failure
       
       - name: Package
         run: |

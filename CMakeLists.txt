@@ -3,12 +3,13 @@
 # ===================================
 # Project structure:
 #   cmake/            - CMake modules (msvc-toolchain.cmake, etc.)
+#   DeviceHelper/     - Privileged device helper (raw disk access)
 #   Velocity/         - Main GUI application
 #   XboxInternals/    - Xbox file format library
 #   externals/vcpkg/  - vcpkg package manager (Git submodule; provides Botan)
 #   out/build/        - Generated build outputs (not in source control)
 #   specs/            - Feature specifications and documentation
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.25)
 
 # Prevent in-source builds
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -29,7 +30,7 @@ To clean up, remove: CMakeCache.txt and CMakeFiles/
 ")
 endif()
 
-project(VelocityNext VERSION 0.2.0.0 LANGUAGES CXX)
+project(VelocityNext VERSION 0.3.2 LANGUAGES CXX)
 
 # Display build configuration for debugging
 message(STATUS "Generator: ${CMAKE_GENERATOR}")
@@ -41,16 +42,13 @@ endif()
 # Export compilation database for clang-tidy / clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Use folders in IDE (Visual Studio) for cleaner grouping
+# Use folders in the IDE (Qt Creator, VS Code, ...) for cleaner grouping
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Build System Strategy:
-# - All presets use the Ninja generator (including MSVC) for consistency across platforms
-# - This provides faster builds and uniform behavior between MinGW/MSVC/GCC/Clang
-# - If you prefer the Visual Studio generator for IDE integration:
-#   * Use: cmake -G "Visual Studio 17 2022" -A x64 -S . -B build
-#   * Note: VS generator uses multi-config (Debug/Release in same tree)
-#   * Presets use single-config (separate directories per build type)
+# - All presets use the Ninja generator for consistency across platforms
+# - Supported toolchains: GCC (Linux), Clang (macOS), MinGW-w64 (Windows)
+# - Presets use single-config (separate directories per build type)
 
 # Platform-specific settings
 if(APPLE)
@@ -69,14 +67,39 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Create an INTERFACE library to hold common compile options
 add_library(velocity_compiler_flags INTERFACE)
 
-# Ensure MSVC reports correct __cplusplus value for C++20 compliance
-if(MSVC)
-    target_compile_options(velocity_compiler_flags INTERFACE /Zc:__cplusplus)
+# Warnings are opt-out only for consumers that cannot tolerate them; the
+# project targets stay warning-clean on GCC, Clang/AppleClang and MinGW.
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+    target_compile_options(velocity_compiler_flags INTERFACE -Wall -Wextra)
 endif()
 
 # All Velocity targets (XboxInternals, Velocity) must link against velocity_compiler_flags
-# to inherit common compile options (e.g., MSVC /Zc:__cplusplus for C++20 compliance)
+# so the common compile options apply uniformly to GCC, Clang and MinGW.
 # Example: target_link_libraries(MyTarget PRIVATE velocity_compiler_flags)
+
+# Runtime instrumentation. Empty (default) keeps release builds untouched.
+# Usage: -DSANITIZERS=address,undefined   or   -DSANITIZERS=thread
+set(SANITIZERS "" CACHE STRING "Comma-separated sanitizer list (address,undefined,thread); empty disables")
+if(SANITIZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        message(FATAL_ERROR "SANITIZERS requires GCC or Clang (found ${CMAKE_CXX_COMPILER_ID})")
+    endif()
+    add_compile_options(-fsanitize=${SANITIZERS} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${SANITIZERS})
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        # Cheap container bounds checks in libstdc++ (operator[], iterators).
+        add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    endif()
+    message(STATUS "Sanitizers enabled: ${SANITIZERS}")
+endif()
+
+# libFuzzer targets (Clang only; see tests/). Off by default.
+option(BUILD_FUZZERS "Build libFuzzer targets (requires Clang)" OFF)
+
+# Configure-time network probes (GitHub API). Off by default: they are not
+# needed to build and consume the anonymous rate limit.
+option(VELOCITY_CHECK_DEPENDENCY_UPDATES
+    "Query GitHub for newer Botan/Python versions at configure time" OFF)
 
 # ------------------------------
 # Options
@@ -102,13 +125,23 @@ set(CMAKE_AUTOUIC ON)
 # ------------------------------
 # Qt Discovery
 # ------------------------------
-set(QT_MIN_VERSION "6.7.3")
+set(QT_MIN_VERSION "6.12.0")
 
 # Make cmake/ available for SideloadQt.cmake
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
 include(SideloadQt)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Xml Widgets Network Concurrent)
+
+# Qt 6.10 stopped adding private include directories to Qt6::Core. Ask for the
+# private module when the installation ships it (Arch, official Qt 6.10+), and
+# fall back to the include directories Qt6::Core already provides on older Qt.
+find_package(Qt6 QUIET COMPONENTS CorePrivate)
+if(Qt6CorePrivate_FOUND AND TARGET Qt6::CorePrivate)
+  message(STATUS "Using Qt6::CorePrivate for private headers")
+else()
+  message(STATUS "Qt6::CorePrivate not available; relying on Qt6::Core include paths (Qt < 6.10)")
+endif()
 
 message(STATUS "Found Qt6 ${Qt6Core_VERSION} at: ${Qt6Core_DIR}")
 
@@ -148,9 +181,6 @@ string(TIMESTAMP CONFIG_START_TIME "%s")
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
     set(COMPILER_NAME "GCC")
     execute_process(COMMAND ${CMAKE_CXX_COMPILER} -dumpversion OUTPUT_VARIABLE COMPILER_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE)
-elseif(CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
-    set(COMPILER_NAME "MSVC")
-    set(COMPILER_VERSION ${MSVC_VERSION})
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(COMPILER_NAME "Clang")
     execute_process(COMMAND ${CMAKE_CXX_COMPILER} --version OUTPUT_VARIABLE CLANG_VERSION_OUTPUT)
@@ -249,5 +279,16 @@ message(STATUS "")
 # ------------------------------
 # Subdirectories
 # ------------------------------
+add_subdirectory(DeviceHelper)
 add_subdirectory(XboxInternals)
 add_subdirectory(Velocity VelocityNext)
+
+# ------------------------------
+# Tests
+# ------------------------------
+# The corpus/differential harness lives outside the repo (tests/ at the work
+# folder root). What is in-tree is a smoke target used by the sanitizer CI job.
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(tests)
+endif()

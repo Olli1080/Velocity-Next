@@ -13,7 +13,7 @@ XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bo
     loadEntries();
 
     // display the gpd name
-    for (DWORD i = 0; i < gpd->strings.size(); i++)
+    for (u32 i = 0; i < gpd->strings.size(); i++)
         if (gpd->strings.at(i).entry.id == TitleInformation)
         {
             if (gpd->strings.at(i).ws != L"")
@@ -28,7 +28,7 @@ XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bo
 
 void XdbfDialog::addEntriesToTable(vector<XdbfEntry> entries, QString type)
 {
-    for (DWORD i = 0; i < entries.size(); i++)
+    for (u32 i = 0; i < entries.size(); i++)
     {
         // create an item
         QTreeWidgetItem *item = new QTreeWidgetItem(ui->treeWidget);
@@ -102,7 +102,11 @@ void XdbfDialog::showContextMenu(QPoint p)
                         break;
                     }
 
-                Entry e = indexToEntry(index);
+                const std::optional<Entry> mapped = indexToEntry(index);
+                if (!mapped)
+                    continue;
+
+                const Entry &e = *mapped;
                 XdbfEntry xentry;
 
                 // get the xdbf entry
@@ -120,7 +124,7 @@ void XdbfDialog::showContextMenu(QPoint p)
                     xentry = gpd->xdbf->avatarAwards.entries.at(e.index);
 
                 // extract the entry into memory
-                std::vector<BYTE> entryBuff(xentry.length);
+                std::vector<u8> entryBuff(xentry.length);
                 gpd->xdbf->ExtractEntry(xentry, entryBuff.empty() ? nullptr : entryBuff.data());
 
                 QString outPath = path;
@@ -129,7 +133,7 @@ void XdbfDialog::showContextMenu(QPoint p)
 
                 // Write the data to a file
                 FileIO io(outPath.toStdString(), true);
-                io.Write(entryBuff.empty() ? nullptr : entryBuff.data(), static_cast<DWORD>(entryBuff.size()));
+                io.Write(entryBuff.empty() ? nullptr : entryBuff.data(), static_cast<u32>(entryBuff.size()));
                 io.Close();
             }
 
@@ -151,7 +155,16 @@ void XdbfDialog::showContextMenu(QPoint p)
 
         try
         {
-            Entry e = indexToEntry(ui->treeWidget->currentIndex().row());
+            const std::optional<Entry> mapped =
+                    indexToEntry(ui->treeWidget->currentIndex().row());
+            if (!mapped)
+            {
+                QMessageBox::warning(this, "Replace Entry",
+                        "This row does not map to an entry in the GPD.");
+                return;
+            }
+
+            const Entry &e = *mapped;
             XdbfEntry xentry;
 
             // get the xdbf entry
@@ -171,10 +184,10 @@ void XdbfDialog::showContextMenu(QPoint p)
             // open the file and get the length
             FileIO io(entryPath.toStdString());
             io.SetPosition(0, ios_base::end);
-            DWORD fileLen = io.GetPosition();
+            u32 fileLen = io.GetPosition();
 
             // allocate enough memory for the buffer
-            std::vector<BYTE> entryBuff(fileLen);
+            std::vector<u8> entryBuff(fileLen);
 
             // read in the file
             io.SetPosition(0);
@@ -241,6 +254,10 @@ void XdbfDialog::showContextMenu(QPoint p)
                     "An error occurred while cleaning the Gpd.\n\n" + QString::fromStdString(error));
             return;
         }
+        catch (const std::exception &exception)
+        {
+            QtHelpers::ShowUnexpectedError(this, exception);
+        }
         // reload the listing
         ui->treeWidget->clear();
         loadEntries();
@@ -259,11 +276,11 @@ XdbfDialog::~XdbfDialog()
     delete ui;
 }
 
-Entry XdbfDialog::indexToEntry(DWORD index)
+std::optional<Entry> XdbfDialog::indexToEntry(u32 index)
 {
     Entry toReturn;
 
-    DWORD count = 0;
+    u32 count = 0;
     if (index < (count += gpd->xdbf->achievements.entries.size()))
     {
         toReturn.index = index;
@@ -294,13 +311,27 @@ Entry XdbfDialog::indexToEntry(DWORD index)
         toReturn.index = index - (count - gpd->xdbf->avatarAwards.entries.size());
         toReturn.type = AvatarAward;
     }
+    else
+    {
+        // The row does not map onto any backend entry (stale tree, header row,
+        // or an invalid index), so do not hand callers a default-constructed
+        // entry that they would index vectors with.
+        return std::nullopt;
+    }
 
     return toReturn;
 }
 
 void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
 {
-    Entry e = indexToEntry(index.row());
+    const std::optional<Entry> mapped = indexToEntry(index.row());
+    if (!mapped)
+    {
+        statusBar->showMessage("Cannot view this type of entry", 3000);
+        return;
+    }
+
+    const Entry &e = *mapped;
     switch (e.type)
     {
         case String:

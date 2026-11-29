@@ -15,7 +15,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QStringList>
-#include <QMutex>
+#include <QPointer>
 #include <memory>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,6 +44,8 @@ public:
     explicit GameAdderDialog(StfsPackage* package, QWidget* parent = nullptr, bool dispose = true, bool* ok = nullptr);
     ~GameAdderDialog();
 
+    void reject() override;
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 
@@ -65,7 +67,7 @@ private slots:
     void on_btnRemoveFromQueue_clicked();
 
 private:
-    void initializePecPackage();
+    bool initializePecPackage();
     void finalizeInjection();
     void showAllItems();
     void getListing();
@@ -79,6 +81,10 @@ private:
 
     QString dashGpdTempPath;
     QString pecTempPath;
+
+    std::string kvPath;
+    QStringList injectionErrors;
+    bool finalizing = false;
     
     struct PendingGpdInjection {
         QString gpdPath;
@@ -87,6 +93,15 @@ private:
         int treeIndex;
     };
     QMap<QNetworkReply*, PendingGpdInjection> pendingInjections;
+
+    void removeStagedFiles(const PendingGpdInjection &pending);
+    void discardStaged();
+    void commitStagedGame(PendingGpdInjection pending);
+    void cancelOperation();
+
+    QList<QPointer<GpdDownloader>> downloaders;
+    QList<PendingGpdInjection> staged;
+    bool cancelled = false;
     
     struct FailedDownload {
         QString gameName;
@@ -95,14 +110,12 @@ private:
     QList<FailedDownload> failedDownloads;
 
     StfsPackage* package;
-    bool existed = false;
     bool allowInjection = false;
     bool dispose = true;
 
     int totalDownloadCount = 0;
     int downloadedCount = 0;
     TitleEntry entry;
-    QMutex m;
 };
 
 #endif // GAMEADDERDIALOG_H

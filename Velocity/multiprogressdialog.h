@@ -28,7 +28,9 @@ enum Operation
 
 struct StfsExtractEntry
 {
-    StfsFileEntry *entry;
+    // Owned copy: the extraction dialog runs on a worker thread and outlives
+    // the caller's temporary file-entry list.
+    StfsFileEntry entry;
     QString path;
 };
 
@@ -37,7 +39,14 @@ namespace Ui
 class MultiProgressDialog;
 }
 
-void updateProgress(void *form, DWORD curProgress, DWORD total);
+class QCloseEvent;
+
+void updateProgress(void *form, u32 curProgress, u32 total);
+
+// Stops and joins every extraction started from `owner`'s child progress
+// dialogs. An owner must call this before it releases the device it handed to
+// the dialog: ~MultiProgressDialog runs after the owner's members are gone.
+void cancelProgressDialogs(QWidget *owner);
 
 // Forward declaration
 class MultiProgressDialog;
@@ -52,7 +61,7 @@ public:
     void run() override;
 
 signals:
-    void progressUpdate(int fileIndex, DWORD curProgress, DWORD total);
+    void progressUpdate(int fileIndex, u32 curProgress, u32 total);
     void fileComplete(int fileIndex);
     void extractionComplete(bool success, QString errorMessage);
     void windowTitleUpdate(QString title);
@@ -69,13 +78,20 @@ class MultiProgressDialog : public QDialog
 public:
     explicit MultiProgressDialog(Operation op, FileSystem fileSystem, void *device, QString outDir,
             QList<void*> internalFiles, QWidget *parent = 0, QString rootPath = "",
-            FatxFileEntry *parentEntry = nullptr);
+            FatxFileEntry *parentEntry = nullptr, QStringList relativePaths = QStringList());
     ~MultiProgressDialog();
 
     void start();
 
+    // Requests cancellation of the running worker and waits for it to leave
+    // run(). Safe to call more than once.
+    void cancelAndWait();
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private slots:
-    void onProgressUpdate(int fileIndex, DWORD curProgress, DWORD total);
+    void onProgressUpdate(int fileIndex, u32 curProgress, u32 total);
     void onFileComplete(int fileIndex);
     void onExtractionComplete(bool success, QString errorMessage);
     void onWindowTitleUpdate(QString title);
@@ -88,18 +104,24 @@ private:
     QString outDir;
     QList<void*> internalFiles;
     int fileIndex;
-    DWORD overallProgress;
-    DWORD overallProgressTotal;
-    DWORD prevProgress;
+    u32 overallProgress;
+    u32 overallProgressTotal;
+    u32 prevProgress;
     QString rootPath;
+    // Parallel to internalFiles when the caller decides the local layout itself;
+    // empty means "derive it from rootPath" (the historical behaviour).
+    QStringList relativePaths;
     Operation op;
     FatxFileEntry *parentEntry;
     QMutex progressMutex_;  // Protect progress updates from multiple threads
     ExtractionWorker *worker_;
+    // QThread::finished() is emitted before the thread clears its running flag,
+    // so closeEvent cannot rely on isRunning() alone for the final close.
+    bool workerFinished_ = false;
 
     void operateOnNextFile();
 
-    friend void updateProgress(void *form, DWORD curProgress, DWORD total);
+    friend void updateProgress(void *form, u32 curProgress, u32 total);
     friend class ExtractionWorker;
 };
 

@@ -18,7 +18,11 @@ GitHubCommitsDialog::GitHubCommitsDialog(QWidget *parent) :
 
     // create the objects needed
     commitsManager = new QNetworkAccessManager(this);
+
+    commitsManager->setAutoDeleteReplies(true);
     branchesManager = new QNetworkAccessManager(this);
+
+    branchesManager->setAutoDeleteReplies(true);
     label = new QLabel(this);
 
     // set the scroll area's widget to the label, so the user can scroll through the label's text
@@ -40,7 +44,7 @@ GitHubCommitsDialog::GitHubCommitsDialog(QWidget *parent) :
             SLOT(onCommitsReply(QNetworkReply*)));
     
     // Create request with timeout
-    QNetworkRequest request(QUrl("https://api.github.com/repos/Pandoriaantje/Velocity-Next/branches"));
+    QNetworkRequest request(QUrl("https://api.github.com/repos/Mordaur/Velocity-Next/branches"));
     request.setTransferTimeout(10000); // 10 second timeout
     branchesManager->get(request);
 }

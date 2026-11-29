@@ -43,7 +43,10 @@
 #include "svoddialog.h"
 #include "ytgrdialog.h"
 #include "deviceviewer.h"
+#include "devicecontentviewer.h"
 #include "isodialog.h"
+#include "xexdialog.h"
+#include "xuizdialog.h"
 
 // theme manager
 #include "thememanager.h"
@@ -59,6 +62,7 @@
 #include <XboxInternals/Disc/Svod.h>
 #include <XboxInternals/AvatarAsset/Ytgr.h>
 #include <XboxInternals/Disc/Svod.h>
+#include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/Xex/Xuiz.h>
 #include <XboxInternals/IO/DeviceIO.h>
 
@@ -147,7 +151,11 @@ private slots:
 
     void on_actionDevice_Viewer_triggered();
 
+    void on_actionDevice_Content_Viewer_triggered();
+
     void on_actionISO_triggered();
+
+    void on_actionXEX_triggered();
 
     void on_actionXUIZ_triggered();
 

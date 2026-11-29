@@ -14,7 +14,7 @@
 option(VELOCITY_SIDELOAD_QT "Download a pinned, project-local copy of Qt6 instead of using a system Qt install" ON)
 
 if(VELOCITY_SIDELOAD_QT)
-    set(QT_SIDELOAD_VERSION "6.8.3" CACHE STRING "Qt version to sideload")
+    set(QT_SIDELOAD_VERSION "6.12.0" CACHE STRING "Qt version to sideload")
     set(QT_SIDELOAD_DIR "${CMAKE_SOURCE_DIR}/externals/qt" CACHE PATH "Directory Qt is sideloaded into")
 
     if(WIN32 AND MINGW)

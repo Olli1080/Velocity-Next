@@ -1,38 +1,44 @@
 #include "qthelpers.h"
 
-QString QtHelpers::ByteArrayToString(BYTE *buffer, DWORD len, bool spacesBetween)
+#include <QFileInfo>
+
+#include <XboxInternals/Stfs/XContentHeader.h>
+
+#include "videoplayback.h"
+
+QString QtHelpers::ByteArrayToString(u8 *buffer, u32 len, bool spacesBetween)
 {
     if (spacesBetween)
     {
         QString builder = "";
-        for (DWORD i = 0; i < len; i++)
-            builder += QString("%1").arg((BYTE)buffer[i], 2, 16, QChar('0')).toUpper() + " ";
+        for (u32 i = 0; i < len; i++)
+            builder += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper() + " ";
         return builder;
     }
     else
     {
         QString builder = "";
-        for (DWORD i = 0; i < len; i++)
-            builder += QString("%1").arg((BYTE)buffer[i], 2, 16, QChar('0')).toUpper();
+        for (u32 i = 0; i < len; i++)
+            builder += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper();
         return builder;
     }
 }
 
-QString QtHelpers::ByteArrayToHexQString(BYTE *buffer, DWORD len)
+QString QtHelpers::ByteArrayToHexQString(u8 *buffer, u32 len)
 {
     QString result = "";
-    for (DWORD i = 0; i < len; i++)
-        result += QString("%1").arg((BYTE)buffer[i], 2, 16, QChar('0')).toUpper();
+    for (u32 i = 0; i < len; i++)
+        result += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper();
     return result;
 }
 
-DWORD QtHelpers::ParseHexString(QString string)
+u32 QtHelpers::ParseHexString(QString string)
 {
     string.replace("0x", "");
     return string.toULong(0, 16);
 }
 
-void QtHelpers::ParseHexStringBuffer(QString bytes, BYTE *outBuffer, int len)
+void QtHelpers::ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len)
 {
     bytes = bytes.trimmed().replace(" ", "");
 
@@ -44,6 +50,12 @@ void QtHelpers::ParseHexStringBuffer(QString bytes, BYTE *outBuffer, int len)
         QString temp = bytes.mid(i * 2, 2);
         outBuffer[i] = temp.toInt(0, 16);
     }
+}
+
+void QtHelpers::ShowUnexpectedError(QWidget *parent, const std::exception &error)
+{
+    QMessageBox::critical(parent, "Unexpected Error",
+            "The operation failed unexpectedly.\n\n" + QString::fromUtf8(error.what()));
 }
 
 QString QtHelpers::DefaultLocation()
@@ -81,23 +93,56 @@ std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
     else
         kvName += "D.bin";
 
-    if (!QFile::exists(QString::fromStdString(kvName)))
+    const auto isKeyvault = [](const QString &path)
     {
-        // Use nullptr as parent to prevent dialog from closing when parent closes
-        QFileDialog dialog(nullptr, "KV Location", DefaultLocation() + "/KV.bin");
+        const QFileInfo info(path);
+        if (!info.isFile() || !info.isReadable())
+            return false;
+
+        // Single source of truth for the accepted keyvault sizes.
+        try
+        {
+            XContentHeader::KeyvaultOffsetShift(static_cast<u64>(info.size()));
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
+    };
+
+    const QString bundledKv = QString::fromStdString(kvName);
+    if (!isKeyvault(bundledKv))
+    {
+        // A bundled file with the wrong size is not a keyvault; say so instead
+        // of handing it to the resigner, which would fail halfway through.
+        if (QFile::exists(bundledKv))
+        {
+            QMessageBox::warning(parent, QObject::tr("Invalid KeyVault"),
+                    QObject::tr("%1 exists but is not a keyvault "
+                                "(expected 0x4000 or 0x3FF0 bytes).\n\n"
+                                "Select a keyvault file instead.").arg(bundledKv));
+        }
+
+        QFileDialog dialog(parent, QObject::tr("Select KeyVault"), DefaultLocation() + "/KV.bin");
         dialog.setFileMode(QFileDialog::ExistingFile);
         dialog.setViewMode(QFileDialog::Detail);
         dialog.setWindowModality(Qt::ApplicationModal);
+        dialog.setNameFilter(QObject::tr("KeyVault (*.bin);;All files (*)"));
 
-        if (dialog.exec() == QFileDialog::Accepted)
+        if (dialog.exec() != QFileDialog::Accepted || dialog.selectedFiles().isEmpty())
+            return std::string();
+
+        const QString selected = dialog.selectedFiles().at(0);
+        if (!isKeyvault(selected))
         {
-            QStringList files = dialog.selectedFiles();
-
-            if(files.size() > 0)
-                kvName = files.at(0).toStdString();
+            QMessageBox::critical(parent, QObject::tr("Invalid KeyVault"),
+                    QObject::tr("%1 is not a keyvault "
+                                "(expected 0x4000 or 0x3FF0 bytes).").arg(selected));
+            return std::string();
         }
-        else
-            kvName = "";
+
+        return selected.toStdString();
     }
 
     return kvName;
@@ -316,7 +361,8 @@ void QtHelpers::CollapseAllChildren(QTreeWidgetItem *item)
         QtHelpers::CollapseAllChildren(item->child(i));
 }
 
-void QtHelpers::GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWidgetItem &item)
+void QtHelpers::GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidgetItem &item,
+                            FileSystem fileSystem)
 {
     item.setData(1, Qt::UserRole, "");
 
@@ -326,7 +372,8 @@ void QtHelpers::GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWid
         case LIVE:
         case PIRS:
             icon = QIcon(":/Images/PackageFileIcon.png");
-            item.setData(1, Qt::UserRole, "STFS");
+            // STFS and SVOD share the header magic; only the file system differs.
+            item.setData(1, Qt::UserRole, fileSystem == FileSystemSVOD ? "SVOD" : "STFS");
             break;
         case 0x58444246:    // Xdbf
             icon = QIcon(":/Images/GpdFileIcon.png");
@@ -336,9 +383,23 @@ void QtHelpers::GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWid
             icon = QIcon(":/Images/StrbFileIcon.png");
             item.setData(1, Qt::UserRole, "STRB");
             break;
+        case 0x58455831:    // XEX1
         case 0x58455832:    // XEX2
             icon = QIcon(":/Images/XEXFileIcon.png");
             item.setData(1, Qt::UserRole, "XEX");
+            break;
+        case 0x3026B275:    // ASF (WMV/WMA)
+        case 0x1A45DFA3:    // EBML (Matroska/WebM)
+            icon = QIcon(":/Images/DefaultFileIcon.png");
+            item.setData(1, Qt::UserRole, "Video");
+            break;
+        case 0x5855495A:    // XUIZ
+            icon = QIcon(":/Images/DefaultFileIcon.png");
+            item.setData(1, Qt::UserRole, "XUIZ");
+            break;
+        case 0x59544752:    // YTGR
+            icon = QIcon(":/Images/DefaultFileIcon.png");
+            item.setData(1, Qt::UserRole, "YTGR");
             break;
         case 0x89504E47:    // PNG
             icon = QIcon(":/Images/ImageFileIcon.png");
@@ -351,6 +412,14 @@ void QtHelpers::GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWid
             item.setData(1, Qt::UserRole, "ZIP");
             break;
         default:
+            // Bink 1: "BIK" plus a revision letter as the fourth byte.
+            if ((magic & 0xFFFFFF00u) == 0x42494B00u)
+            {
+                icon = QIcon(":/Images/DefaultFileIcon.png");
+                item.setData(1, Qt::UserRole, "Video");
+                break;
+            }
+
             int index = fileName.lastIndexOf(".");
             QString extension = "";
             if (index != -1)
@@ -367,6 +436,16 @@ void QtHelpers::GetFileIcon(DWORD magic, QString fileName, QIcon &icon, QTreeWid
             {
                 icon = QIcon(":/Images/ImageFileIcon.png");
                 item.setData(1, Qt::UserRole, "Image");
+            }
+            else if (VideoPlayback::IsVideoExtension(fileName))
+            {
+                icon = QIcon(":/Images/DefaultFileIcon.png");
+                item.setData(1, Qt::UserRole, "Video");
+            }
+            else if (extension == ".iso")
+            {
+                icon = QIcon(":/Images/DefaultFileIcon.png");
+                item.setData(1, Qt::UserRole, "ISO");
             }
             else if (extension == ".xml")
             {
@@ -426,6 +505,14 @@ void QtHelpers::ClearErrorStyle(QWidget *widget)
 {
     // Clear the stylesheet to revert to theme colors
     widget->setStyleSheet("");
+}
+
+QStringList QtHelpers::StdStringArrayToQStringList(std::vector<std::string> strings)
+{
+    QStringList list;
+    for (const auto &value : strings)
+        list.push_back(QString::fromStdString(value));
+    return list;
 }
 
 

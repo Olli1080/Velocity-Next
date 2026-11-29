@@ -1,5 +1,7 @@
 # Build output
 out/
+build/
+.cache/
 
 # vcpkg local install/build tree (if vcpkg is invoked outside out/build/)
 vcpkg_installed/
@@ -18,7 +20,9 @@ TEST_PLAN.md
 
 # IDE configurations
 .vs/
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 CMakeUserPresets.json
 CMakeSettings.json

@@ -152,6 +152,45 @@ Note: This feature is temporarily disabled while the upload system is being fina
        </property>
       </widget>
      </item>
+     <item>
+      <layout class="QHBoxLayout" name="horizontalLayout_unityDays">
+       <item>
+        <widget class="QLabel" name="labelUnityDays">
+         <property name="text">
+          <string>Keep online lookup results for</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QSpinBox" name="spinBoxUnityDays">
+         <property name="minimum">
+          <number>1</number>
+         </property>
+         <property name="maximum">
+          <number>365</number>
+         </property>
+         <property name="value">
+          <number>30</number>
+         </property>
+         <property name="suffix">
+          <string> days</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <widget class="QCheckBox" name="checkBoxUnity">
+       <property name="text">
+        <string>Look up unknown game titles on XboxUnity (online).</string>
+       </property>
+       <property name="toolTip">
+        <string>When a title ID cannot be identified from the device itself, query xboxunity.net for the game name and cover.
+
+Local package data always takes precedence; this is only a fallback and is off by default.</string>
+       </property>
+      </widget>
+     </item>
     </layout>
    </item>
    <item>

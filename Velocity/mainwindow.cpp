@@ -1,5 +1,48 @@
 #include "mainwindow.h"
 
+#include <QDesktopServices>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonParseError>
+#include <QUrl>
+#include <QVersionNumber>
+
+namespace
+{
+constexpr const char *kGitHubReleasesApi =
+        "https://api.github.com/repos/Mordaur/Velocity-Next/releases/latest";
+constexpr const char *kGitHubReleasesPage =
+        "https://github.com/Mordaur/Velocity-Next/releases";
+constexpr const char *kGitHubReleasePath = "/Mordaur/Velocity-Next/releases/";
+
+QNetworkRequest githubReleaseRequest()
+{
+    QNetworkRequest request(QUrl(QString::fromLatin1(kGitHubReleasesApi)));
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
+    request.setRawHeader("User-Agent", "VelocityNext/" VERSION);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    return request;
+}
+
+QVersionNumber parseReleaseTag(QString tag)
+{
+    tag = tag.trimmed();
+    if (tag.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+        tag.remove(0, 1);
+    return QVersionNumber::fromString(tag);
+}
+
+bool isAllowedReleaseUrl(const QUrl &url)
+{
+    return url.isValid() &&
+           url.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) == 0 &&
+           url.host().compare(QStringLiteral("github.com"), Qt::CaseInsensitive) == 0 &&
+           url.path().startsWith(QString::fromLatin1(kGitHubReleasePath), Qt::CaseInsensitive);
+}
+}
+
 MainWindow::MainWindow(QList<QUrl> arguments, QWidget *parent) : QMainWindow(parent),
     ui(new Ui::MainWindow)
 {
@@ -28,16 +71,23 @@ MainWindow::MainWindow(QList<QUrl> arguments, QWidget *parent) : QMainWindow(par
     QtHelpers::AddSubWindow(ui->mdiArea, dialog);
     dialog->show();
 
+    // TODO(M-3): per-plugin HTTPS release manifests. The central plugin.php
+    // endpoint is retired; keep the manager for the slot until plugins carry
+    // their own metadata.
     pluginManager = new QNetworkAccessManager(this);
+
+    pluginManager->setAutoDeleteReplies(true);
     connect(pluginManager, SIGNAL(finished(QNetworkReply*)), this,
             SLOT(pluginVersionReplyFinished(QNetworkReply*)));
 
     firstUpdateCheck = true;
 
     manager = new QNetworkAccessManager(this);
+
+    manager->setAutoDeleteReplies(true);
     connect(manager, SIGNAL(finished(QNetworkReply*)), this,
             SLOT(versionReplyFinished(QNetworkReply*)));
-    manager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/app.data")));
+    manager->get(githubReleaseRequest());
 
     // Initialize theme action states
     updateThemeActions();
@@ -76,10 +126,12 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
         }
         else
         {
-            pluginManager->setProperty("name", game->ToolName());
-            pluginManager->setProperty("version", game->Version());
-            pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
-                    QString::number(game->TitleID(), 16) + "&type=0")));
+            // TODO(M-3): central plugin updates are disabled. Requires a
+            // per-plugin HTTPS release manifest instead of plugin.php.
+            // pluginManager->setProperty("name", game->ToolName());
+            // pluginManager->setProperty("version", game->Version());
+            // pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
+            //         QString::number(game->TitleID(), 16) + "&type=0")));
 
             QDialog *widget = static_cast<QDialog*>(game->GetDialog());
             connect(widget, SIGNAL(PluginFinished()), this, SLOT(PluginFinished()));
@@ -164,10 +216,12 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
         }
         else
         {
-            pluginManager->setProperty("name", gpd->ToolName());
-            pluginManager->setProperty("version", gpd->Version());
-            pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
-                    QString::number(gpd->TitleID(), 16) + "&type=1")));
+            // TODO(M-3): central plugin updates are disabled. Requires a
+            // per-plugin HTTPS release manifest instead of plugin.php.
+            // pluginManager->setProperty("name", gpd->ToolName());
+            // pluginManager->setProperty("version", gpd->Version());
+            // pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
+            //         QString::number(gpd->TitleID(), 16) + "&type=1")));
 
             QDialog *widget = static_cast<QDialog*>(gpd->GetDialog());
             connect(widget, SIGNAL(PluginFinished()), this, SLOT(PluginFinished()));
@@ -252,6 +306,17 @@ void MainWindow::on_actionDevice_Viewer_triggered()
     viewer->LoadDrives();
 }
 
+void MainWindow::on_actionDevice_Content_Viewer_triggered()
+{
+    if (DeviceContentViewer::OPEN)
+        return;
+
+    auto *dialog = new DeviceContentViewer(ui->statusBar, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
+    dialog->show();
+}
+
 void MainWindow::on_actionISO_triggered()
 {
     QString fileName = QFileDialog::getOpenFileName(this, tr("Open Xbox 360 ISO"),
@@ -305,7 +370,7 @@ void MainWindow::updateThemeActions()
 
 void MainWindow::on_actionView_Wiki_triggered()
 {
-    QDesktopServices::openUrl(QUrl("https://github.com/Pandoriaantje/Velocity-Next/wiki"));
+    QDesktopServices::openUrl(QUrl("https://github.com/Mordaur/Velocity-Next/wiki"));
 }
 
 void MainWindow::PluginFinished()
@@ -361,8 +426,8 @@ void MainWindow::PluginFinished()
 
     // rehash/resign
     args->package->Rehash();
-    args->package->Resign(QtHelpers::GetKVPath(args->package->metaData->certificate.ownerConsoleType,
-            this));
+    QtHelpers::ResignWithKV(args->package->metaData->certificate.ownerConsoleType, this,
+            [&](const std::string &kv) { args->package->Resign(kv); });
 
     // dispose everything if it's not from the package viewer
     if (!args->fromPackageViewer)
@@ -470,7 +535,7 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
         {
             // read in the file magic
             FileIO io(fileName);
-            DWORD fileMagic = io.ReadDword();
+            u32 fileMagic = io.ReadDword();
             io.Close();
 
             switch (fileMagic)
@@ -499,10 +564,11 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                                 package->Rehash();
                                 if (fileMagic == CON)
                                 {
-                                    package->Resign(QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this));
+                                    QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType,
+                                            this, [&](const std::string &kv) { package->Resign(kv); });
                                 }
 
-                                ui->statusBar->showMessage("STFS package rehashed and resigned successfully.", 3000);
+                                ui->statusBar->showMessage("STFS package rehashed.", 3000);
                             }
                         }
                         else
@@ -520,9 +586,10 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                             else if (action == RehashAndResign)
                             {
                                 package->Rehash();
-                                package->Resign(QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this));
+                                QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,
+                                        [&](const std::string &kv) { package->Resign(kv); });
 
-                                ui->statusBar->showMessage("STFS package rehashed and resigned successfully.", 3000);
+                                ui->statusBar->showMessage("STFS package rehashed.", 3000);
                             }
                             else
                             {
@@ -588,9 +655,20 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
 
                     break;
                 }
+                case 0x58455832:    // XEX2
+                {
+                    Xex *xex = new Xex(fileName);
+
+                    XexDialog *dialog = new XexDialog(xex, this);
+                    dialog->setAttribute(Qt::WA_DeleteOnClose);
+                    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
+                    dialog->show();
+
+                    break;
+                }
                 default:
                     QMessageBox::warning(this, "Unknown File Format",
-                            "The following file is an unknown format. Velocity can only read STFS, SVOD, ISO, Xdbf, Ytgr, and STRB files.\n\n"
+                            "The following file is an unknown format. Velocity can only read STFS, SVOD, ISO, Xdbf, XEX, Ytgr, and STRB files.\n\n"
                             + QString::fromStdString(fileName));
                     break;
             }
@@ -856,59 +934,67 @@ void MainWindow::on_actionFATX_File_Path_triggered()
 
 void MainWindow::versionReplyFinished(QNetworkReply *aReply)
 {
-    // Read the JSON response
-    QByteArray jsonData = aReply->readAll();
-    QJsonParseError parseError;
-    QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData, &parseError);
-
-    if (parseError.error != QJsonParseError::NoError)
-        return;
-
-    QJsonObject jsonObject = jsonDoc.object();
-    QVariantMap result = jsonObject.toVariantMap(); // Convert to QVariantMap
-
-    QString version = result.value("version").toString();
-    QString downloadPage = result.value("dl_page").toString();
-
-    // Check if a message is present
-    bool hasMessage = result.contains("message");
-    QString message = "<br><br>";
-    if (hasMessage)
-        message += result.value("message").toString();
-
-    // Convert version strings to integers for comparison
-    bool ok, ok1;
-    int versionNum = version.replace('.', "").toInt(&ok);
-    int currentVersionNum = QString(VERSION).replace('.', "").toInt(&ok1);
-
-    if (!ok || !ok1)
-        return;
-
-    // Check if a newer version is available
-    if (versionNum > currentVersionNum)
-    {
-        auto selection = QMessageBox::question(
-            this,
-            "Version " + version,
-            "Version " + version + " of Velocity is available for download. Your current version is " +
-                VERSION + ". Would you like to be brought to the download page?" + (hasMessage ? message : ""),
-            QMessageBox::Yes,
-            QMessageBox::No
-            );
-
-        if (selection == QMessageBox::Yes)
-            QDesktopServices::openUrl(QUrl(downloadPage));
-    }
-    else if (!firstUpdateCheck)
-    {
-        QMessageBox::information(
-            this,
-            "Already Up-to-Date",
-            "This version of Velocity is already the latest."
-            );
-    }
-
+    const bool manualCheck = !firstUpdateCheck;
     firstUpdateCheck = false;
+
+    if (aReply->error() != QNetworkReply::NoError)
+    {
+        aReply->deleteLater();
+        if (manualCheck)
+            QMessageBox::information(this, "Update Check",
+                    "Could not check for updates. Please try again later.");
+        return;
+    }
+
+    const QByteArray jsonData = aReply->readAll();
+    aReply->deleteLater();
+
+    QJsonParseError parseError;
+    const QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !jsonDoc.isObject())
+    {
+        if (manualCheck)
+            QMessageBox::information(this, "Update Check",
+                    "Could not check for updates. Please try again later.");
+        return;
+    }
+
+    const QJsonObject object = jsonDoc.object();
+    const QString tag = object.value(QStringLiteral("tag_name")).toString();
+    const QVersionNumber latest = parseReleaseTag(tag);
+    const QVersionNumber current = QVersionNumber::fromString(QString::fromLatin1(VERSION));
+    if (latest.isNull() || current.isNull())
+        return;
+
+    if (latest > current)
+    {
+        QUrl target(object.value(QStringLiteral("html_url")).toString());
+        if (!isAllowedReleaseUrl(target))
+            target = QUrl(QString::fromLatin1(kGitHubReleasesPage));
+
+        QString notes = object.value(QStringLiteral("body")).toString().trimmed();
+        if (notes.size() > 4000)
+            notes = notes.left(4000) + QStringLiteral("\n…");
+
+        QString text = QStringLiteral("Version %1 of Velocity is available for download. "
+                                      "Your current version is %2. Would you like to be brought "
+                                      "to the download page?")
+                .arg(tag, QString::fromLatin1(VERSION));
+        if (!notes.isEmpty())
+            text += QStringLiteral("\n\n") + notes;
+
+        QMessageBox box(QMessageBox::Question, "Version " + tag, text,
+                        QMessageBox::Yes | QMessageBox::No, this);
+        box.setTextFormat(Qt::PlainText);
+        box.setDefaultButton(QMessageBox::No);
+        if (box.exec() == QMessageBox::Yes)
+            QDesktopServices::openUrl(target);
+    }
+    else if (manualCheck)
+    {
+        QMessageBox::information(this, "Already Up-to-Date",
+                "This version of Velocity is already the latest.");
+    }
 }
 
 void MainWindow::pluginVersionReplyFinished(QNetworkReply *aReply)
@@ -939,6 +1025,13 @@ void MainWindow::pluginVersionReplyFinished(QNetworkReply *aReply)
     QString version = result.value("version").toString();
     QString downloadPage = result.value("dl_page").toString();
 
+    // TODO(M-3): this path is currently disabled at the request site. If it is
+    // re-enabled for per-plugin HTTPS manifests, only ever open an HTTPS URL;
+    // never allow file://, smb:// or other schemes from the response.
+    QUrl target(downloadPage);
+    if (target.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0)
+        return;
+
     // Check if the current version is different from the new version
     if (currVersion != version)
     {
@@ -952,7 +1045,7 @@ void MainWindow::pluginVersionReplyFinished(QNetworkReply *aReply)
             );
 
         if (selection == QMessageBox::Yes)
-            QDesktopServices::openUrl(QUrl(downloadPage));
+            QDesktopServices::openUrl(target);
     }
 }
 
@@ -964,7 +1057,7 @@ void MainWindow::on_actionProfile_Cleaner_triggered()
 
 void MainWindow::on_actionCheck_For_Updates_triggered()
 {
-    manager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/app.data")));
+    manager->get(githubReleaseRequest());
 }
 
 void MainWindow::on_actionSVOD_System_triggered()
@@ -1014,6 +1107,35 @@ void MainWindow::on_actionYTGR_triggered()
     }
 }
 
+void MainWindow::on_actionXEX_triggered()
+{
+    QString fileName = QFileDialog::getOpenFileName(this, tr("Open Xbox 360 Executable"),
+            QtHelpers::DefaultLocation(),
+            "Xbox 360 Executable (*.xex);;All Files (*)");
+
+    if (fileName.isEmpty())
+        return;
+
+    try
+    {
+        Xex *xex = new Xex(fileName.toStdString());
+        XexDialog *dialog = new XexDialog(xex, this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        QtHelpers::AddSubWindow(ui->mdiArea, dialog);
+        dialog->show();
+    }
+    catch (const std::string &error)
+    {
+        QMessageBox::critical(this, "XEX Error",
+                "An error has occurred while opening the XEX file.\n\n" + QString::fromStdString(error));
+    }
+    catch (const std::exception &error)
+    {
+        QMessageBox::critical(this, "XEX Error",
+                "An error has occurred while opening the XEX file.\n\n" + QString::fromStdString(error.what()));
+    }
+}
+
 void MainWindow::on_actionXUIZ_triggered()
 {
     QString filePath = QFileDialog::getOpenFileName(this, "Open XUIZ UI Package...",
@@ -1024,30 +1146,23 @@ void MainWindow::on_actionXUIZ_triggered()
 
     try
     {
-        Xuiz xuiz(filePath.toStdString());
-        std::vector<XuizFileEntry> files = xuiz.GetFiles();
-        
-        QString message = QString("XUIZ Package: %1\n\nContains %2 files:\n\n")
-            .arg(QFileInfo(filePath).fileName())
-            .arg(files.size());
-        
-        for (size_t i = 0; i < files.size() && i < 20; i++)
-        {
-            message += QString("  %1 (%2 bytes)\n")
-                .arg(QString::fromStdString(files[i].path))
-                .arg(files[i].size);
-        }
-        
-        if (files.size() > 20)
-            message += QString("\n  ... and %1 more files").arg(files.size() - 20);
-        
-        QMessageBox::information(this, "XUIZ Package Contents", message);
+        Xuiz *xuiz = new Xuiz(filePath.toStdString());
+        XuizDialog *dialog = new XuizDialog(ui->statusBar, xuiz, this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+        QtHelpers::AddSubWindow(ui->mdiArea, dialog);
+        dialog->show();
     }
-    catch (string error)
+    catch (const std::string &error)
     {
         ui->statusBar->showMessage("");
         QMessageBox::critical(this, "XUIZ Error",
                 "An error occurred while opening the XUIZ package.\n\n" + QString::fromStdString(error));
+    }
+    catch (const std::exception &error)
+    {
+        ui->statusBar->showMessage("");
+        QMessageBox::critical(this, "XUIZ Error",
+                "An error occurred while opening the XUIZ package.\n\n" + QString::fromStdString(error.what()));
     }
 }
 

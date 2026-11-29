@@ -104,6 +104,7 @@ Metadata::Metadata(QStatusBar *statusBar, XContentHeader *header, bool pec, QWid
         ui->tableWidget->setCellWidget(0, 0, cmbxMagic);
         switch (header->magic)
         {
+            default: break;
             case CON:
                 cmbxMagic->setCurrentIndex(0);
                 break;
@@ -184,7 +185,7 @@ Metadata::Metadata(QStatusBar *statusBar, XContentHeader *header, bool pec, QWid
 
             // populate the subcategory combobox
             cmbxSubcategory = new QComboBox(this);
-            for (DWORD i = 0; i < 64; i++)
+            for (u32 i = 0; i < 64; i++)
             {
                 cmbxSubcategory->addItem(subcategoryStructs[i].name);
                 if (header->subCategory == subcategoryStructs[i].value)
@@ -206,11 +207,15 @@ Metadata::Metadata(QStatusBar *statusBar, XContentHeader *header, bool pec, QWid
 
             // set the skeleton version combobox
             cmbxSkeletonVersion = new QComboBox(this);
+            cmbxSkeletonVersion->addItem("Unknown (0)");
             cmbxSkeletonVersion->addItem("Nxe");
             cmbxSkeletonVersion->addItem("Natal");
             cmbxSkeletonVersion->addItem("Both");
 
-            cmbxSkeletonVersion->setCurrentIndex(header->skeletonVersion - 1);
+            // Retail PIRS avatar items exist with 0; keep it selectable instead
+            // of showing an empty combo and silently rewriting the value.
+            cmbxSkeletonVersion->setCurrentIndex(
+                    qBound(0, static_cast<int>(header->skeletonVersion), 3));
             ui->tableWidget->setCellWidget(22, 0, cmbxSkeletonVersion);
 
             offset = 4;
@@ -306,7 +311,7 @@ Metadata::Metadata(QStatusBar *statusBar, XContentHeader *header, bool pec, QWid
                 // set resume state combobox
                 cmbxResumeState = new QComboBox(this);
                 int indexSet = -1;
-                for (DWORD i = 0; i < 6; i++)
+                for (u32 i = 0; i < 6; i++)
                 {
                     cmbxResumeState->addItem(resumeStates[i].name);
                     if (header->resumeState == resumeStates[i].value)
@@ -601,7 +606,7 @@ void Metadata::on_pushButton_clicked()
         }
 
         // update all the values
-        DWORD magics[3] = { CON, LIVE, PIRS };
+        u32 magics[3] = { CON, LIVE, PIRS };
         header->magic = (Magic)magics[cmbxMagic->currentIndex()];
         QtHelpers::ParseHexStringBuffer(ui->tableWidget->item(3, 0)->text(), header->headerHash, 0x14);
         header->headerSize = QtHelpers::ParseHexString(ui->tableWidget->item(4, 0)->text());
@@ -624,7 +629,7 @@ void Metadata::on_pushButton_clicked()
             header->subCategory = subcategoryStructs[cmbxSubcategory->currentIndex()].value;
             header->colorizable = ui->tableWidget->item(20, 0)->text().toULong();
             QtHelpers::ParseHexStringBuffer(ui->tableWidget->item(21, 0)->text(), header->guid, 0x10);
-            header->skeletonVersion = (SkeletonVersion)(cmbxSkeletonVersion->currentIndex() + 1);
+            header->skeletonVersion = (SkeletonVersion)cmbxSkeletonVersion->currentIndex();
         }
         else if (header->contentType == Video)
         {

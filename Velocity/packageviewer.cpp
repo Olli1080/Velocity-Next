@@ -1,11 +1,35 @@
 #include "packageviewer.h"
 #include "ui_packageviewer.h"
 #include "xexdialog.h"
+#include "multiprogressdialog.h"
 
+#include <XboxInternals/Disc/Asf.h>
 #include <XboxInternals/IO/StfsIO.h>
+
+#include "videoplayback.h"
+
+#include <QStorageInfo>
+#include <QTemporaryDir>
 
 #include <memory>
 #include <stdexcept>
+#include <string>
+
+static QString StartAddressText(StfsPackage *package, const StfsFileEntry &entry)
+{
+    // A zero-block entry has no start block (0xFFFFFF, or 0x7FFFFF from older Velocity).
+    if (entry.blocksForFile == 0)
+        return QStringLiteral("N/A");
+
+    try
+    {
+        return "0x" + QString::number(package->BlockToAddress(entry.startingBlockNum), 16).toUpper();
+    }
+    catch (const std::string &)
+    {
+        return QStringLiteral("Invalid");
+    }
+}
 
 PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
         QList<QAction *> gpdActions, QList<QAction *> gameActions, QWidget *parent, bool disposePackage) :
@@ -57,13 +81,13 @@ PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
 
         QString builder = "";
         for (int i = 0; i < 8; i++)
-            builder += QString("%1").arg((BYTE)package->metaData->profileID[i], 2, 16, QChar('0')).toUpper();
+            builder += QString("%1").arg((u8)package->metaData->profileID[i], 2, 16, QChar('0')).toUpper();
 
         ui->txtProfileID->setText(builder.toUpper());
 
         builder = "";
         for (int i = 0; i < 20; i++)
-            builder += QString("%1").arg((BYTE)package->metaData->deviceID[i], 2, 16, QChar('0')).toUpper();
+            builder += QString("%1").arg((u8)package->metaData->deviceID[i], 2, 16, QChar('0')).toUpper();
 
         ui->txtDeviceID->setText(builder.toUpper());
 
@@ -107,7 +131,7 @@ PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
     {
         for (int x = 0; x < gameActions.size(); x++)
         {
-            DWORD titleId = gameActions.at(x)->property("titleid").toUInt();
+            u32 titleId = gameActions.at(x)->property("titleid").toUInt();
             if (titleId == package->metaData->titleID)
             {
                 gameActions.at(x)->setProperty("package", QVariant::fromValue(package));
@@ -135,7 +159,14 @@ PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
 
 PackageViewer::~PackageViewer()
 {
-    
+    // Stop any extraction that still holds `package` before it is released.
+    cancelProgressDialogs(this);
+
+    // Child XexDialogs own an StfsIO whose destructor flushes through `package`.
+    const auto xexDialogs = findChildren<XexDialog*>();
+    for (XexDialog *dialog : xexDialogs)
+        delete dialog;
+
     for (int i = 0; i < gpdActions.size(); i++)
         if (gpdActions.at(i)->property("package").isValid())
             gpdActions.at(i)->setProperty("package", QVariant());
@@ -174,7 +205,7 @@ void PackageViewer::PopulateTreeWidget(StfsFileListing *entry, QTreeWidgetItem *
     }
 
     // add all files
-    for (DWORD i = 0; i < entry->fileEntries.size(); i++)
+    for (u32 i = 0; i < entry->fileEntries.size(); i++)
     {
         QTreeWidgetItem *fileEntry;
         if (!isRootEntry)
@@ -189,8 +220,7 @@ void PackageViewer::PopulateTreeWidget(StfsFileListing *entry, QTreeWidgetItem *
         QString name = QString::fromStdString(entry->fileEntries.at(i).name);
         fileEntry->setText(0, name);
         fileEntry->setText(1, QString::fromStdString(ByteSizeToString(entry->fileEntries.at(i).fileSize)));
-        fileEntry->setText(2, "0x" + QString::number(package->BlockToAddress(entry->fileEntries.at(
-                    i).startingBlockNum), 16).toUpper());
+        fileEntry->setText(2, StartAddressText(package, entry->fileEntries.at(i)));
         fileEntry->setText(3, "0x" + QString::number(entry->fileEntries.at(i).startingBlockNum,
                 16).toUpper());
 
@@ -276,24 +306,13 @@ void PackageViewer::on_btnFix_clicked()
                 "Failed to rehash the package.\n\n" + QString::fromStdString(error));
     }
 
-    if (package->metaData->magic == CON || package->IsPEC())
+    if (success && (package->metaData->magic == CON || package->IsPEC()))
     {
-        try
-        {
-            string path = QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this);
-
-            if (path != "")
-            {
-                package->Resign(path);
-                resigned = true;
-            }
-        }
-        catch (string error)
-        {
-            success = false;
-            QMessageBox::critical(this, "Error",
-                    "Failed to resign the package.\n\n" + QString::fromStdString(error));
-        }
+        // ResignWithKV warns when the picker is cancelled or the chosen file is
+        // not a keyvault, and reports backend failures itself.
+        resigned = QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,
+                [&](const std::string &kv) { package->Resign(kv); });
+        success = resigned;
     }
 
     if (success)
@@ -302,6 +321,12 @@ void PackageViewer::on_btnFix_clicked()
         statusBar->showMessage("Rehashed" + resignedStr + " successfully", 3000);
         QMessageBox::information(this, "Success",
                 "The package has successfully been rehashed" + resignedStr + ".");
+    }
+    else if (package->metaData->magic == CON || package->IsPEC())
+    {
+        // The rehash itself was applied, but the package was not resigned; do
+        // not claim a full success.
+        statusBar->showMessage("Rehashed, not resigned", 3000);
     }
 }
 
@@ -421,7 +446,7 @@ void PackageViewer::GetSubFilesStfs(StfsFileListing *parent, QList<void *> &entr
     for (size_t i = 0; i < parent->fileEntries.size(); i++)
     {
         StfsExtractEntry *exEntry = new StfsExtractEntry;
-        exEntry->entry = &parent->fileEntries.at(i);
+        exEntry->entry = parent->fileEntries.at(i);
         exEntry->path = currentPath;
         entries.push_back(exEntry);
     }
@@ -452,6 +477,10 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
         if (!isFolder)
         {
+            if (amount == 1 &&
+                    ui->treeWidget->selectedItems()[0]->data(1, Qt::UserRole).toString() == "Video")
+                contextMenu.addAction("Play");
+
             contextMenu.addAction(QPixmap(":/Images/extract.png"), "Extract Selected");
             contextMenu.addAction(QPixmap(":/Images/delete.png"), "Remove Selected");
         }
@@ -481,7 +510,13 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
     QList <QTreeWidgetItem*> items = ui->treeWidget->selectedItems();
     int totalCount = items.count(), successCount = 0;
 
-    if (selectedItem->text() == "Extract Selected")
+    if (selectedItem->text() == "Play")
+    {
+        QString packagePath;
+        GetPackagePath(items.at(0), &packagePath);
+        PlayVideo(packagePath);
+    }
+    else if (selectedItem->text() == "Extract Selected")
     {
         bool multiple = totalCount > 1;
 
@@ -497,7 +532,6 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
 
         QList<void*> outFiles;
-        QList<StfsFileEntry> sillyNess;
         for (int i = 0; i < totalCount; i++)
         {
             QString packagePath;
@@ -505,9 +539,7 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
             StfsExtractEntry *entry = new StfsExtractEntry;
             entry->path = "";
-
-            sillyNess.append(package->GetFileEntry(packagePath.toStdString()));
-            entry->entry = const_cast<StfsFileEntry*>(&sillyNess.at(i));
+            entry->entry = package->GetFileEntry(packagePath.toStdString());
             outFiles.append(const_cast<void*>((void*)entry));
         }
 
@@ -614,12 +646,11 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
         try
         {
-            SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemSTFS, package, OpReplace,
+            SingleProgressDialog dialog(FileSystemSTFS, package, OpReplace,
                     packagePath, path, nullptr, this);
-            dialog->setModal(true);
-            dialog->show();
-            dialog->start();
-
+            dialog.setModal(true);
+            dialog.show();
+            dialog.start();
         }
         catch(string error)
         {
@@ -650,30 +681,29 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
         try
         {
-            StfsFileEntry *injectedEntry = new StfsFileEntry;
-            SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemSTFS, package, OpInject,
-                    packagePath, path, injectedEntry, this);
-            dialog->setModal(true);
-            dialog->show();
-            dialog->start();
+            StfsFileEntry injectedEntry;
+            SingleProgressDialog dialog(FileSystemSTFS, package, OpInject,
+                    packagePath, path, &injectedEntry, this);
+            dialog.setModal(true);
+            dialog.show();
+            dialog.start();
 
             listing = package->GetFileListing();
 
             QTreeWidgetItem *fileEntry;
-            if (injectedEntry->pathIndicator != 0xFFFF)
+            if (injectedEntry.pathIndicator != 0xFFFF)
                 fileEntry = new QTreeWidgetItem(items.at(0));
             else
                 fileEntry = new QTreeWidgetItem(ui->treeWidget);
 
             QString filePath;
             GetPackagePath(fileEntry, &filePath);
-            SetIcon(injectedEntry->name, injectedEntry, fileEntry);
+            SetIcon(injectedEntry.name, &injectedEntry, fileEntry);
 
-            fileEntry->setText(0, QString::fromStdString(injectedEntry->name));
-            fileEntry->setText(1, QString::fromStdString(ByteSizeToString(injectedEntry->fileSize)));
-            fileEntry->setText(2, "0x" + QString::number(package->BlockToAddress(
-                        injectedEntry->startingBlockNum), 16).toUpper());
-            fileEntry->setText(3, "0x" + QString::number(injectedEntry->startingBlockNum, 16).toUpper());
+            fileEntry->setText(0, QString::fromStdString(injectedEntry.name));
+            fileEntry->setText(1, QString::fromStdString(ByteSizeToString(injectedEntry.fileSize)));
+            fileEntry->setText(2, StartAddressText(package, injectedEntry));
+            fileEntry->setText(3, "0x" + QString::number(injectedEntry.startingBlockNum, 16).toUpper());
 
             statusBar->showMessage("File injected successfully", 3000);
         }
@@ -699,7 +729,7 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
             if (changed)
             {
-                package->GetFileEntry(packagePath.toStdString(), true, &entry);
+                package->GetFileEntry(packagePath.toStdString(), true, &entry, false);
                 listing = package->GetFileListing();
 
                 items.at(0)->setText(0, QString::fromStdString(entry.name));
@@ -721,8 +751,7 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
                         SetIcon(entry.name, &entry, items.at(0));
                         items.at(0)->setText(0, QString::fromStdString(entry.name));
                         items.at(0)->setText(1, "0x" + QString::number(entry.fileSize, 16).toUpper());
-                        items.at(0)->setText(2, "0x" + QString::number(package->BlockToAddress(entry.startingBlockNum),
-                                16).toUpper());
+                        items.at(0)->setText(2, StartAddressText(package, entry));
                         items.at(0)->setText(3, "0x" + QString::number(entry.startingBlockNum, 16).toUpper());
                     }
                 }
@@ -733,6 +762,76 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
             QMessageBox::critical(this, "Error", "Failed to open file.\n\n" + QString::fromStdString(error));
         }
     }
+}
+
+bool PackageViewer::PlayVideo(const QString &pathInPackage)
+{
+    if (!VideoPlayback::IsAvailable())
+    {
+        VideoPlayback::Open(this, pathInPackage, pathInPackage, nullptr);
+        return false;
+    }
+
+    const StfsFileEntry entry = package->GetFileEntry(pathInPackage.toStdString());
+    if (entry.nameLen == 0)
+    {
+        QMessageBox::warning(this, "Video", "The file could not be found in the package.");
+        return false;
+    }
+
+    if (entry.fileSize > 0x80000000ull)
+    {
+        QMessageBox::warning(this, "Video",
+                "The video is larger than 2 GiB and cannot be copied to the temporary directory.");
+        return false;
+    }
+
+    const QStorageInfo storage(QDir::tempPath());
+    if (storage.isValid() && entry.fileSize > 0 &&
+            static_cast<quint64>(storage.bytesAvailable()) < entry.fileSize + (64ull << 20))
+    {
+        QMessageBox::warning(this, "Video",
+                "There is not enough free space in the temporary directory for this video.");
+        return false;
+    }
+
+    try
+    {
+        // Probe the package stream before extracting: DRM-protected files can
+        // only fail inside the media backend with an opaque format error.
+        std::unique_ptr<StfsIO> io(package->GetStfsIO(pathInPackage.toStdString()));
+        if (io && XboxInternals::Asf::IsDrmProtected(io.get()))
+        {
+            QMessageBox::warning(this, "Video",
+                    "This video is DRM-protected (Windows Media DRM / PlayReady) and "
+                    "cannot be played.");
+            return false;
+        }
+    }
+    catch (const std::string &error)
+    {
+        QMessageBox::warning(this, "Video", QString::fromStdString(error));
+        return false;
+    }
+    catch (const std::exception &error)
+    {
+        QMessageBox::warning(this, "Video", QString(error.what()));
+        return false;
+    }
+
+    auto tempDir = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/velocity-video-XXXXXX");
+    if (!tempDir->isValid())
+    {
+        QMessageBox::warning(this, "Video",
+                "Could not create a temporary directory for the video.");
+        return false;
+    }
+
+    const QString fileName = QFileInfo(pathInPackage).fileName();
+    const QString destination = tempDir->filePath(fileName);
+    package->ExtractFile(pathInPackage.toStdString(), destination.toStdString());
+
+    return VideoPlayback::Open(this, destination, fileName, std::move(tempDir));
 }
 
 void PackageViewer::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, int /*column*/)
@@ -747,7 +846,13 @@ void PackageViewer::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, int /
     if (index != -1)
         extension = item->text(0).mid(index).toLower();
 
-    if (item->data(1, Qt::UserRole).toString() == "Xdbf")
+    if (item->data(1, Qt::UserRole).toString() == "Video")
+    {
+        QString packagePath;
+        GetPackagePath(item, &packagePath);
+        PlayVideo(packagePath);
+    }
+    else if (item->data(1, Qt::UserRole).toString() == "Xdbf")
     {
         try
         {
