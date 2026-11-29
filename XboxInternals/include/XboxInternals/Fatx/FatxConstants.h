@@ -140,7 +140,7 @@ struct FatxFileEntry
     // FatxFileEntry* for children. push_back on a deque never invalidates
     // references to existing elements, while a vector reallocation freed every
     // sibling pointer handed out earlier.
-    std::deque<FatxFileEntry> cachedFiles;
+    FatxFileEntryList cachedFiles;
     std::vector<u32> clusterChain;
     std::string path;
 };

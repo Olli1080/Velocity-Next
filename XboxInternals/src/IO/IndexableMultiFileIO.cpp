@@ -12,10 +12,8 @@ void IndexableMultiFileIO::SetPosition(u32 newAddressInFile, int desiredFileInde
     if (files.empty())
         throw std::string("MultiFileIO: No files are loaded.\n");
 
-    if (desiredFileIndex == -1 || static_cast<u32>(desiredFileIndex) == fileIndex) {
-        if (newAddressInFile >= CurrentFileLength()) {
-            throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
-        }
+    if (desiredFileIndex == -1)
+        desiredFileIndex = static_cast<int>(fileIndex);
 
     if (desiredFileIndex < 0 || static_cast<size_t>(desiredFileIndex) >= files.size())
         throw std::string("MultiFileIO: Specified file index is out of range\n");
@@ -49,9 +47,8 @@ void IndexableMultiFileIO::ensureAvailable(u32 len)
         part->Close();
     }
 
-    addressInFile = newAddressInFile;
-    fileIndex = static_cast<u32>(desiredFileIndex);
-    currentIO->SetPosition(addressInFile);
+    if (available < len)
+        throw std::string("MultiFileIO: Cannot access beyond the end of the last file\n");
 }
 
 void IndexableMultiFileIO::GetPosition(u32 *addressOut, u32 *fileIndexOut)
@@ -78,16 +75,15 @@ u32 IndexableMultiFileIO::CurrentFileLength()
 
 void IndexableMultiFileIO::ReadBytes(u8 *outBuffer, u32 len)
 {
-    while (len > 0) {
-        u32 bytesLeft = CurrentFileLength() - addressInFile;
-        u32 amountToRead = (bytesLeft > len) ? len : bytesLeft;
-
-        currentIO->ReadBytes(outBuffer, amountToRead);
-
-        if (len >= bytesLeft && (fileIndex + 1) < FileCount()) {
+    ensureAvailable(len);
+    while (len > 0)
+    {
+        const u32 bytesLeft = CurrentFileLength() - addressInFile;
+        if (bytesLeft == 0)
+        {
+            // ensureAvailable() guarantees a following part.
             SetPosition(static_cast<u32>(0), static_cast<int>(fileIndex + 1));
-        } else if (len < bytesLeft) {
-            SetPosition(addressInFile + len);
+            continue;
         }
 
         const u32 chunk = std::min(len, bytesLeft);
@@ -100,16 +96,14 @@ void IndexableMultiFileIO::ReadBytes(u8 *outBuffer, u32 len)
 
 void IndexableMultiFileIO::WriteBytes(u8 *buffer, u32 len)
 {
-    while (len > 0) {
-        u32 bytesLeft = CurrentFileLength() - addressInFile;
-        u32 amountToWrite = (bytesLeft > len) ? len : bytesLeft;
-
-        currentIO->Write(buffer, amountToWrite);
-
-        if (len >= bytesLeft) {
+    ensureAvailable(len);
+    while (len > 0)
+    {
+        const u32 bytesLeft = CurrentFileLength() - addressInFile;
+        if (bytesLeft == 0)
+        {
             SetPosition(static_cast<u32>(0), static_cast<int>(fileIndex + 1));
-        } else {
-            SetPosition(addressInFile + len);
+            continue;
         }
 
         const u32 chunk = std::min(len, bytesLeft);

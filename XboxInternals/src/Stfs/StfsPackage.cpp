@@ -539,14 +539,6 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, string outPath, void (*extra
         throw except.str();
     }
 
-    if (entry->fileSize != 0 && entry->blocksForFile == 0)
-    {
-        except.str(std::string());
-        except << "STFS: File '" << entry->name.c_str()
-               << "' has data but no allocated blocks.\n";
-        throw except.str();
-    }
-
     // A corrupt file table can claim more bytes than the entry's block chain
     // can hold; the contiguous read path below sizes its buffer from the block
     // count, so reject the mismatch instead of overrunning it.
@@ -1380,6 +1372,84 @@ void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
     u32 statusAddress = GetHashAddressOfBlock(blockNum) + 0x14;
     io->SetPosition(statusAddress);
     io->Write((u8)status);
+
+    // RebuildHashes rewrites the top table from memory, so a status change that
+    // is not mirrored here is lost at the next rehash.
+    if (topLevel == Zero)
+    {
+        if (blockNum >= 0xAA)
+            throw string("STFS: Illegal top-level block index.\n");
+        topTable.entries[blockNum].status = static_cast<u8>(status);
+    }
+}
+
+bool StfsPackage::HasFreeCountRoom(const HashEntry &entry, u32 coverage)
+{
+    // Level-N entries pack status (2 bits), pending (15) and free (15) into
+    // the big-endian dword at +0x14, of which the status byte is the top 8.
+    const u32 word = (static_cast<u32>(entry.status) << 24) | (entry.nextBlock & 0xFFFFFF);
+    return (word & 0x7FFF) + ((word >> 15) & 0x7FFF) < coverage;
+}
+
+void StfsPackage::BumpFreeCount(u32 entryAddress, HashEntry &entry)
+{
+    entry.nextBlock = (entry.nextBlock & 0xFF8000) | ((entry.nextBlock & 0x7FFF) + 1);
+    io->SetPosition(entryAddress + 0x15);
+    io->WriteInt24(entry.nextBlock);
+}
+
+void StfsPackage::FreeBlock(u32 blockNum)
+{
+    SetBlockStatus(blockNum, Unallocated);
+
+    // The kernel trusts the descriptor's free count and asserts when the hash
+    // tree cannot supply it, so only count a block every level can record. An
+    // uncounted free block is still found by the level-0 scan.
+    if (topLevel == Zero)
+    {
+        ++metaData->stfsVolumeDescriptor.unallocatedBlockCount;
+        return;
+    }
+
+    const u32 topIndex = blockNum / dataBlocksPerHashTreeLevel[topLevel];
+    if (topIndex >= topTable.entryCount ||
+            !HasFreeCountRoom(topTable.entries[topIndex], dataBlocksPerHashTreeLevel[topLevel]))
+        return;
+
+    if (topLevel == Two)
+    {
+        HashTable level1 = GetLevelNHashTable(topIndex, One);
+        const u32 index = (blockNum / 0xAA) % 0xAA;
+        if (index >= level1.entryCount || !HasFreeCountRoom(level1.entries[index], 0xAA))
+            return;
+        BumpFreeCount(level1.addressInFile + index * 0x18, level1.entries[index]);
+        cached.trueBlockNumber = 0xFFFFFFFF;
+    }
+
+    BumpFreeCount(topTable.addressInFile + topIndex * 0x18, topTable.entries[topIndex]);
+    ++metaData->stfsVolumeDescriptor.unallocatedBlockCount;
+}
+
+u32 StfsPackage::CountFreeBlocks()
+{
+    u64 total = 0;
+    for (u32 i = 0; i < topTable.entryCount && i < 0xAA; i++)
+    {
+        const HashEntry &e = topTable.entries[i];
+        if (topLevel == Zero)
+        {
+            total += (e.status & 0x80) == 0; // 0x00 free, 0x40 pending free
+            continue;
+        }
+
+        const u32 word = (static_cast<u32>(e.status) << 24) | (e.nextBlock & 0xFFFFFF);
+        const u32 count = (word & 0x7FFF) + ((word >> 15) & 0x7FFF);
+        if (count <= dataBlocksPerHashTreeLevel[topLevel])
+            total += count;
+    }
+
+    return total <= metaData->stfsVolumeDescriptor.allocatedBlockCount
+            ? static_cast<u32>(total) : 0;
 }
 
 void StfsPackage::HashBlock(u8* block, u8* outBuffer)
@@ -1430,9 +1500,9 @@ void StfsPackage::RemoveFile(StfsFileEntry entry)
     if (!found)
         throw string("STFS: File could not be deleted because it doesn't exist in the package.\n");
 
-    // set the status of every allocated block to unallocated
-    u32 blockToDeallocate = entry.startingBlockNum;
-    while (blockToDeallocate != kBlockChainTerminator)
+    // Free only the blocks the entry owns: a zero-block entry's start is the
+    // terminator, 0x7FFFFF (older Velocity) or 0 (another file's block).
+    if (entry.blocksForFile != 0)
     {
         GenerateBlockChain(&entry, true);
         const size_t owned = std::min<size_t>(entry.blockChain.size(), entry.blocksForFile);
@@ -1655,9 +1725,11 @@ u32 StfsPackage::AllocateBlock()
                 topTable.entries[topTable.entryCount - 1].status = 0;
                 topTable.entries[topTable.entryCount - 1].nextBlock = 0;
 
-                // Write it to the file
-                io->SetPosition(topTable.addressInFile + ((tablesPerLevel[i] - 1) * 0x18) + 0x15);
-                io->WriteInt24(kBlockChainTerminator);
+                // Write it to the file; a level entry's next-block field holds
+                // free/pending counts, not a chain terminator.
+                io->SetPosition(topTable.addressInFile + ((tablesPerLevel[i] - 1) * 0x18) + 0x14);
+                io->Write(static_cast<u8>(0));
+                io->WriteInt24(0);
             }
         }
     }
@@ -1691,6 +1763,7 @@ u32 StfsPackage::AllocateBlock()
         topTable.entries[0].nextBlock = carriedFree & 0x7FFF;
         io->SetPosition(topTable.addressInFile + 0x14);
         io->Write((u8)topTable.entries[0].status);
+        io->WriteInt24(topTable.entries[0].nextBlock);
 
         // clear the top hash offset
         metaData->stfsVolumeDescriptor.blockSeparation &= 0xFD;
@@ -2017,7 +2090,10 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     }
     fileIn.Close();
 
-    SetNextBlock(block, kBlockChainTerminator);
+    // An empty file has no block 0 to link; writing the terminator here would
+    // overwrite the first block's next-block field.
+    if (prevBlock != kBlockChainTerminator)
+        SetNextBlock(prevBlock, kBlockChainTerminator);
 
     folder->fileEntries.push_back(entry);
     WriteFileListing();
@@ -2066,6 +2142,9 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage
         fileName = pathInPackage;
         folder = &fileListing;
     }
+
+    if (SiblingExists(*folder, fileName))
+        throw string("STFS: A file or folder with that name already exists.\n");
 
     u32 fileSize = length;
 
@@ -2128,7 +2207,9 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage
             injectProgress(arg, entry.blocksForFile, entry.blocksForFile);
     }
 
-    SetNextBlock(block, kBlockChainTerminator);
+    // Empty data has no last block; do not write the terminator into block 0.
+    if (prevBlock != kBlockChainTerminator)
+        SetNextBlock(prevBlock, kBlockChainTerminator);
 
     folder->fileEntries.push_back(entry);
     WriteFileListing();
@@ -2158,42 +2239,35 @@ void StfsPackage::ReplaceFile(string path, StfsFileEntry* entry, string pathInPa
 
     FileIO fileIn(path);
 
-    fileIn.SetPosition(0, ios_base::end);
-    u32 fileSize = fileIn.GetPosition();
-    fileIn.SetPosition(0);
+    if (fileIn.Length() > UINT32_MAX)
+        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+    const u32 fileSize = static_cast<u32>(fileIn.Length());
 
-    // set up the entry
-    entry->fileSize = fileSize;
-    entry->blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
-
-    u32 block = entry->startingBlockNum;
-    io->SetPosition(BlockToAddress(block));
-
-    u32 fullReads = fileSize / 0x1000;
-    bool first = true, alwaysAllocate = false;
-
-    // Write the folders to the listing
-    for (u32 i = 0; i < fullReads; i++)
+    // The blocks the old entry owns, in chain order. GenerateBlockChain stops on
+    // cycles; the cap keeps a chain that runs into another file from being
+    // reused or freed.
+    std::vector<u32> owned;
+    if (entry->blocksForFile != 0)
     {
-        if (!first)
-        {
-            // check if we need to allocate a new block
-            u32 nextBlock;
-            if (alwaysAllocate)
-            {
-                nextBlock = AllocateBlock();
+        StfsFileEntry old = *entry;
+        GenerateBlockChain(&old, true);
+        old.blockChain.resize(std::min<size_t>(old.blockChain.size(), old.blocksForFile));
+        owned = std::move(old.blockChain);
+    }
 
     entry->fileSize = fileSize;
     entry->blocksForFile = static_cast<u32>((static_cast<u64>(fileSize) + 0xFFF) / 0x1000);
 
-                // if not, allocate one and make it so it always allocates
-                if (nextBlock == kBlockChainTerminator)
-                {
-                    nextBlock = AllocateBlock();
-                    SetNextBlock(block, nextBlock);
-                    alwaysAllocate = true;
-                }
-            }
+    u8 buffer[0x1000];
+    u32 previous = kBlockChainTerminator;
+    for (u32 i = 0; i < entry->blocksForFile; i++)
+    {
+        // Reuse the old blocks in order (already linked), then append.
+        const u32 block = (i < owned.size()) ? owned[i] : AllocateBlock();
+        if (i == 0)
+            entry->startingBlockNum = block;
+        else if (i >= owned.size())
+            SetNextBlock(previous, block);
 
         const u32 length = (i + 1 == entry->blocksForFile && fileSize % 0x1000 != 0)
                 ? fileSize % 0x1000 : 0x1000;
@@ -2202,62 +2276,24 @@ void StfsPackage::ReplaceFile(string path, StfsFileEntry* entry, string pathInPa
         io->Write(buffer, length);
         previous = block;
 
-        // read in the data
-        u8 toWrite[0x1000];
-        fileIn.ReadBytes(toWrite, 0x1000);
-
-        // Write the data
-        io->Write(toWrite, 0x1000);
-
-        // update the progress if needed
         if (replaceProgress != NULL)
             replaceProgress(arg, i, entry->blocksForFile);
     }
 
-    u32 remainder = fileSize % 0x1000;
-    if (remainder != 0)
-    {
-        u32 nextBlock;
-        if (!first)
-        {
-            // check if we need to allocate a new block
-            if (alwaysAllocate)
-            {
-                nextBlock = AllocateBlock();
-
-                // if so, set the current block pointing to the next one
-                SetNextBlock(block, nextBlock);
-            }
-            else
-            {
-                // see if a block was already allocated with the previous table
-                nextBlock = GetBlockHashEntry(block).nextBlock;
-
-                // if not, allocate one and make it so it always allocates
-                if (nextBlock == kBlockChainTerminator)
-                {
-                    nextBlock = AllocateBlock();
-                    SetNextBlock(block, nextBlock);
-                    alwaysAllocate = true;
-                }
-            }
-
-            block = nextBlock;
-        }
-        // go to the next block position
-        io->SetPosition(BlockToAddress(block));
-
-        std::vector<u8> toWrite(remainder);
-        fileIn.ReadBytes(toWrite.data(), remainder);
-
-        io->Write(toWrite.data(), remainder);
-    }
-
-    // update the progress if needed
     if (replaceProgress != NULL)
         replaceProgress(arg, entry->blocksForFile, entry->blocksForFile);
 
-    SetNextBlock(block, kBlockChainTerminator);
+    if (previous != kBlockChainTerminator)
+        SetNextBlock(previous, kBlockChainTerminator);
+    else
+        entry->startingBlockNum = kBlockChainTerminator;
+
+    if (owned.size() > entry->blocksForFile)
+    {
+        for (size_t i = entry->blocksForFile; i < owned.size(); i++)
+            FreeBlock(owned[i]);
+        metaData->WriteVolumeDescriptor();
+    }
 
     entry->flags &= 0x2;
 

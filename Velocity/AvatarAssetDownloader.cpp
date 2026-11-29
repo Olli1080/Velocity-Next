@@ -48,7 +48,7 @@ void AvatarAssetDownloader::onRequestFinished(QNetworkReply *aReply)
         return;
     }
 
-    u32 fileSize = aReply->bytesAvailable();
+    DWORD fileSize = aReply->bytesAvailable();
 
     // All assets have a Ytgr header that's 0x140 bytes
     if (fileSize < 0x140)
@@ -67,7 +67,7 @@ void AvatarAssetDownloader::onRequestFinished(QNetworkReply *aReply)
     }
 
     // Skip 0x140 byte Ytgr header
-    u8 temp[0x140];
+    BYTE temp[0x140];
     aReply->read((char*)temp, 0x140);
 
     QString tempPath = QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",

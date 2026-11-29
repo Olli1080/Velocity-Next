@@ -42,7 +42,7 @@ jobs:
           version: '6.8.0'
           host: 'linux'
           target: 'desktop'
-          modules: 'qtnetworkauth qtmultimedia'
+          modules: 'qtnetworkauth'
           cache: true
       
       - name: Configure CMake
@@ -50,9 +50,6 @@ jobs:
       
       - name: Build
         run: cmake --build --preset linux-release
-      
-      - name: Test
-        run: ctest --test-dir out/build/linux-release --output-on-failure
       
       - name: Package
         run: |

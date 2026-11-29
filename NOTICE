@@ -18,7 +18,7 @@ Contributors:
 CONTINUATION INFORMATION
 -------------------------
 Fork Date: October 2025
-Fork Repository: https://github.com/Mordaur/Velocity-Next
+Fork Repository: https://github.com/Pandoriaantje/Velocity
 Fork Name: Velocity-Next
 
 Reason for Fork:
@@ -83,13 +83,3 @@ For detailed change history, see:
 - Git commit history in this repository
 - CHANGELOG.md (if present)
 - GitHub releases and pull requests
-
-THIRD-PARTY COMPONENTS IN RELEASES
-----------------------------------
-- Qt 6 (GPLv3 / LGPLv3): https://www.qt.io/
-- Qt Multimedia's FFmpeg backend ships FFmpeg libraries (LGPL-2.1-or-later) in
-  the Windows and macOS packages: https://ffmpeg.org/
-- Botan (BSD-2-Clause): see LICENSE-Botan.txt
-
-Video playback is optional. Builds without Qt Multimedia omit the player and
-the FFmpeg runtime entirely (see VELOCITY_VIDEO in BUILD.md).

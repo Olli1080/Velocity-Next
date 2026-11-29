@@ -32,8 +32,8 @@ class XdbfDialog;
 
 struct Entry
 {
-    EntryType type = Undefined;
-    u32 index = 0;
+    EntryType type;
+    DWORD index;
 };
 
 class XdbfDialog : public QDialog
@@ -58,7 +58,7 @@ private:
 
     void addEntriesToTable(vector<XdbfEntry> entries, QString type);
 
-    std::optional<Entry> indexToEntry(u32 index);
+    Entry indexToEntry(DWORD index);
 
     void loadEntries();
 };

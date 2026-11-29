@@ -1,4 +1,10 @@
 #include <XboxInternals/Stfs/XContentHeader.h>
+
+#include <botan/auto_rng.h>
+#include <botan/bigint.h>
+#include <botan/hash.h>
+#include <botan/pubkey.h>
+#include <botan/rsa.h>
 #include <XboxInternals/IO/MemoryIO.h>
 #include <cstring>
 #include <iostream>
@@ -650,16 +656,9 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 {
     kvIo.SetPosition(0, ios_base::end);
 
-    // A console keyvault is 0x4000 bytes (0x4010 with the extra header word).
-    // Reject anything else before reading fields at fixed offsets; otherwise a
+    // Validate the size before reading fields at fixed offsets; otherwise a
     // short/foreign file fails halfway through with an opaque I/O error.
-    const UINT64 kvSize = kvIo.GetPosition();
-    if (kvSize != 0x4000 && kvSize != 0x4010)
-        throw string("XContentHeader: Invalid keyvault size (expected 0x4000 or 0x4010 bytes).\n");
-
-    DWORD adder = 0;
-    if (kvSize == 0x4000)
-        adder = 0x10;
+    const u32 adder = KeyvaultOffsetShift(static_cast<u64>(kvIo.GetPosition()));
 
     u32 headerStart, size, hashLoc, toSignLoc, consoleIDLoc;
 

@@ -1,7 +1,8 @@
 #include <XboxInternals/Account/Account.h>
 
 #include <cstdlib>
-#include <botan_all.h>
+#include <botan/mac.h>
+#include <botan/stream_cipher.h>
 
 namespace
 {

@@ -14,11 +14,11 @@
 #include <QJsonArray>     // Updated to use Qt's built-in JSON parsing
 
 // other
-#include <XboxInternals/Types.h>
+#include <XboxInternals/TypeDefinitions.h>
 
 struct TitleData {
     QString titleName;
-    u32 titleID;
+    DWORD titleID;
     QString bingId;  // For marketplace links
 };
 

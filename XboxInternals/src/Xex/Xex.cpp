@@ -3,6 +3,8 @@
 #include <XboxInternals/IO/XexZeroBasedCompressionIO.h>
 #include <XboxInternals/IO/XexAesIO.h>
 
+#include <botan/hash.h>
+
 #include <algorithm>
 #include <chrono>
 #include <cstdio>

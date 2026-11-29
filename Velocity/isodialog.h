@@ -2,7 +2,6 @@
 #include <QDialog>
 #include <QMap>
 #include <QFutureWatcher>
-#include <atomic>
 #include <memory>
 #include "XboxInternals/Iso/IsoImage.h"  // Full header needed for GdfxFileEntry in method signature
 
@@ -37,11 +36,8 @@ public:
     explicit IsoDialog(QStatusBar* statusBar, QWidget* parent = nullptr);
     ~IsoDialog() override;
 
-    // Load an ISO or GOD file. Returns false when the image could not be opened.
-    bool loadIsoContents(const QString& path);
-    // Load an image through an existing IO, which the image takes ownership of.
-    // The caller must keep the backing device alive for the dialog's lifetime.
-    bool loadIsoContents(std::unique_ptr<BaseIO> io, const QString &displayName);
+    // Load an ISO or GOD file
+    void loadIsoContents(const QString& path);
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -69,18 +65,12 @@ private:
         QString outputPath;
     };
 
-    void prepareForNewImage();
-    void finishLoading(const QString &displayName);
     void populateTree();
     void buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent, 
                       const GdfxFileEntry& entry);
     void openFileInViewer(const XboxInternals::Iso::IsoEntry& entry);
-    bool playVideoEntry(const XboxInternals::Iso::IsoEntry& entry);
     QTreeWidgetItem* findOrCreateFolder(const QString& path);
     void onExtractionFinished();
-    // Enables/disables the widgets that must not touch `iso_` while the
-    // background extraction owns it.
-    void setExtractionBusy(bool busy);
     
     QPushButton* extractSelectedButton_ = nullptr;
     QPushButton* extractAllButton_ = nullptr;
@@ -96,8 +86,5 @@ private:
     std::unique_ptr<XboxInternals::Iso::IsoImage> iso_;
     QString currentIsoPath_;
     QMap<QString, QTreeWidgetItem*> folderItems_;
-    // Set by the destructor and checked once per extracted file; the QtConcurrent
-    // future cannot be cancelled through QFuture::cancel().
-    std::atomic<bool> cancelExtraction_{false};
 };
 

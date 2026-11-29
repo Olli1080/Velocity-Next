@@ -63,7 +63,7 @@ private:
     QPushButton *btnVolDesc;
     QPushButton *btnLicense;
     QPushButton *btnTransFlags;
-    u32 offset;
+    DWORD offset;
 
 private slots:
     void btnCertificateClicked();

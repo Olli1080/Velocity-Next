@@ -40,12 +40,10 @@ void StfsIO::SetPosition(u64 position, std::ios_base::seekdir dir)
 
     this->entryPosition = position;
 
-    // An empty file has no blocks; position 0 is its end, with nothing to seek to.
-    if (entry.blockChain.empty())
+    // Seeking past the end does not grow the file: WriteBytes grows it and
+    // re-seeks, while ReadBytes rejects the read. An empty file has no blocks.
+    if (position > Length() || entry.blockChain.empty())
         return;
-
-    u32 blockNum = (position == Length()) ? entry.blockChain.back() : entry.blockChain.at(position / 0x1000);
-    u64 packagePosition = this->package->BlockToAddress(blockNum) + (position % 0x1000);
 
     u32 blockNum;
     u64 offset = position % 0x1000;
@@ -78,8 +76,11 @@ u64 StfsIO::Length()
 
 void StfsIO::ReadBytes(u8 *outBuffer, u32 len)
 {
-    u32 maxRead = 0x1000 - (this->entryPosition % 0x1000);
-    u64 endingPosition = this->entryPosition + len;
+    if (this->entryPosition > Length() || len > Length() - this->entryPosition)
+        throw string("STFS: Cannot read past the end of the file.\n");
+    if (len != 0 && (static_cast<u64>(this->entry.blockChain.size()) << 12) <
+            this->entryPosition + len)
+        throw string("STFS: The file's block chain is shorter than its size.\n");
 
     u32 remaining = len;
     while (remaining != 0)
@@ -99,7 +100,20 @@ void StfsIO::ReadBytes(u8 *outBuffer, u32 len)
 
 void StfsIO::WriteBytes(u8 *buffer, u32 len)
 {
-    u64 endingPosition = GetPosition() + len;
+    if (len == 0)
+        return;
+
+    const u64 startPosition = GetPosition();
+    // A seek before 0 wraps GetPosition(); start + len can then wrap back below
+    // Length() and write at a stale offset.
+    if (startPosition > UINT32_MAX || len > UINT32_MAX - startPosition)
+        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+    const u64 endingPosition = startPosition + len;
+
+    // A corrupt chain that is shorter than the size must not be extended.
+    if (this->entry.blockChain.size() < (Length() + 0xFFF) / 0x1000)
+        throw string("STFS: The file's block chain is shorter than its size.\n");
+
     if (endingPosition > Length())
     {
         const u64 originalBlockCount = (Length() + 0xFFF) / 0x1000;
@@ -107,14 +121,10 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
         const bool wasEmpty = this->entry.blockChain.empty();
         if (newBlockCount > originalBlockCount)
         {
-            if (this->entry.blockChain.empty())
-                throw string("STFS: Cannot grow a file that has no blocks.\n");
-
-            u32 amountOfBlocksToAllocate = ((endingPosition - entry.fileSize) + 0xFFF) / 0x1000;
-            this->package->metaData->stfsVolumeDescriptor.allocatedBlockCount += amountOfBlocksToAllocate;
-            this->package->metaData->stfsVolumeDescriptor.unallocatedBlockCount -= amountOfBlocksToAllocate;
-
-            u32 previousBlock = this->entry.blockChain.back();
+            u32 amountOfBlocksToAllocate = static_cast<u32>(newBlockCount - originalBlockCount);
+            // AllocateBlock() appends new blocks; it never consumes a block that
+            // was already free inside the package, so the free count is unchanged.
+            u32 previousBlock = wasEmpty ? kBlockChainTerminator : this->entry.blockChain.back();
             while (amountOfBlocksToAllocate-- > 0)
             {
                 u32 currentBlock = this->package->AllocateBlock();
@@ -149,8 +159,11 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
             Flush();
     }
 
-    u16 maxWrite = 0x1000 - (this->entryPosition % 0x1000);
-    while (len >= maxWrite)
+    if ((static_cast<u64>(this->entry.blockChain.size()) << 12) < endingPosition)
+        throw string("STFS: The file's block chain is shorter than its size.\n");
+
+    u32 remaining = len;
+    while (remaining != 0)
     {
         // The shared package IO may have moved (Flush, Resize, other package
         // calls), and a block's logical successor is not its physical
@@ -169,12 +182,33 @@ void StfsIO::Flush()
 {
     if (didChangeSize)
     {
-        this->io->SetPosition(this->entry.fileEntryAddress + 0x29);
-        this->io->WriteInt24(blocksAllocated, LittleEndian);
-        this->io->WriteInt24(blocksAllocated, LittleEndian);
+        this->entry.blocksForFile = blocksAllocated;
 
-        this->io->SetPosition(this->entry.fileEntryAddress + 0x34);
-        this->io->Write((u32)entry.fileSize);
+        // Not found means the file was removed while open; its old slot may now
+        // hold another entry, so write nothing.
+        if (StfsFileEntry *cached = package->FindCachedFileEntry(&package->fileListing, this->synced))
+        {
+            this->entry.fileEntryAddress = cached->fileEntryAddress;
+            this->entry.nameLen = cached->nameLen;
+
+            this->io->SetPosition(this->entry.fileEntryAddress + 0x28);
+            this->io->Write(static_cast<u8>((this->entry.nameLen & 0x3F) | (this->entry.flags << 6)));
+            this->io->WriteInt24(blocksAllocated, LittleEndian);
+            this->io->WriteInt24(blocksAllocated, LittleEndian);
+            this->io->WriteInt24(this->entry.startingBlockNum, LittleEndian);
+
+            this->io->SetPosition(this->entry.fileEntryAddress + 0x34);
+            this->io->Write(static_cast<u32>(this->entry.fileSize));
+
+            cached->fileSize = this->entry.fileSize;
+            cached->blocksForFile = this->entry.blocksForFile;
+            cached->flags = this->entry.flags;
+            cached->blockChain = this->entry.blockChain;
+            cached->startingBlockNum = this->entry.startingBlockNum;
+            this->synced = *cached;
+        }
+
+        didChangeSize = false;
     }
 
     this->io->Flush();
@@ -190,44 +224,57 @@ void StfsIO::Resize(u64 size)
     if (size == this->entry.fileSize)
         return;
 
-    // Growing from, or shrinking to, zero blocks would also need the entry's
-    // starting block rewritten, which Flush() does not do.
-    if (this->entry.blockChain.empty() || (size + 0xFFF) / 0x1000 == 0)
-        throw string("STFS: Cannot resize a file to or from zero blocks.\n");
+    if (size > UINT32_MAX)
+        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
 
-    u32 originalSize = this->entry.fileSize;
-    this->entry.fileSize = (u32)size;
-    didChangeSize = true;
+    if (this->entry.blockChain.size() != (static_cast<u64>(this->entry.fileSize) + 0xFFF) / 0x1000)
+        throw string("STFS: The file's block chain does not match its size.\n");
 
-    u32 newBlockCount = (size + 0xFFF) / 0x1000;
-    u32 originalBlockCount = (originalSize + 0xFFF) / 0x1000;
-    this->entry.blocksForFile = newBlockCount;
+    const u32 originalBlockCount = static_cast<u32>(
+            (static_cast<u64>(this->entry.fileSize) + 0xFFF) / 0x1000);
+    const u32 newBlockCount = static_cast<u32>((size + 0xFFF) / 0x1000);
 
     if (originalBlockCount > newBlockCount)
     {
-        u32 amountOfBlocksToDeallocate = originalBlockCount - newBlockCount;
+        const u32 amountOfBlocksToDeallocate = originalBlockCount - newBlockCount;
         for (u32 i = 0; i < amountOfBlocksToDeallocate; i++)
         {
             u32 currentBlock = this->entry.blockChain.back();
             this->entry.blockChain.pop_back();
 
-            io->SetPosition(this->package->GetHashAddressOfBlock(currentBlock) + 0x15);
-            io->WriteInt24(PreviouslyAllocated);
+            // Freed blocks stay inside the package and stay addressable, so the
+            // allocated count is unchanged; FreeBlock records the free count.
+            this->package->FreeBlock(currentBlock);
         }
 
-        this->package->SetNextBlock(this->entry.blockChain.back(), kBlockChainTerminator);
-        this->package->metaData->stfsVolumeDescriptor.allocatedBlockCount -= amountOfBlocksToDeallocate;
-        this->package->metaData->stfsVolumeDescriptor.unallocatedBlockCount += amountOfBlocksToDeallocate;
+        if (this->entry.blockChain.empty())
+            this->entry.startingBlockNum = kBlockChainTerminator;
+        else
+            this->package->SetNextBlock(this->entry.blockChain.back(), kBlockChainTerminator);
+
         this->package->metaData->WriteVolumeDescriptor();
     }
     else if (originalBlockCount < newBlockCount)
     {
-        u32 amountOfBlocksToAllocate = newBlockCount - originalBlockCount;
-        u32 previousBlock = this->entry.blockChain.back();
+        const u32 amountOfBlocksToAllocate = newBlockCount - originalBlockCount;
+        u32 previousBlock = this->entry.blockChain.empty()
+                ? kBlockChainTerminator : this->entry.blockChain.back();
         for (u32 i = 0; i < amountOfBlocksToAllocate; i++)
         {
             u32 currentBlock = this->package->AllocateBlock();
-            this->package->SetNextBlock(previousBlock, currentBlock);
+
+            if (previousBlock == kBlockChainTerminator)
+            {
+                this->entry.startingBlockNum = currentBlock;
+            }
+            else
+            {
+                if (currentBlock != previousBlock + 1)
+                    this->entry.flags &= static_cast<u8>(~ConsecutiveBlocks);
+
+                this->package->SetNextBlock(previousBlock, currentBlock);
+            }
+
             this->entry.blockChain.push_back(currentBlock);
             previousBlock = currentBlock;
         }

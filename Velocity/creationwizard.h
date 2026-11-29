@@ -57,7 +57,7 @@ private:
     ConsoleType consoleType;
 
     void openImage(QLabel *img);
-    u32 getContentType();
+    DWORD getContentType();
 };
 
 #endif // CREATIONWIZARD_H

@@ -305,7 +305,7 @@ void MainWindow::updateThemeActions()
 
 void MainWindow::on_actionView_Wiki_triggered()
 {
-    QDesktopServices::openUrl(QUrl("https://github.com/Mordaur/Velocity-Next/wiki"));
+    QDesktopServices::openUrl(QUrl("https://github.com/Pandoriaantje/Velocity-Next/wiki"));
 }
 
 void MainWindow::PluginFinished()
@@ -361,8 +361,8 @@ void MainWindow::PluginFinished()
 
     // rehash/resign
     args->package->Rehash();
-    QtHelpers::ResignWithKV(args->package->metaData->certificate.ownerConsoleType, this,
-            [&](const std::string &kv) { args->package->Resign(kv); });
+    args->package->Resign(QtHelpers::GetKVPath(args->package->metaData->certificate.ownerConsoleType,
+            this));
 
     // dispose everything if it's not from the package viewer
     if (!args->fromPackageViewer)
@@ -470,7 +470,7 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
         {
             // read in the file magic
             FileIO io(fileName);
-            u32 fileMagic = io.ReadDword();
+            DWORD fileMagic = io.ReadDword();
             io.Close();
 
             switch (fileMagic)
@@ -499,11 +499,10 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                                 package->Rehash();
                                 if (fileMagic == CON)
                                 {
-                                    QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType,
-                                            this, [&](const std::string &kv) { package->Resign(kv); });
+                                    package->Resign(QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this));
                                 }
 
-                                ui->statusBar->showMessage("STFS package rehashed.", 3000);
+                                ui->statusBar->showMessage("STFS package rehashed and resigned successfully.", 3000);
                             }
                         }
                         else
@@ -521,10 +520,9 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                             else if (action == RehashAndResign)
                             {
                                 package->Rehash();
-                                QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,
-                                        [&](const std::string &kv) { package->Resign(kv); });
+                                package->Resign(QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this));
 
-                                ui->statusBar->showMessage("STFS package rehashed.", 3000);
+                                ui->statusBar->showMessage("STFS package rehashed and resigned successfully.", 3000);
                             }
                             else
                             {

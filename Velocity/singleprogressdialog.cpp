@@ -1,18 +1,6 @@
 #include "singleprogressdialog.h"
 #include "ui_singleprogressdialog.h"
 
-#include <QFileInfo>
-#include <QEventLoop>
-
-#include <exception>
-
-#include <XboxInternals/Fatx/XContentDevice.h>
-
-static void SvodRehashProgress(u32 cur, u32 total, void *arg)
-{
-    UpdateProgress(arg, cur, total);
-}
-
 SingleProgressDialog::SingleProgressDialog(FileSystem system, void *device, Operation op,
         QString internalPath, QString externalPath, void *outEntry, QWidget *parent) :
     QDialog(parent), ui(new Ui::SingleProgressDialog), op(op), system(system), device(device),
@@ -51,7 +39,6 @@ void SingleProgressDialog::start()
     {
         switch (system)
         {
-            default: break;
             case FileSystemSTFS:
             {
                 StfsPackage *package = reinterpret_cast<StfsPackage*>(device);
@@ -75,9 +62,6 @@ void SingleProgressDialog::start()
                     SvodIO io = svod->GetSvodIO(internalPath.toStdString());
 
                     io.OverWriteFile(externalPath.toStdString(), UpdateProgress, this);
-
-                    // The new data invalidates the level-0, master and root hashes.
-                    svod->Rehash(SvodRehashProgress, this);
                 }
                 break;
             }
@@ -141,7 +125,7 @@ SingleProgressDialog::~SingleProgressDialog()
     delete ui;
 }
 
-void UpdateProgress(void *arg, u32 cur, u32 total)
+void UpdateProgress(void *arg, DWORD cur, DWORD total)
 {
     SingleProgressDialog *dialog = reinterpret_cast<SingleProgressDialog*>(arg);
     dialog->ui->progressBar->setMaximum(total);

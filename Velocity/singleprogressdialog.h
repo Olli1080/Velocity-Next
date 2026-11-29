@@ -9,9 +9,7 @@
 // xbox360
 #include <XboxInternals/Stfs/StfsPackage.h>
 
-class XContentDevice;
-
-void UpdateProgress(void *arg, u32 cur, u32 total);
+void UpdateProgress(void *arg, DWORD cur, DWORD total);
 
 namespace Ui
 {
@@ -36,7 +34,7 @@ private:
     void *outEntry;
     QString internalPath, externalPath;
 
-    friend void UpdateProgress(void *arg, u32 cur, u32 total);
+    friend void UpdateProgress(void *arg, DWORD cur, DWORD total);
 };
 
 #endif // SINGLEPROGRESSDIALOG_H

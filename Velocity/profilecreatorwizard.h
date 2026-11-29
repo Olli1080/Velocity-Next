@@ -50,7 +50,7 @@ private slots:
 
 private:
     Ui::ProfileCreatorWizard *ui;
-    u64 profileID;
+    UINT64 profileID;
     QStatusBar *statusBar;
     ConsoleType consoleType;
 

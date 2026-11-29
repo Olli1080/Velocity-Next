@@ -142,8 +142,8 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
 void GpdBase::DeleteSettingEntry(SettingEntry setting)
 {
     // remove the entry from the list
-    u32 i;
-    for (i = 0; i < settings.size(); i++)
+    bool found = false;
+    for (u32 i = 0; i < settings.size(); i++)
     {
         if (settings.at(i).entry.id == setting.entry.id)
         {
@@ -162,8 +162,8 @@ void GpdBase::DeleteSettingEntry(SettingEntry setting)
 void GpdBase::DeleteImageEntry(ImageEntry image)
 {
     // remove the entry from the list
-    u32 i;
-    for (i = 0 ; i < images.size(); i++)
+    bool found = false;
+    for (u32 i = 0 ; i < images.size(); i++)
     {
         if (images.at(i).entry.id == image.entry.id)
         {
@@ -198,7 +198,7 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
             entryLen = 0x18 + ((setting->str.size() + 1) * 2);
             break;
         case Binary:
-            entryLen = 0x18 + (static_cast<u32>(setting->binaryData.size()) * 2);
+            entryLen = 0x18 + static_cast<u32>(setting->binaryData.size());
             break;
         default:
             throw string("Gpd: Error creating setting entry. Invalid setting entry type.\n");
@@ -267,13 +267,13 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
             io->Write(static_cast<u32>(setting.int32));
             break;
         case Float:
-            io->Write((u32)setting.int32);
+            io->Write(std::bit_cast<u32>(setting.floatData));
             break;
         case Int64:
             io->Write(static_cast<u64>(setting.int64));
             break;
         case Double:
-            io->Write((u64)setting.int64);
+            io->Write(std::bit_cast<u64>(setting.doubleData));
             break;
         case TimeStamp:
         {

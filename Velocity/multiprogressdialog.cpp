@@ -1,21 +1,7 @@
 #include "multiprogressdialog.h"
 #include "ui_multiprogressdialog.h"
-#include <QCloseEvent>
 #include <QTimer>
-#include <QDir>
-#include <QFileInfo>
 #include <QMutexLocker>
-#include <XboxInternals/Utils.h>
-#include <memory>
-
-namespace
-{
-    // Thrown from the progress callback so a long copy stops at the next
-    // progress tick instead of running to completion after a cancel request.
-    struct ExtractionCancelled
-    {
-    };
-}
 
 // ExtractionWorker implementation
 ExtractionWorker::ExtractionWorker(MultiProgressDialog *dialog)
@@ -41,49 +27,36 @@ void ExtractionWorker::run()
 
             switch (dialog_->system)
             {
-            default: break;
                 case FileSystemSTFS:
                 {
                     StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(dialog_->internalFiles.at(i));
-                    std::unique_ptr<StfsExtractEntry> entryOwner(entry);
-
-                    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry->entry.name));
+                    
+                    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry->entry->name));
 
                     try
                     {
-                        std::string target;
+                        // Make all the directories needed
+                        QString dirPath = QDir::toNativeSeparators(dialog_->outDir + entry->path).replace("\\", "/");
+                        std::string dirPathStd = dirPath.toStdString();
+
                         if (dialog_->internalFiles.size() != 1)
                         {
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    entry->path + QString::fromStdString(entry->entry.name), "STFS");
-                        }
-                        else if (QFileInfo(dialog_->outDir).isDir())
-                        {
-                            // The file dialog can return an existing directory
-                            // for a single-file extraction; write the file
-                            // inside it instead of failing with "is a directory".
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    QString::fromStdString(entry->entry.name), "STFS");
-                        }
-                        else
-                        {
-                            // The user chose the full file path in the dialog.
-                            target = dialog_->outDir.toStdString();
+                            QDir saveDir(dirPath);
+                            if (!saveDir.exists())
+                                saveDir.mkpath(dirPath);
+                            dirPathStd += entry->entry->name;
                         }
 
                         StfsPackage *package = reinterpret_cast<StfsPackage*>(dialog_->device);
-                        package->ExtractFile(&entry->entry, target, updateProgress, dialog_);
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
+                        package->ExtractFile(entry->entry, dirPathStd, updateProgress, dialog_);
+                        
+                        delete entry;
                     }
                     catch (const std::exception& e)
                     {
                         emit extractionComplete(false, 
                             QString("Error extracting '%1': %2")
-                                .arg(QString::fromStdString(entry->entry.name))
+                                .arg(QString::fromStdString(entry->entry->name))
                                 .arg(e.what()));
                         return;
                     }
@@ -91,7 +64,7 @@ void ExtractionWorker::run()
                     {
                         emit extractionComplete(false, 
                             QString("Error extracting '%1': %2")
-                                .arg(QString::fromStdString(entry->entry.name))
+                                .arg(QString::fromStdString(entry->entry->name))
                                 .arg(QString::fromStdString(error)));
                         return;
                     }
@@ -99,7 +72,7 @@ void ExtractionWorker::run()
                     {
                         emit extractionComplete(false, 
                             QString("Unknown error extracting '%1'")
-                                .arg(QString::fromStdString(entry->entry.name)));
+                                .arg(QString::fromStdString(entry->entry->name)));
                         return;
                     }
                     break;
@@ -115,15 +88,8 @@ void ExtractionWorker::run()
 
                     try
                     {
-                        const std::string target = SafeExtractTarget(dialog_->outDir,
-                            QString::fromStdString(entry->name), "SVOD");
-                        io.SaveFile(target, updateProgress, dialog_);
+                        io.SaveFile(dialog_->outDir.toStdString() + entry->name, updateProgress, dialog_);
                         io.Close();
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
                     }
                     catch (string error)
                     {
@@ -152,32 +118,14 @@ void ExtractionWorker::run()
 
                     try
                     {
-                        std::string target;
-                        if (i < dialog_->relativePaths.size())
-                        {
-                            // The caller already chose the local layout.
-                            QString relative = dialog_->relativePaths.at(i);
-                            relative.replace('\\', '/');
-                            target = SafeExtractTarget(dialog_->outDir, relative, "FATX");
-                        }
-                        else
-                        {
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    FatxRelativePath(dialog_->rootPath, entry->path, entry->name),
-                                    "FATX");
-                        }
+                        QString temp = QString::fromStdString(entry->path);
+                        QString dirPath = QDir::toNativeSeparators(dialog_->outDir + temp.replace(dialog_->rootPath, ""));
+                        QDir saveDir(dirPath);
 
-                        io.SaveFile(target, updateProgress, dialog_);
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
+                        if (!saveDir.exists())
+                            saveDir.mkpath(dirPath);
+
+                        io.SaveFile(dirPath.toStdString() + entry->name, updateProgress, dialog_);
                     }
                     catch (string error)
                     {
@@ -195,10 +143,6 @@ void ExtractionWorker::run()
         }
 
         emit extractionComplete(true, "");
-    }
-    catch (const ExtractionCancelled&)
-    {
-        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
     }
     catch (const std::exception& e)
     {
@@ -241,43 +185,13 @@ MultiProgressDialog::MultiProgressDialog(Operation op, FileSystem fileSystem, vo
 
 MultiProgressDialog::~MultiProgressDialog()
 {
-    // Never delete a QThread that is still running. cancelAndWait() asks the
-    // worker to stop at its next progress tick; without that request a single
-    // large file could keep it busy past any fixed timeout.
-    cancelAndWait();
-    delete worker_;
-    worker_ = nullptr;
-    delete ui;
-}
-
-void MultiProgressDialog::cancelAndWait()
-{
-    if (worker_ == nullptr || !worker_->isRunning())
-        return;
-
-    worker_->requestInterruption();
-    worker_->wait();
-}
-
-void MultiProgressDialog::closeEvent(QCloseEvent *event)
-{
-    if (!workerFinished_ && worker_ != nullptr && worker_->isRunning())
+    if (worker_)
     {
-        // The caller's device must outlive the worker; finish first, then let
-        // the finished() handler close and delete this dialog.
         worker_->requestInterruption();
-        event->ignore();
-        return;
+        worker_->wait(5000);  // Wait up to 5 seconds
+        delete worker_;
     }
-
-    QDialog::closeEvent(event);
-}
-
-void cancelProgressDialogs(QWidget *owner)
-{
-    const QList<MultiProgressDialog *> dialogs = owner->findChildren<MultiProgressDialog *>();
-    for (MultiProgressDialog *dialog : dialogs)
-        dialog->cancelAndWait();
+    delete ui;
 }
 
 void MultiProgressDialog::start()
@@ -285,15 +199,14 @@ void MultiProgressDialog::start()
     // calculate the total overall progress
     switch(system)
     {
-            default: break;
         case FileSystemSTFS:
             for (int i = 0; i < internalFiles.size(); i++)
             {
-                StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(internalFiles.at(i));
-                if (entry->entry.blocksForFile == 0)
+                StfsFileEntry *entry = reinterpret_cast<StfsFileEntry*>(internalFiles.at(i));
+                if (entry->blocksForFile == 0)
                     overallProgressTotal++;
                 else
-                    overallProgressTotal += entry->entry.blocksForFile;
+                    overallProgressTotal += entry->blocksForFile;
             }
             break;
         case FileSystemSVOD:
@@ -322,16 +235,7 @@ void MultiProgressDialog::start()
         connect(worker_, &ExtractionWorker::extractionComplete, this, &MultiProgressDialog::onExtractionComplete);
         connect(worker_, &ExtractionWorker::windowTitleUpdate, this, &MultiProgressDialog::onWindowTitleUpdate);
         connect(worker_, &ExtractionWorker::groupBoxTitleUpdate, this, &MultiProgressDialog::onGroupBoxTitleUpdate);
-
-        // extractionComplete() is emitted from inside run(), so the thread may
-        // still be alive when it arrives. finished() is the only safe point to
-        // close and free the dialog, and it also covers cancel-on-close.
-        connect(worker_, &QThread::finished, this, [this]() {
-            workerFinished_ = true;
-            close();
-            deleteLater();
-        });
-
+        
         worker_->start();
     }
     else
@@ -341,9 +245,8 @@ void MultiProgressDialog::start()
     }
 }
 
-void MultiProgressDialog::onProgressUpdate(int fileIndex, u32 curProgress, u32 total)
+void MultiProgressDialog::onProgressUpdate(int fileIndex, DWORD curProgress, DWORD total)
 {
-    (void)fileIndex;
     QMutexLocker locker(&progressMutex_);
     
     ui->progressBar->setValue(curProgress);
@@ -359,15 +262,11 @@ void MultiProgressDialog::onProgressUpdate(int fileIndex, u32 curProgress, u32 t
 
 void MultiProgressDialog::onFileComplete(int fileIndex)
 {
-    (void)fileIndex;
     // File completed, progress update already handled
 }
 
 void MultiProgressDialog::onExtractionComplete(bool success, QString errorMessage)
 {
-    if (!success && errorMessage == QStringLiteral("Extraction cancelled by user"))
-        return;  // finished() closes the dialog; a cancel is not an error
-
     if (success)
     {
         close();
@@ -395,48 +294,42 @@ void MultiProgressDialog::operateOnNextFile()
     // make sure there's another file to extract
     if (fileIndex == internalFiles.size())
     {
-        // Use QTimer to close and free the dialog after returning from the
-        // callback; deleting it inline would invalidate the caller's frame.
-        QTimer::singleShot(0, this, [this]() {
-            close();
-            deleteLater();
-        });
+        // Use QTimer to close the dialog after returning from the callback
+        // This prevents crashes when closing during progress updates
+        QTimer::singleShot(0, this, &MultiProgressDialog::close);
         return;
     }
     prevProgress = 0;
 
     switch(system)
     {
-            default: break;
         case FileSystemSTFS:
         {
             // get the file entry
             StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(internalFiles.at(fileIndex++));
-            std::unique_ptr<StfsExtractEntry> entryOwner(entry);
 
-            setWindowTitle("Extracting " + QString::fromStdString(entry->entry.name));
+            setWindowTitle("Extracting " + QString::fromStdString(entry->entry->name));
 
             try
             {
-                std::string target;
+                // make all the directories needed
+                QString dirPath = QDir::toNativeSeparators(outDir + entry->path).replace("\\", "/");
+                std::string dirPathStd = dirPath.toStdString();
+
                 if (internalFiles.size() != 1)
                 {
-                    target = SafeExtractTarget(outDir,
-                            entry->path + QString::fromStdString(entry->entry.name), "STFS");
-                }
-                else if (QFileInfo(outDir).isDir())
-                {
-                    target = SafeExtractTarget(outDir,
-                            QString::fromStdString(entry->entry.name), "STFS");
-                }
-                else
-                {
-                    // The user chose the full file path in the dialog.
-                    target = outDir.toStdString();
+                    QDir saveDir(dirPath);
+
+                    if (!saveDir.exists())
+                        saveDir.mkpath(dirPath);
+
+                    dirPathStd += entry->entry->name;
                 }
 
                 StfsPackage *package = reinterpret_cast<StfsPackage*>(device);
-                package->ExtractFile(&entry->entry, target, updateProgress, this);
+                package->ExtractFile(entry->entry, dirPathStd, updateProgress, this);
+
+                delete entry;
             }
             catch (string error)
             {
@@ -463,9 +356,7 @@ void MultiProgressDialog::operateOnNextFile()
             try
             {
                 // extract the file
-                const std::string target = SafeExtractTarget(outDir,
-                        QString::fromStdString(entry->name), "SVOD");
-                io.SaveFile(target, updateProgress, this);
+                io.SaveFile(outDir.toStdString() + entry->name, updateProgress, this);
                 io.Close();
             }
             catch (string error)
@@ -500,10 +391,16 @@ void MultiProgressDialog::operateOnNextFile()
 
                     try
                     {
+                        // make all the directories needed
+                        QString temp = QString::fromStdString(entry->path);
+                        QString dirPath = QDir::toNativeSeparators(outDir + temp.replace(rootPath, ""));
+                        QDir saveDir(dirPath);
+
+                        if (!saveDir.exists())
+                            saveDir.mkpath(dirPath);
+
                         // extract the file
-                        const std::string target = SafeExtractTarget(outDir,
-                                FatxRelativePath(rootPath, entry->path, entry->name), "FATX");
-                        io.SaveFile(target, updateProgress, this);
+                        io.SaveFile(dirPath.toStdString() + entry->name, updateProgress, this);
                     }
                     catch (string error)
                     {
@@ -581,16 +478,13 @@ void MultiProgressDialog::operateOnNextFile()
             }
 
             // cleanup
-            QTimer::singleShot(0, this, [this]() {
-                close();
-                deleteLater();
-            });
+            close();
             return;
         }
     }
 }
 
-void updateProgress(void *form, u32 curProgress, u32 total)
+void updateProgress(void *form, DWORD curProgress, DWORD total)
 {
     // get the dialog back
     MultiProgressDialog *dialog = reinterpret_cast<MultiProgressDialog*>(form);
@@ -598,11 +492,6 @@ void updateProgress(void *form, u32 curProgress, u32 total)
     // If worker thread exists, emit signals for thread-safe UI updates
     if (dialog->worker_ && QThread::currentThread() == dialog->worker_)
     {
-        // A cancel request must not wait for the current file to finish; unwind
-        // the extraction and let ExtractionWorker::run() report the cancel.
-        if (dialog->worker_->isInterruptionRequested())
-            throw ExtractionCancelled();
-
         // We're on the worker thread - use signals
         emit dialog->worker_->progressUpdate(dialog->fileIndex, curProgress, total);
         

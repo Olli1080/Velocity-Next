@@ -3,8 +3,6 @@
 #include <QSettings>
 #include <XboxInternals/Gpd/GameGpd.h>
 
-#include <algorithm>
-
 GameAdderDialog::GameAdderDialog(StfsPackage *package, QWidget *parent, bool dispose, bool *ok)
     : QDialog(parent), ui(std::make_unique<Ui::GameAdderDialog>()), package(package), dispose(dispose) {
 
@@ -136,7 +134,7 @@ void GameAdderDialog::gameReplyFinished(QNetworkReply *aReply) {
         QString gameName = gameMap.value("nm").toString();
 
         // Extract and convert other fields, ensuring we use correct conversions
-        u32 titleId = gameMap.value("tid").toString().toULong(nullptr, 16);
+        DWORD titleId = gameMap.value("tid").toString().toULong(nullptr, 16);
 
         bool alreadyExists = false;
         for (size_t i = 0; i < gamesPlayed.size(); ++i) {
@@ -150,11 +148,11 @@ void GameAdderDialog::gameReplyFinished(QNetworkReply *aReply) {
         if (alreadyExists) continue;
 
         // Correctly convert all fields to ensure they are populated
-        u32 achievementCount = static_cast<u32>(gameMap.value("achc").toInt());
-        u32 totalGamerscore = static_cast<u32>(gameMap.value("ttlgs").toInt());
-        u8 totalAwardCount = static_cast<u8>(gameMap.value("ttlac").toInt());
-        u8 maleAwardCount = static_cast<u8>(gameMap.value("ttlmac").toInt());
-        u8 femaleAwardCount = static_cast<u8>(gameMap.value("ttlfac").toInt());
+        DWORD achievementCount = static_cast<DWORD>(gameMap.value("achc").toInt());
+        DWORD totalGamerscore = static_cast<DWORD>(gameMap.value("ttlgs").toInt());
+        BYTE totalAwardCount = static_cast<BYTE>(gameMap.value("ttlac").toInt());
+        BYTE maleAwardCount = static_cast<BYTE>(gameMap.value("ttlmac").toInt());
+        BYTE femaleAwardCount = static_cast<BYTE>(gameMap.value("ttlfac").toInt());
 
         // Create a new item for the tree widget
         QTreeWidgetItem *item = new QTreeWidgetItem(ui->treeWidgetAllGames);
@@ -383,8 +381,8 @@ void GameAdderDialog::gpdThumbnailDownloadFinished(QNetworkReply* reply) {
             
             ImageEntry thumbnailEntry;
             thumbnailEntry.image.assign(
-                reinterpret_cast<const u8*>(thumbnailData.constData()),
-                reinterpret_cast<const u8*>(thumbnailData.constData()) + thumbnailData.size()
+                reinterpret_cast<const BYTE*>(thumbnailData.constData()),
+                reinterpret_cast<const BYTE*>(thumbnailData.constData()) + thumbnailData.size()
             );
             thumbnailEntry.length = thumbnailData.size();
             
@@ -397,76 +395,41 @@ void GameAdderDialog::gpdThumbnailDownloadFinished(QNetworkReply* reply) {
         }
     }
     
-    const std::string name =
-            (QString::number(pending.entry.titleID, 16).toUpper() + ".gpd").toStdString();
-    const QString awardBackup = pending.awardPath.isEmpty() ? QString() : pending.awardPath + ".old";
-    bool awardInjected = false, awardReplaced = false;
-    QString failure;
-
-    try
-    {
-        // 1. Award into the temporary PEC first: undoing it touches nothing in the profile.
-        if (!pending.awardPath.isEmpty())
-        {
-            if (!pecPackage)
-                throw std::string("The avatar award container (PEC) is not open.\n");
-            if (pecPackage->FileExists(name, false))
-            {
-                pecPackage->ExtractFile(name, awardBackup.toStdString());
-                pecPackage->ReplaceFile(pending.awardPath.toStdString(), name);
-                awardReplaced = true;
-            }
-            else
-            {
-                pecPackage->InjectFile(pending.awardPath.toStdString(), name);
-                awardInjected = true;
+    // Now inject the GPD into the package
+    try {
+        QMutexLocker locker(&m);
+        QString gpdFilename = QString::number(pending.entry.titleID, 16).toUpper() + ".gpd";
+        
+        if (package->FileExists(gpdFilename.toStdString())) {
+            try {
+                package->RemoveFile(gpdFilename.toStdString());
+            } catch (...) {
+                // Ignore removal errors
             }
         }
-
-        // 2. Game GPD replaced in place: the old one survives a failed download or inject.
-        if (package->FileExists(name, false))
-            package->ReplaceFile(pending.gpdPath.toStdString(), name);
-        else
-            package->InjectFile(pending.gpdPath.toStdString(), name);
-
-        // 3. One dashboard title entry per title; the count grows only for a new title.
-        auto existing = std::find_if(dashGpd->gamesPlayed.begin(), dashGpd->gamesPlayed.end(),
-                [&](const TitleEntry &t) { return t.titleID == pending.entry.titleID; });
-        if (existing != dashGpd->gamesPlayed.end())
-        {
-            TitleEntry old = *existing;
-            dashGpd->DeleteTitleEntry(&old);
+        
+        package->InjectFile(pending.gpdPath.toStdString(), gpdFilename.toStdString());
+        QFile::remove(pending.gpdPath);
+        
+        if (!pending.awardPath.isEmpty()) {
+            if (!pecPackage) initializePecPackage();
+            pecPackage->InjectFile(pending.awardPath.toStdString(), gpdFilename.toStdString());
+            QFile::remove(pending.awardPath);
         }
-        else
-            dashGpd->gamePlayedCount.int32++;
+        
         dashGpd->CreateTitleEntry(&pending.entry);
-
-        if (pending.treeIndex >= 0)
-            ui->treeWidgetQueue->topLevelItem(pending.treeIndex)->setData(
-                    0, Qt::UserRole, QVariant::fromValue(pending.entry));
-    }
-    catch (const std::string &error) { failure = QString::fromStdString(error).trimmed(); }
-    catch (const std::exception &error) { failure = QString::fromUtf8(error.what()); }
-
-    if (!failure.isEmpty())
-    {
-        try
-        {
-            if (awardInjected)
-                pecPackage->RemoveFile(name);
-            else if (awardReplaced)
-                pecPackage->ReplaceFile(awardBackup.toStdString(), name);
+        dashGpd->gamePlayedCount.int32++;
+        
+        if (pending.treeIndex >= 0) {
+            ui->treeWidgetQueue->topLevelItem(pending.treeIndex)->setData(0, Qt::UserRole, QVariant::fromValue(pending.entry));
         }
-        catch (...) {}
-        injectionErrors << QString("%1: %2").arg(QString::fromStdWString(pending.entry.gameName), failure);
+        
+    } catch (const std::exception &e) {
+        QMessageBox::critical(this, "Injection Error", QString("Failed to inject GPD: %1").arg(e.what()));
+    } catch (...) {
+        QMessageBox::critical(this, "Unknown Error", "An unknown error occurred during GPD injection.");
     }
-
-    QFile::remove(pending.gpdPath);
-    if (!pending.awardPath.isEmpty())
-        QFile::remove(pending.awardPath);
-    if (!awardBackup.isEmpty())
-        QFile::remove(awardBackup);
-
+    
     // Update progress
     QMetaObject::invokeMethod(ui->progressBar, "setValue", Qt::QueuedConnection,
                               Q_ARG(int, static_cast<int>(((double)++downloadedCount / totalDownloadCount) * 100)));
@@ -482,15 +445,33 @@ void GameAdderDialog::closeEvent(QCloseEvent *event)
     QDialog::closeEvent(event);
 }
 
-bool GameAdderDialog::initializePecPackage() {
+void GameAdderDialog::initializePecPackage() {
     try {
-        u32 flags = StfsPackagePEC;
+        DWORD flags = StfsPackagePEC;
 
         // Check if the PEC file exists in the package
         if (!package->FileExists("PEC")) {
             flags |= StfsPackageCreate;
+            existed = false;
         } else {
-            package->ExtractFile("PEC", pecTempPath.toStdString());
+            try {
+                StfsFileEntry pecEntry = package->GetFileEntry("PEC");
+
+                // Simplified validation for block counts
+                if (pecEntry.blocksForFile < 3) {
+                    QMessageBox::warning(this, "Invalid PEC File", "The PEC file has an invalid block count and may be corrupted.");
+                    flags |= StfsPackageCreate;
+                    existed = false;  // Treat the file as non-existent to recreate it
+                } else {
+                    QMutexLocker locker(&m);
+                    package->ExtractFile("PEC", pecTempPath.toStdString());
+                    existed = true;
+                }
+            }
+            catch (const std::string &error) {
+                QMessageBox::critical(this, "File Entry Error", "Error retrieving PEC file entry:\n" + QString::fromStdString(error));
+                return;
+            }
         }
 
         pecPackage = std::make_unique<StfsPackage>(pecTempPath.toStdString(), flags);
@@ -571,8 +552,7 @@ void GameAdderDialog::finalizeInjection() {
 
         // Resign the package
         // NOTE: InjectFile maintains hash consistency internally, Rehash causes hang
-        QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,
-                [this](const std::string &kv) { package->Resign(kv); });
+        package->Resign(QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType));
 
         // Handle cleanup if necessary
         if (dispose) {
@@ -633,99 +613,16 @@ void GameAdderDialog::finalizeInjection() {
         QMessageBox::critical(this, "Memory Allocation Error", "Memory allocation failed.");
     }
     catch (const std::string &error) {
-        QMessageBox::critical(this, "PEC Error",
-                "The avatar award container (PEC) could not be opened.\n\n" +
-                QString::fromStdString(error));
+        QMessageBox::critical(this, "String Error", QString::fromStdString(error));
     }
-    catch (const std::exception &error) {
-        QtHelpers::ShowUnexpectedError(this, error);
+    catch (const std::exception &e) {
+        QMessageBox::critical(this, "Standard Exception", QString("Error: %1").arg(e.what()));
     }
-
-    pecPackage.reset();
-    return false;
-}
-
-void GameAdderDialog::finalizeInjection()
-{
-    if (finalizing)
-        return;
-    finalizing = true;
-
-    QStringList problems = injectionErrors;
-    for (const auto &failure : failedDownloads)
-        problems << QString("%1: download failed (%2)")
-                .arg(failure.gameName, failure.error.userFriendlyDescription);
-
-    // 1. Award container: match the profile, rehash and sign it, then store it.
-    if (pecPackage)
-    {
-        try
-        {
-            memcpy(pecPackage->metaData->profileID, package->metaData->profileID, 8);
-            pecPackage->metaData->enabled = true;
-            pecPackage->metaData->WriteMetaData();
-            pecPackage->Rehash();
-            pecPackage->Resign(kvPath);
-            pecPackage->Close();
-            pecPackage.reset();
-
-            if (package->FileExists("PEC", false))
-                package->ReplaceFile(pecTempPath.toStdString(), "PEC");
-            else
-                package->InjectFile(pecTempPath.toStdString(), "PEC");
-        }
-        catch (const std::string &error) { problems << "Avatar awards (PEC): " + QString::fromStdString(error).trimmed(); }
-        catch (const std::exception &error) { problems << "Avatar awards (PEC): " + QString::fromUtf8(error.what()); }
-    }
-
-    // 2. Dashboard GPD last among the contents: it indexes the titles.
-    try
-    {
-        dashGpd->WriteSettingEntry(dashGpd->gamePlayedCount);
-        dashGpd->Close();
-        package->ReplaceFile(dashGpdTempPath.toStdString(), "FFFE07D1.gpd");
-    }
-    catch (const std::string &error) { problems << "Dashboard GPD: " + QString::fromStdString(error).trimmed(); }
-    catch (const std::exception &error) { problems << "Dashboard GPD: " + QString::fromUtf8(error.what()); }
-
-    // 3. Always rehash and sign the profile: the per-game steps already changed it.
-    bool resigned = false;
-    try
-    {
-        package->Rehash();
-        package->Resign(kvPath);
-        resigned = true;
-    }
-    catch (const std::string &error) { problems << "Rehash/resign: " + QString::fromStdString(error).trimmed(); }
-    catch (const std::exception &error) { problems << "Rehash/resign: " + QString::fromUtf8(error.what()); }
-
-    QFile::remove(dashGpdTempPath);
-    QFile::remove(pecTempPath);
-
-    if (dispose && package)
-    {
-        package->Close();
-        delete package;
-        package = nullptr;
-    }
-
-    if (!problems.isEmpty())
-        QMessageBox::warning(this, "Games Added With Problems",
-                "Some steps did not complete:\n\n• " + problems.join("\n• ") +
-                (resigned ? QString() :
-                 QString("\n\nThe profile was NOT resigned; a console may refuse to load it.")));
-    else if (!dispose)
-        QMessageBox::information(this, "Success",
-                "Games have been added. The profile was rehashed and resigned.");
-
-    if (dispose)
-        close();
-    else
-    {
-        emit operationsComplete();
-        done(QDialog::Accepted);
+    catch (...) {
+        QMessageBox::critical(this, "Unknown Error", "An unknown error occurred during the finalization process.");
     }
 }
+
 
 void GameAdderDialog::showRemoveContextMenu_QueuedGames(QPoint point) {
     if (ui->treeWidgetQueue->selectedItems().isEmpty()) return;
@@ -817,15 +714,18 @@ void GameAdderDialog::on_pushButton_2_clicked() {
     QSettings settings;
     bool forceDownload = settings.value("network/forceDownload", false).toBool();
 
-    QList<QPair<TitleEntry, int>> toDownload;
-
     for (int i = 0; i < totalCount; ++i) {
         TitleEntry entry = ui->treeWidgetQueue->topLevelItem(i)->data(0, Qt::UserRole).value<TitleEntry>();
         QString gpdName = QString::number(entry.titleID, 16).toUpper() + ".gpd";
+        
+        QString msg1 = QString("Processing game %1 - Title ID: %2 - GPD: %3").arg(i).arg(QString::number(entry.titleID, 16).toUpper()).arg(gpdName);
+            qDebug() << msg1;
 
+        // Check if GPD already exists in package
         bool fileExists = package->FileExists(gpdName.toStdString());
-
+        
         if (fileExists && !forceDownload) {
+                    
             QString gameName = QString::fromStdWString(entry.gameName);
             QMessageBox msgBox(this);
             msgBox.setIcon(QMessageBox::Question);
@@ -834,66 +734,57 @@ void GameAdderDialog::on_pushButton_2_clicked() {
             msgBox.setInformativeText("Do you want to replace it with a fresh download?");
             msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel);
             msgBox.setDefaultButton(QMessageBox::No);
-
+            
             int ret = msgBox.exec();
-
+            
             if (ret == QMessageBox::Cancel) {
+                            // Cancel the entire operation
                 totalDownloadCount = 0;
                 downloadedCount = 0;
                 return;
             } else if (ret == QMessageBox::No) {
+                // Skip this game but continue
                 ++downloadedCount;
                 continue;
+            } else {
+                // User chose Yes - remove the existing file first
+                try {
+                    package->RemoveFile(gpdName.toStdString());
+                                } catch (const std::exception &e) {
+                    QString errMsg = QString("  Failed to remove existing file: %1").arg(e.what());
+                                    QMessageBox::critical(this, "Remove Error", QString("Could not remove existing file: %1").arg(e.what()));
+                    ++downloadedCount;
+                    continue;
+                }
             }
-            // Yes: download first; the GPD is replaced only after it succeeds.
         }
-
-        toDownload.append(qMakePair(entry, i));
+        
+        // File doesn't exist (or was removed, or force download), proceed with download
+            qDebug() << "  Starting download...";
+        try {
+                auto *downloader = new GpdDownloader(entry, i, entry.avatarAwardCount != 0, this);
+                            connect(downloader, &GpdDownloader::FinishedDownloading, this, &GameAdderDialog::finishedDownloadingGpd);
+                downloader->BeginDownload();
+            }
+            catch (const std::exception &e) {
+                QString errMsg = QString("  EXCEPTION starting download: %1").arg(e.what());
+                            qDebug() << errMsg;
+                QMessageBox::critical(this, "Download Error", QString("Error starting download: %1").arg(e.what()));
+            }
     }
 
-    if (toDownload.isEmpty()) {
+    qDebug() << "After loop - Downloaded:" << downloadedCount << "/ Total:" << totalDownloadCount;
+    
+    if (downloadedCount == totalDownloadCount) {
+        qDebug() << "All files already exist or no downloads needed, calling close()";
+
         if (dispose) {
             package->Close();
             delete package;
             package = nullptr;
         }
         close();
-        return;
     }
-
-    kvPath = QtHelpers::GetKVPath(package->metaData->certificate.ownerConsoleType, this);
-    if (kvPath.empty()) {
-        QMessageBox::warning(this, "No KeyVault",
-                "No keyvault was selected, so nothing was changed.");
-        totalDownloadCount = downloadedCount = 0;
-        return;
-    }
-
-    const bool needsPec = std::any_of(toDownload.begin(), toDownload.end(),
-            [](const QPair<TitleEntry, int> &d) { return d.first.avatarAwardCount != 0; });
-    if (needsPec && !pecPackage && !initializePecPackage()) {
-        totalDownloadCount = downloadedCount = 0;
-        return;
-    }
-
-    injectionErrors.clear();
-    finalizing = false;
-
-    for (const auto &d : toDownload) {
-        try {
-            auto *downloader = new GpdDownloader(d.first, d.second,
-                    d.first.avatarAwardCount != 0, this);
-            connect(downloader, &GpdDownloader::FinishedDownloading,
-                    this, &GameAdderDialog::finishedDownloadingGpd);
-            downloader->BeginDownload();
-        } catch (const std::exception &e) {
-            injectionErrors << QString("download start: %1").arg(e.what());
-            ++downloadedCount;
-        }
-    }
-
-    if (downloadedCount == totalDownloadCount)
-        finalizeInjection();
 }
 
 void GameAdderDialog::showAllItems() {
@@ -906,7 +797,7 @@ void GameAdderDialog::getListing() {
     ui->treeWidgetAllGames->clear();
     ui->tabWidget->setEnabled(false);
 
-    QString url = "https://raw.githubusercontent.com/Mordaur/xbox360-gpd-files/main/gameadder.json";
+    QString url = "https://raw.githubusercontent.com/Pandoriaantje/xbox360-gpd-files/main/gameadder.json";
     QNetworkRequest request((QUrl(url)));
 
     QNetworkReply *reply = manager->get(request);

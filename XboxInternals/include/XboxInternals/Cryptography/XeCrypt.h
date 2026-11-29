@@ -7,6 +7,7 @@
 #include <cstring>
 #include <iostream>
 
+
 #include <XboxInternals/Export.h>
 
 class XBOXINTERNALS_EXPORT XeCrypt

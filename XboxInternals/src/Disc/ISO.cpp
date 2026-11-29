@@ -506,9 +506,9 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
 
     if (!Utils::IsSafeRelativePath(fullPathStr))
         return false;
-    fs::path relativePath(fullPathStr);
+    fs::path relativePath = Utf8ToPath(fullPathStr);
 
-    fs::path fullPath = fs::path(outputDir) / relativePath;
+    fs::path fullPath = Utf8ToPath(outputDir) / relativePath;
     fs::path dir = fullPath.parent_path();
     
     std::error_code ec;

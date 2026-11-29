@@ -1,5 +1,9 @@
 #include <XboxInternals/Cryptography/XeCrypt.h>
 
+#include <botan/bigint.h>
+#include <botan/pubkey.h>
+#include <botan/rsa.h>
+
 void XeCrypt::BnQw_SwapDwQwLeBe(u8 *data, u32 length)
 {
     if (length % 8 != 0)

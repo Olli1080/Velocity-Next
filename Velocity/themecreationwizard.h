@@ -100,7 +100,7 @@ private:
     QStatusBar *statusBar;
     QList<QPixmap*> allocatedImages;
 
-    u8 imagesLoaded;
+    BYTE imagesLoaded;
     ConsoleType consoleType;
 
     void openWallpaper(QLabel *imageViewer, QImage *saveImage);

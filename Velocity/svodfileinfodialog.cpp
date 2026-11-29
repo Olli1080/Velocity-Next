@@ -1,8 +1,6 @@
 #include "svodfileinfodialog.h"
 #include "ui_svodfileinfodialog.h"
 
-#include <QMessageBox>
-
 SvodFileInfoDialog::SvodFileInfoDialog(SVOD *svod, GdfxFileEntry *entry, QString type,
         QWidget *parent) :
     QDialog(parent), ui(new Ui::SvodFileInfoDialog), entry(entry), svod(svod), type(type)
@@ -18,7 +16,7 @@ SvodFileInfoDialog::SvodFileInfoDialog(SVOD *svod, GdfxFileEntry *entry, QString
                 entry->size) + ")");
     ui->lblSector->setText("0x" + QString::number(entry->sector, 16).toUpper());
 
-    u32 sizeOnDisk = (entry->size + 0x7FF) & 0xFFFFF800;
+    DWORD sizeOnDisk = (entry->size + 0x7FF) & 0xFFFFF800;
     ui->lblSizeOnDisk->setText(QString::fromStdString(ByteSizeToString(sizeOnDisk)) + " (" +
             QString::number(sizeOnDisk) + " + bytes)");
     ui->lblTypeOfFile->setText(getFileType(QString::fromStdString(entry->name)));
@@ -96,26 +94,15 @@ void SvodFileInfoDialog::on_pushButton_3_clicked()
     entry->name = ui->txtName->text().toStdString();
     entry->attributes = 0;
 
-    entry->attributes |= static_cast<u8>(ui->chReadOnly->isChecked());
-    entry->attributes |= static_cast<u8>(ui->chHidden->isChecked()) << 1;
-    entry->attributes |= static_cast<u8>(ui->chSystem->isChecked()) << 2;
-    entry->attributes |= static_cast<u8>(ui->chDirectory->isChecked()) << 4;
-    entry->attributes |= static_cast<u8>(ui->chArchive->isChecked()) << 5;
-    entry->attributes |= static_cast<u8>(ui->chDevice->isChecked()) << 6;
-    entry->attributes |= static_cast<u8>(ui->chNormal->isChecked()) << 7;
+    entry->attributes |= static_cast<BYTE>(ui->chReadOnly->isChecked());
+    entry->attributes |= static_cast<BYTE>(ui->chHidden->isChecked()) << 1;
+    entry->attributes |= static_cast<BYTE>(ui->chSystem->isChecked()) << 2;
+    entry->attributes |= static_cast<BYTE>(ui->chDirectory->isChecked()) << 4;
+    entry->attributes |= static_cast<BYTE>(ui->chArchive->isChecked()) << 5;
+    entry->attributes |= static_cast<BYTE>(ui->chDevice->isChecked()) << 6;
+    entry->attributes |= static_cast<BYTE>(ui->chNormal->isChecked()) << 7;
 
-    try
-    {
-        svod->WriteFileEntry(entry);
-        svod->Rehash();
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::critical(this, "Error", "Failed to save the entry.\n\n" +
-                QString::fromStdString(error));
-        return;
-    }
-
+    svod->WriteFileEntry(entry);
     close();
 }
 

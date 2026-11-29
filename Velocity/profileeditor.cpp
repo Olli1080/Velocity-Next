@@ -109,9 +109,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         "").replace("}", "").replace("-", "")).toStdString();
     profile->ExtractFile("Account", accountTempPath);
     if (!accountTempPath.empty())
-    {
         tempFiles.push_back(accountTempPath);
-    }
 
         // parse the account file
         account = new Account(accountTempPath, true, profile->metaData->certificate.ownerConsoleType);
@@ -132,7 +130,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
                 0 : 1);
 
         // load passcode
-        u8 passCode[4];
+        BYTE passCode[4];
         account->GetPasscode(passCode);
         ui->cmbxPass1->setCurrentIndex(passCode[0]);
         ui->cmbxPass2->setCurrentIndex(passCode[1]);
@@ -164,11 +162,11 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         ui->cmbxNetwork->setEnabled(account->IsLiveEnabled());
 
         // populate the years on live combo box
-        for (u32 i = 0; i <= 20; i++)
+        for (DWORD i = 0; i <= 20; i++)
             ui->cmbxTenure->addItem(QString::number(i));
 
         // populate the regions combo box
-        for (u32 i = 0; i < 109; i++)
+        for (DWORD i = 0; i < 109; i++)
             ui->cmbxRegion->addItem(regions[i].name);
 
     // load the gamerpicture
@@ -188,9 +186,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         "").replace("}", "").replace("-", "")).toStdString();
     profile->ExtractFile("FFFE07D1.gpd", dashGpdTempPath);
     if (!dashGpdTempPath.empty())
-    {
         tempFiles.push_back(dashGpdTempPath);
-    }
 
         // parse the dashboard gpd
         dashGpd = new DashboardGpd(dashGpdTempPath);
@@ -286,7 +282,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     QMap<QString, GpdPaths> paths;
 
     // load all the games played
-    for (u32 i = 0; i < dashGpd->gamesPlayed.size(); i++)
+    for (DWORD i = 0; i < dashGpd->gamesPlayed.size(); i++)
     {
         // if the game doesn't have any achievements, no need to load it
         if (dashGpd->gamesPlayed.at(i).achievementCount == 0 &&
@@ -445,7 +441,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     }
 
     // extract and parse all of the Gpds in the PEC
-    for (u32 i = 0; i < aaGames.size(); i++)
+    for (DWORD i = 0; i < aaGames.size(); i++)
     {
         QString titleIDStr = QString::number(aaGames.at(i).titleEntry->titleID, 16).toUpper();
 
@@ -466,9 +462,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         "").replace("}", "").replace("-", "")).toStdString();
     PEC->ExtractFile(gpdName.toStdString(), tempGpdName);
     if (!tempGpdName.empty())
-    {
         tempFiles.push_back(tempGpdName);
-    }
 
         // Only create cached copy if anonymous data sharing is enabled
         if (anonDataEnabled)
@@ -614,18 +608,7 @@ void ProfileEditor::onAssetsDoneDownloading()
         newAsset.metaData->colorizable = award->colorizable;
         QtHelpers::ParseHexStringBuffer(downloader->GetGUID().replace("-", "").toUpper(),
                                         newAsset.metaData->guid, 0x10);
-
-        // The header describes the assets actually injected: a v1 asset is NXE,
-        // a v2 asset is Natal, and both at once is NxeAndNatal (3), matching
-        // retail LIVE packages. The STRB keeps its own per-asset value; this
-        // byte is only the package-level hint.
-        const bool hasV1 = !downloader->GetV1TempPath().isEmpty();
-        const bool hasV2 = !downloader->GetV2TempPath().isEmpty();
-        if (!hasV1 && !hasV2)
-            throw string("The avatar asset download produced no asset files.");
-
-        newAsset.metaData->skeletonVersion =
-                (hasV1 && hasV2) ? NxeAndNatal : (hasV2 ? Natal : Nxe);
+        newAsset.metaData->skeletonVersion = (downloader->GetV2TempPath() != "") ? Natal : Nxe;
         newAsset.metaData->WriteMetaData();
 
         try
@@ -645,16 +628,16 @@ void ProfileEditor::onAssetsDoneDownloading()
         QBuffer buffThumb(&baThumb);
         buffThumb.open(QIODevice::WriteOnly);
         ui->imgAw->pixmap().save(&buffThumb, "PNG");
-        newAsset.InjectData((u8*)baThumb.data(), baThumb.length(), "icon.png");
+        newAsset.InjectData((BYTE*)baThumb.data(), baThumb.length(), "icon.png");
 
         QByteArray baScaled;
         QBuffer buffScaled(&baScaled);
         buffScaled.open(QIODevice::WriteOnly);
         QPixmap scaled = ui->imgAw->pixmap().scaled(QSize(64, 64));
         scaled.save(&buffScaled, "PNG");
-        const auto *thumbStart = reinterpret_cast<const u8*>(baScaled.constData());
+        const auto *thumbStart = reinterpret_cast<const BYTE*>(baScaled.constData());
         newAsset.metaData->thumbnailImage.assign(thumbStart, thumbStart + baScaled.size());
-        newAsset.metaData->thumbnailImageSize = static_cast<u32>(newAsset.metaData->thumbnailImage.size());
+        newAsset.metaData->thumbnailImageSize = static_cast<DWORD>(newAsset.metaData->thumbnailImage.size());
 
         GameGpd *gpd = entry->gameGpd;
         if (gpd != nullptr && !gpd->thumbnail.image.empty())
@@ -665,12 +648,9 @@ void ProfileEditor::onAssetsDoneDownloading()
         {
             newAsset.metaData->titleThumbnailImage.clear();
         }
-        newAsset.metaData->titleThumbnailImageSize = static_cast<u32>(newAsset.metaData->titleThumbnailImage.size());
+        newAsset.metaData->titleThumbnailImageSize = static_cast<DWORD>(newAsset.metaData->titleThumbnailImage.size());
 
-        // We created this package ourselves, so rebuilding the hashes is safe
-        // even though PIRS signatures cannot be recomputed; Rehash() would
-        // refuse and leave the file with a stale header hash.
-        newAsset.RebuildHashes();
+        newAsset.Rehash();
 
         delete downloader;
 
@@ -689,13 +669,12 @@ void ProfileEditor::onAssetsDoneDownloading()
 }
 
 
-void ProfileEditor::addToDashGpd(SettingEntry *entry, SettingEntryType type, u64 id)
+void ProfileEditor::addToDashGpd(SettingEntry *entry, SettingEntryType type, UINT64 id)
 {
     entry->type = type;
 
     switch (type)
     {
-        default: break;
         case Context:
             break;
         case Int32:
@@ -753,11 +732,11 @@ ProfileEditor::~ProfileEditor()
         awardThumbnailManager->clearAccessCache();
 
     // free all the game gpd memory
-    for (u32 i = 0; i < games.size(); i++)
+    for (DWORD i = 0; i < games.size(); i++)
         delete games.at(i).gpd;
 
     // free all of the avatar award gpds
-    for (u32 i = 0; i < aaGames.size(); i++)
+    for (DWORD i = 0; i < aaGames.size(); i++)
     {
         if (aaGames.at(i).titleEntry->achievementCount == 0)
             delete aaGames.at(i).gameGpd;
@@ -777,7 +756,7 @@ ProfileEditor::~ProfileEditor()
         delete profile;
 
     // delete all of the temp files
-    for (u32 i = 0; i < tempFiles.size(); i++)
+    for (DWORD i = 0; i < tempFiles.size(); i++)
     {
         const std::string &tempPath = tempFiles.at(i);
         if (tempPath.empty())
@@ -881,7 +860,7 @@ void ProfileEditor::loadGameInfo(int index)
     ui->achievementsList->clear();
 
     // load all the achievements
-    for (u32 i = 0; i < curGpd->achievements.size(); i++)
+    for (DWORD i = 0; i < curGpd->achievements.size(); i++)
     {
         QTreeWidgetItem *item = new QTreeWidgetItem(ui->achievementsList);
         item->setText(0, QString::fromStdWString(curGpd->achievements.at(i).name).replace("\n", ""));
@@ -1029,7 +1008,7 @@ void ProfileEditor::loadAwardGameInfo(int index)
     AvatarAwardGpd *gpd = entry->gpd;
 
     // load all the avatar awards for the game
-    for (u32 i = 0; i < gpd->avatarAwards.size(); i++)
+    for (DWORD i = 0; i < gpd->avatarAwards.size(); i++)
     {
         QTreeWidgetItem *item = new QTreeWidgetItem(ui->avatarAwardsList);
         item->setText(0, QString::fromStdWString(gpd->avatarAwards.at(i).name).replace("\n", ""));
@@ -1181,9 +1160,9 @@ void ProfileEditor::replyFinishedAwImg(QNetworkReply *aReply)
             buffer.open(QIODevice::WriteOnly);
 
             ui->imgAw->pixmap().scaled(64, 64).save(&buffer, "PNG");
-            image.image.assign(reinterpret_cast<const u8*>(ba.constData()),
-                reinterpret_cast<const u8*>(ba.constData()) + ba.size());
-            image.length = static_cast<u32>(image.image.size());
+            image.image.assign(reinterpret_cast<const BYTE*>(ba.constData()),
+                reinterpret_cast<const BYTE*>(ba.constData()) + ba.size());
+            image.length = static_cast<DWORD>(image.image.size());
             image.initialLength = image.length;
 
                         try
@@ -1397,7 +1376,7 @@ void ProfileEditor::updateAchievement(TitleEntry *entry, AchievementEntry *chiev
         // make sure that the settings exist
         SettingEntry settingGamerscore, settingAchievements;
         settingGamerscore.int32 = settingAchievements.int32 = 0xFFFFFFFF;
-        for (u32 i = 0; i < gpd->settings.size(); i++)
+        for (DWORD i = 0; i < gpd->settings.size(); i++)
             if (gpd->settings.at(i).entry.id == GamercardTitleAchievementsEarned)
                 settingAchievements = gpd->settings.at(i);
             else if (gpd->settings.at(i).entry.id == GamercardTitleCredEarned)
@@ -1518,42 +1497,22 @@ void ProfileEditor::saveAll()
     if (PEC != nullptr)
     {
         // put all the avatar award gpds back in the PEC
-        for (u32 i = 0; i < aaGames.size(); i++)
+        for (DWORD i = 0; i < aaGames.size(); i++)
             if (aaGames.at(i).updated)
                 PEC->ReplaceFile(aaGames.at(i).tempFileName, aaGames.at(i).gpdName);
 
         PEC->metaData->WriteMetaData();
 
-        bool pecResigned = true;
         if (path != "")
-        {
-            try
-            {
-                PEC->Resign(path);
-            }
-            catch (const std::string &error)
-            {
-                QMessageBox::critical(this, "Resign Failed",
-                        "The avatar award package could not be resigned.\n\n" +
-                                QString::fromStdString(error));
-                pecResigned = false;
-            }
-            catch (const std::exception &error)
-            {
-                QMessageBox::critical(this, "Resign Failed",
-                        "The avatar award package could not be resigned.\n\n" + QString(error.what()));
-                pecResigned = false;
-            }
-        }
+            PEC->Resign(path);
 
         delete PEC;
 
-        if (pecResigned)
-            profile->ReplaceFile(pecTempPath, "PEC");
+        profile->ReplaceFile(pecTempPath, "PEC");
     }
 
     // save the achievements
-    for (u32 i = 0; i < games.size(); i++)
+    for (DWORD i = 0; i < games.size(); i++)
         if (games.at(i).updated)
             profile->ReplaceFile(games.at(i).tempFileName, games.at(i).gpdName);
 
@@ -1566,7 +1525,7 @@ void ProfileEditor::saveAll()
     account->SetLiveEnabled(ui->chxLIVE->checkState() >> 1);
     account->SetRecovering(ui->chxRecovering->checkState() >> 1);
 
-    u8 passcode[4] = { (u8)ui->cmbxPass1->currentIndex(), (u8)ui->cmbxPass2->currentIndex(), (u8)ui->cmbxPass3->currentIndex(), (u8)ui->cmbxPass4->currentIndex() };
+    BYTE passcode[4] = { (BYTE)ui->cmbxPass1->currentIndex(), (BYTE)ui->cmbxPass2->currentIndex(), (BYTE)ui->cmbxPass3->currentIndex(), (BYTE)ui->cmbxPass4->currentIndex() };
     account->SetPasscode(passcode);
 
     switch (ui->cmbxNetwork->currentIndex())
@@ -1625,25 +1584,10 @@ void ProfileEditor::saveAll()
     // NOTE: Do NOT call Rehash() - ReplaceFile maintains hash consistency via SetNextBlock
     profile->metaData->WriteMetaData();
     if (path != "")
-    {
-        try
-        {
-            profile->Resign(path);
-        }
-        catch (const std::string &error)
-        {
-            QMessageBox::critical(this, "Resign Failed",
-                    "The profile could not be resigned.\n\n" + QString::fromStdString(error));
-        }
-        catch (const std::exception &error)
-        {
-            QMessageBox::critical(this, "Resign Failed",
-                    "The profile could not be resigned.\n\n" + QString(error.what()));
-        }
-    }
+        profile->Resign(path);
 }
 
-State ProfileEditor::getStateFromFlags(u32 flags)
+State ProfileEditor::getStateFromFlags(DWORD flags)
 {
     if (flags & UnlockedOnline)
         return StateUnlockedOnline;
@@ -1678,7 +1622,7 @@ void ProfileEditor::on_btnCreateAch_clicked()
         QPixmap::fromImage(thumbnail).save(&buffer, "PNG");
 
         // get the next available image id
-        u32 max = 0;
+        DWORD max = 0;
         for (size_t i = 0; i < game->achievements.size(); i++)
             if (max < game->achievements.at(i).imageID)
                 max = game->achievements.at(i).imageID;
@@ -1687,7 +1631,7 @@ void ProfileEditor::on_btnCreateAch_clicked()
         // add the achievement to the game
         try
         {
-            game->CreateAchievement(&entry, (u8*)ba.data(), ba.length());
+            game->CreateAchievement(&entry, (BYTE*)ba.data(), ba.length());
         }
         catch (string error)
         {
@@ -2008,7 +1952,7 @@ void ProfileEditor::onUnlockEverything()
     statusBar->showMessage("Unlocking... 0/" + max);
     ui->tabWidget->setEnabled(false);
 
-    u32 totalGamerscore = 0;
+    DWORD totalGamerscore = 0;
 
     // unlock all achievements
     for (int i = 0; i < ui->gamesList->topLevelItemCount(); i++)
@@ -2058,8 +2002,8 @@ void ProfileEditor::unlockAllAchievements(int index)
         return;
 
     GameGpd *gpd = entry->gpd;
-    u32 gamerscoreToAdd = 0;
-    for (u32 i = 0; i < gpd->achievements.size(); i++)
+    DWORD gamerscoreToAdd = 0;
+    for (DWORD i = 0; i < gpd->achievements.size(); i++)
         if ((gpd->achievements.at(i).flags & Unlocked) == 0)
             gamerscoreToAdd += gpd->achievements.at(i).gamerscore;
 
@@ -2070,7 +2014,7 @@ void ProfileEditor::unlockAllAchievements(int index)
     // make sure that the settings exist
     SettingEntry settingGamerscore, settingAchievements;
     settingGamerscore.int32 = settingAchievements.int32 = 0xFFFFFFFF;
-    for (u32 i = 0; i < gpd->settings.size(); i++)
+    for (DWORD i = 0; i < gpd->settings.size(); i++)
         if (gpd->settings.at(i).entry.id == GamercardTitleAchievementsEarned)
             settingAchievements = gpd->settings.at(i);
         else if (gpd->settings.at(i).entry.id == GamercardTitleCredEarned)

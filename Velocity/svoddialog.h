@@ -36,8 +36,7 @@ class SvodDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent = 0,
-            bool disposeSvod = true);
+    explicit SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent = 0);
     ~SvodDialog();
 
 private slots:
@@ -60,15 +59,14 @@ private slots:
 private:
     Ui::SvodDialog *ui;
     SVOD *svod;
-    bool disposeSvod;
     QStatusBar *statusBar;
 
     void loadListing(QTreeWidgetItem *parent, vector<GdfxFileEntry> *files);
 
-    friend void UpdateProgress(u32 cur, u32 total, void *arg);
+    friend void UpdateProgress(DWORD cur, DWORD total, void *arg);
 };
 
-void UpdateProgress(u32 cur, u32 total, void *arg);
+void UpdateProgress(DWORD cur, DWORD total, void *arg);
 
 #endif // SVODDIALOG_H
 

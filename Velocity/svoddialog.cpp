@@ -1,23 +1,8 @@
 #include "svoddialog.h"
 #include "ui_svoddialog.h"
 
-#include <QCryptographicHash>
-
-#include <XboxInternals/Stfs/XContentHeader.h>
-
-static QByteArray FileDigest(const QString &path)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    QCryptographicHash hash(QCryptographicHash::Sha1);
-    hash.addData(&file);
-    return hash.result();
-}
-
-SvodDialog::SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent, bool disposeSvod) :
-    QDialog(parent), ui(new Ui::SvodDialog), svod(svod), disposeSvod(disposeSvod),
-    statusBar(statusBar)
+SvodDialog::SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent) :
+    QDialog(parent), ui(new Ui::SvodDialog), svod(svod), statusBar(statusBar)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -58,19 +43,15 @@ SvodDialog::SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent, bool 
 
 SvodDialog::~SvodDialog()
 {
-    // Join a running extraction before `svod` is destroyed.
-    cancelProgressDialogs(this);
-
-    if (disposeSvod)
-        delete svod;
+    delete svod;
     delete ui;
 }
 
 void SvodDialog::loadListing(QTreeWidgetItem *parent, vector<GdfxFileEntry> *files)
 {
-    u32 addr, index;
+    DWORD addr, index;
 
-    for (u32 i = 0; i < files->size(); i++)
+    for (DWORD i = 0; i < files->size(); i++)
     {
         QTreeWidgetItem *item;
         if (parent == nullptr)
@@ -115,8 +96,7 @@ void SvodDialog::showFileContextMenu(QPoint pos)
     contextMenu.addAction(QIcon(":/Images/extract.png"), "Extract");
     if (ui->treeWidget->selectedItems().count() == 1)
     {
-        QAction *replace = contextMenu.addAction(QIcon(":/Images/replace.png"), "Replace");
-        replace->setEnabled(svod->metadata->magic == CON);
+        contextMenu.addAction(QIcon(":/Images/replace.png"), "Replace");
         contextMenu.addAction(QIcon(":/Images/properties.png"), "View Properties");
     }
 
@@ -206,7 +186,7 @@ void SvodDialog::on_pushButton_3_clicked()
     }
 }
 
-void UpdateProgress(u32 cur, u32 total, void *arg)
+void UpdateProgress(DWORD cur, DWORD total, void *arg)
 {
     SvodDialog *dialog = reinterpret_cast<SvodDialog*>(arg);
 
@@ -240,40 +220,22 @@ void SvodDialog::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, [[maybe_
     {
         SvodIO io = svod->GetSvodIO(*entry);
         io.SaveFile(tempName.toStdString());
-        const QByteArray before = FileDigest(tempName);
 
         try
         {
-            {
-                StfsPackage package(tempName.toStdString());
+            StfsPackage package(tempName.toStdString());
 
-                PackageViewer viewer(statusBar, &package, QList<QAction*>(), QList<QAction*>(), this, false);
-                viewer.exec();
+            PackageViewer viewer(statusBar, &package, QList<QAction*>(), QList<QAction*>(), this, false);
+            viewer.exec();
 
-                package.Close();
-            }
+            package.Close();
 
-            if (FileDigest(tempName) != before)
-            {
-                if (svod->metadata->magic != CON)
-                {
-                    QMessageBox::warning(this, "Changes not saved",
-                            "This package is LIVE/PIRS signed. Velocity cannot recompute that "
-                            "signature, so the changes were not written back.");
-                }
-                else
-                {
-                    io.OverWriteFile(tempName.toStdString());
-                    svod->Rehash(UpdateProgress, this);
-                    statusBar->showMessage("Saved and rehashed. Resign the package before using it "
-                            "on a retail console.", 5000);
-                }
-            }
+            io.OverWriteFile(tempName.toStdString());
         }
         catch (string error)
         {
             QMessageBox::critical(this, "Error",
-                    "An error occurred while editing the STFS package.\n\n" + QString::fromStdString(error));
+                    "An error occurred while loading the STFS package.\n\n" + QString::fromStdString(error));
         }
 
         QFile::remove(tempName);
@@ -288,35 +250,17 @@ void SvodDialog::on_btnResign_clicked()
         return;
 
     // open kv
-    BYTE consoleID[5] = {};
+    FileIO kvIO(kvPath.toStdString());
+    kvIO.SetPosition(0, ios_base::end);
+
+    // read in the console id of the certificate in the kv
     DWORD adder = 0;
-    try
-    {
-        FileIO kvIO(kvPath.toStdString());
-        kvIO.SetPosition(0, ios_base::end);
-
-        const UINT64 kvSize = kvIO.GetPosition();
-        if (kvSize != 0x4000 && kvSize != 0x4010)
-            throw string("The selected file is not a keyvault "
-                         "(expected 0x4000 or 0x4010 bytes).\n");
-
-        // read in the console id of the certificate in the kv
-        if (kvSize == 0x4000)
-            adder = 0x10;
-        kvIO.SetPosition(0x9BA + adder);
-        kvIO.ReadBytes(consoleID, 5);
-        kvIO.Close();
-    }
-    catch (const string &error)
-    {
-        QMessageBox::critical(this, "Invalid KeyVault", QString::fromStdString(error));
-        return;
-    }
-    catch (const std::exception &error)
-    {
-        QMessageBox::critical(this, "Invalid KeyVault", QString(error.what()));
-        return;
-    }
+    if (kvIO.GetPosition() == 0x4000)
+        adder = 0x10;
+    kvIO.SetPosition(0x9BA + adder);
+    BYTE consoleID[5];
+    kvIO.ReadBytes(consoleID, 5);
+    kvIO.Close();
 
     // make sure the console ids match
     if (memcmp(consoleID, svod->metadata->certificate.ownerConsoleID, 5) != 0)

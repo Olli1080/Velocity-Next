@@ -50,7 +50,7 @@ private:
     StfsPackage *profile;
     QString directory;
     QString profilePath;
-    u32 initialSize;
+    DWORD initialSize;
 
     CleanOperation op;
 

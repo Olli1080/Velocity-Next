@@ -372,8 +372,8 @@ void FatxDrive::RemoveFile(FatxFileEntry *entry, void(*progress)(void*), void *a
     std::vector<Range> clusterRanges;
     FatxIO::GetConsecutive(entry->clusterChain, clusterRanges, true);
 
-    // inject all of the ranges back into the cluster chain
-    for (u32 i = 1; i < clusterRanges.size(); i++)
+    // inject every range back into the cluster chain
+    for (u32 i = 0; i < clusterRanges.size(); i++)
     {
         clusterRanges.at(i).start = entry->clusterChain.at(clusterRanges.at(i).start);
         injectRange(entry->partition->freeClusters, clusterRanges.at(i));
@@ -1149,7 +1149,12 @@ void FatxDrive::loadFatxDrive()
 u64 FatxDrive::GetFreeMemory(Partition *part, void(*progress)(void*, bool), void *arg, bool finish)
 {
     if (part->freeMemory != 0)
-        return (u64)part->freeClusters.size() * (u64)part->clusterSize;
+    {
+        // The field doubles as the "already scanned" flag; keep it live so a
+        // session that injected or removed files reports the right free space.
+        part->freeMemory = (u64)part->freeClusters.size() * (u64)part->clusterSize;
+        return part->freeMemory;
+    }
 
     // allocate memory for a buffer to minimize the amount of reads
     std::vector<u8> buffer(0x50000);

@@ -66,7 +66,7 @@ private:
     QList<TitleData> *currentTitles;
     QList<QString> *searchedIDs;
     QList<QString> *addedIDs;
-    QList<u32> *searchedTitleIDs;
+    QList<DWORD> *searchedTitleIDs;
     QStatusBar *statusBar;
     QNetworkAccessManager *gpManager;
     

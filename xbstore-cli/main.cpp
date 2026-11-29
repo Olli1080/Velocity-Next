@@ -446,7 +446,7 @@ const char *magicName(Magic m)
     return "?";
 }
 
-const char *contentTypeName(DWORD t)
+const char *contentTypeName(u32 t)
 {
     switch (t)
     {
@@ -485,7 +485,7 @@ const char *contentTypeName(DWORD t)
     return "unknown";
 }
 
-const char *installerTypeName(DWORD t)
+const char *installerTypeName(u32 t)
 {
     switch (t)
     {
@@ -499,7 +499,7 @@ const char *installerTypeName(DWORD t)
     return "unknown";
 }
 
-const char *licenseTypeName(DWORD t)
+const char *licenseTypeName(u32 t)
 {
     switch (t)
     {
@@ -530,7 +530,7 @@ fs::path pathOf(const std::string &utf8)
 
 // Same range and algorithm as XContentHeader::FixHeaderHash, but only reads: SHA-1 over
 // [0x344, header size rounded up to 4 KB), cut at the end of the file.
-bool headerHashMatches(const std::string &path, DWORD headerSize, const BYTE *stored, uint64_t fileSize, bool &complete)
+bool headerHashMatches(const std::string &path, u32 headerSize, const u8 *stored, uint64_t fileSize, bool &complete)
 {
     uint64_t end = (static_cast<uint64_t>(headerSize) + 0xFFF) & 0xFFFFF000ull;
     complete = fileSize >= end;
@@ -541,14 +541,14 @@ bool headerHashMatches(const std::string &path, DWORD headerSize, const BYTE *st
     std::ifstream in(pathOf(path), std::ios::binary);
     if (!in)
         return false;
-    std::vector<BYTE> data(static_cast<size_t>(end - 0x344));
+    std::vector<u8> data(static_cast<size_t>(end - 0x344));
     in.seekg(0x344);
     in.read(reinterpret_cast<char *>(data.data()), static_cast<std::streamsize>(data.size()));
     if (static_cast<size_t>(in.gcount()) != data.size())
         return false;
     const auto sha1 = Botan::HashFunction::create_or_throw("SHA-1");
     sha1->update(data.data(), data.size());
-    BYTE digest[0x14];
+    u8 digest[0x14];
     sha1->final(digest);
     return std::memcmp(digest, stored, 0x14) == 0;
 }

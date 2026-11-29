@@ -1,15 +1,11 @@
 # xbstore-cli: headless command line tool for disc images dumped from your own discs.
 #
-# Builds without Qt, Botan or vcpkg: it only compiles the XboxInternals sources that read ISO
-# images (none of them uses Qt or Botan) plus the Qt-free planning module of the GUI.
+# Builds without Qt: it compiles the XboxInternals sources for ISO images and STFS packages plus the
+# Qt-free planning module of the GUI. Botan 3 is required (the ISO reader reads the title name from an
+# STFS package on the image, and `header` reads the XContent header with XContentHeader); xbstore-cli/vcpkg.json
+# lists the dependency, so configure with the vcpkg toolchain.
 #
-# The `header` command (reads the STFS/XContent header of a package with XContentHeader) needs
-# Botan 3, which XContentHeader.cpp links for signing. It is compiled in when CMake finds Botan,
-# e.g. with the vcpkg toolchain (xbstore-cli/vcpkg.json lists the dependency); without Botan the
-# other commands are unchanged and `header` reports that it is not built in.
-#
-# Standalone: cmake -S xbstore-cli -B build-cli && cmake --build build-cli
-# With header: cmake -S xbstore-cli -B build-cli -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
+# cmake -S xbstore-cli -B build-cli -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
 cmake_minimum_required(VERSION 3.20)
 project(xbstore_cli LANGUAGES CXX)
 
@@ -33,18 +29,17 @@ if(MSVC)
   target_compile_options(xbstore-cli PRIVATE /utf-8 /W3)
 endif()
 
-find_package(Botan 3 CONFIG QUIET)
-if(Botan_FOUND)
-  message(STATUS "xbstore-cli: Botan ${Botan_VERSION} found, building the header command")
-  target_sources(xbstore-cli PRIVATE
-    ${XI}/src/Stfs/XContentHeader.cpp
-    ${XI}/src/Stfs/StfsDefinitions.cpp
-    ${XI}/src/Cryptography/XeCrypt.cpp
-    ${XI}/src/Gpd/XdbfHelpers.cpp
-    ${XI}/src/AvatarAsset/AssetHelpers.cpp
-    ${XI}/src/IO/MemoryIO.cpp)
-  target_compile_definitions(xbstore-cli PRIVATE XBSTORE_WITH_HEADER)
-  target_link_libraries(xbstore-cli PRIVATE botan::botan-static)
-else()
-  message(STATUS "xbstore-cli: Botan not found, the header command is not built in")
-endif()
+find_package(Botan 3 CONFIG REQUIRED)
+target_sources(xbstore-cli PRIVATE
+  ${XI}/src/Stfs/XContentHeader.cpp
+  ${XI}/src/Stfs/StfsDefinitions.cpp
+  ${XI}/src/Stfs/StfsPackage.cpp
+  ${XI}/src/Stfs/IXContentHeader.cpp
+  ${XI}/src/IO/StfsIO.cpp
+  ${XI}/src/Utils.cpp
+  ${XI}/src/Cryptography/XeCrypt.cpp
+  ${XI}/src/Gpd/XdbfHelpers.cpp
+  ${XI}/src/AvatarAsset/AssetHelpers.cpp
+  ${XI}/src/IO/MemoryIO.cpp)
+target_compile_definitions(xbstore-cli PRIVATE XBSTORE_WITH_HEADER)
+target_link_libraries(xbstore-cli PRIVATE botan::botan-static)

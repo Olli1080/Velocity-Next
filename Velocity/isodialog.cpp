@@ -6,9 +6,7 @@
 #include "isosectordialog.h"
 #include "xexdialog.h"
 #include "qthelpers.h"
-#include "videoplayback.h"
 #include "TextEncoding/EncodingDetector.h"
-#include "XboxInternals/Disc/Asf.h"
 #include "XboxInternals/IO/IsoIO.h"
 #include "XboxInternals/Stfs/StfsPackage.h"
 #include "XboxInternals/Stfs/StfsConstants.h"
@@ -30,10 +28,6 @@
 #include <QDir>
 #include <QTextStream>
 #include <QStatusBar>
-
-#include <exception>
-#include <string>
-
 #include <QPixmap>
 #include <QBuffer>
 #include <QStringDecoder>
@@ -41,24 +35,12 @@
 #include <QProgressDialog>
 #include <QTimer>
 #include <QRegularExpression>
-#include <QStorageInfo>
-#include <QTemporaryDir>
 #include <QApplication>
-
 #include <QtConcurrent/QtConcurrent>
 #include <fstream>
 #include <memory>
 #include "XboxInternals/Iso/IsoImage.h"
 #include "XboxInternals/Disc/Gdfx.h"
-
-namespace
-{
-    // Thrown from the per-file progress callback so the destructor can join a
-    // running extractAll() instead of freeing `iso_` underneath it.
-    struct IsoExtractionCancelled
-    {
-    };
-}
 
 // Helper function to format file sizes
 static QString formatSize(quint64 size) {
@@ -143,28 +125,7 @@ IsoDialog::IsoDialog(QStatusBar* statusBar, QWidget* parent)
     connect(tree_, &QTreeWidget::customContextMenuRequested, this, &IsoDialog::showContextMenu);
 }
 
-IsoDialog::~IsoDialog()
-{
-    // The extraction lambda captures `this` and reaches `iso_`; both die with
-    // this object. Join it first - the flag makes the worker stop at the next
-    // file boundary.
-    if (extractionWatcher_ != nullptr && !extractionWatcher_->isFinished())
-    {
-        cancelExtraction_ = true;
-        extractionWatcher_->waitForFinished();
-    }
-}
-
-void IsoDialog::setExtractionBusy(bool busy)
-{
-    tree_->setEnabled(!busy);
-    searchBox_->setEnabled(!busy);
-    extractSelectedButton_->setEnabled(!busy);
-    extractAllButton_->setEnabled(!busy);
-    expandAllButton_->setEnabled(!busy);
-    collapseAllButton_->setEnabled(!busy);
-    sectorToolButton_->setEnabled(!busy);
-}
+IsoDialog::~IsoDialog() = default;
 
 void IsoDialog::dragEnterEvent(QDragEnterEvent* event) {
     if (event->mimeData()->hasUrls()) event->acceptProposedAction();
@@ -179,40 +140,25 @@ void IsoDialog::dropEvent(QDropEvent* event) {
             break;  // Only load first ISO
         }
     }
-
-    // Child viewers hold IsoIO objects that point into iso_ (the image IO plus
-    // GdfxFileEntry entries). Destroy them before the image is released.
-    const QList<XexDialog *> xexDialogs = findChildren<XexDialog *>();
-    for (XexDialog *dialog : xexDialogs)
-        delete dialog;
-
-    const QList<PackageViewer *> packageViewers = findChildren<PackageViewer *>();
-    for (PackageViewer *viewer : packageViewers)
-        delete viewer;
 }
 
-void IsoDialog::prepareForNewImage()
-{
-    // Non-modal child viewers hold IsoIO objects that point into the current
-    // IsoImage (the image IO plus GdfxFileEntry into `root`). Opening another
-    // image calls IsoImage::close(), which frees both while those viewers are
-    // still alive. Destroy them first so no IsoIO outlives the image it reads.
-    const QList<XexDialog *> xexDialogs = findChildren<XexDialog *>();
-    for (XexDialog *dialog : xexDialogs)
-        delete dialog;
-
-    const QList<PackageViewer *> packageViewers = findChildren<PackageViewer *>();
-    for (PackageViewer *viewer : packageViewers)
-        delete viewer;
-
+void IsoDialog::loadIsoContents(const QString& path) {
     tree_->clear();
     folderItems_.clear();
+    currentIsoPath_ = path;
 
     if (!iso_) iso_.reset(new XboxInternals::Iso::IsoImage());
-}
+    
+    if (!iso_->open(path.toStdString())) {
+        QMessageBox::warning(this, tr("Error"), 
+            tr("Failed to open ISO file:\n%1\n\nThis could be due to:\n"
+               "- File is not a valid Xbox 360 ISO\n"
+               "- Magic string not found at expected offsets\n"
+               "- File access permissions\n"
+               "- Corrupted file").arg(path));
+        return;
+    }
 
-void IsoDialog::finishLoading(const QString &displayName)
-{
     populateTree();
 
     extractSelectedButton_->setEnabled(true);
@@ -222,93 +168,16 @@ void IsoDialog::finishLoading(const QString &displayName)
     sectorToolButton_->setEnabled(true);
 
     const auto& info = iso_->info();
-    const QString fileName = QFileInfo(displayName).fileName();
     QString xgdVersion = QString::fromStdString(iso_->GetXGDVersion());
-
-    // XGD2/XGD3 are verified on retail images; XGD1 and 2352-byte dumps have
-    // only synthetic coverage so far.
-    if (xgdVersion == "XGD1" || info.sectorStride == 2352)
-        xgdVersion += " (experimental)";
-    const QString sizeStr = formatSize(info.imageSize);
-    const QString titleName = QString::fromStdWString(iso_->GetTitleName());
-
-    if (titleName.isEmpty())
-    {
-        setWindowTitle(tr("Xbox 360 ISO Browser - %1 (%2) - %3")
-                       .arg(fileName, xgdVersion, sizeStr));
-    }
-    else
-    {
-        setWindowTitle(tr("Xbox 360 ISO Browser - %1 [%2] (%3) - %4")
-                       .arg(fileName, titleName, xgdVersion, sizeStr));
-    }
-
+    QString sizeStr = formatSize(info.imageSize);
+    setWindowTitle(tr("Xbox 360 ISO Browser - %1 (%2) - %3")
+                   .arg(QFileInfo(path).fileName())
+                   .arg(xgdVersion)
+                   .arg(sizeStr));
+    
     if (statusBar_) {
         statusBar_->showMessage(tr("ISO parsed successfully"), 5000);
     }
-}
-
-void IsoDialog::setExtractionBusy(bool busy)
-{
-    tree_->setEnabled(!busy);
-    searchBox_->setEnabled(!busy);
-    extractSelectedButton_->setEnabled(!busy);
-    extractAllButton_->setEnabled(!busy);
-    expandAllButton_->setEnabled(!busy);
-    collapseAllButton_->setEnabled(!busy);
-    sectorToolButton_->setEnabled(!busy);
-}
-
-void IsoDialog::dragEnterEvent(QDragEnterEvent* event) {
-    if (event->mimeData()->hasUrls()) event->acceptProposedAction();
-}
-
-void IsoDialog::dropEvent(QDropEvent* event) {
-    const auto urls = event->mimeData()->urls();
-    for (const QUrl& u : urls) {
-        const QString path = u.toLocalFile();
-        if (!path.isEmpty() && path.endsWith(".iso", Qt::CaseInsensitive)) {
-            loadIsoContents(path);
-            break;  // Only load first ISO
-        }
-    }
-}
-
-bool IsoDialog::loadIsoContents(const QString& path) {
-    prepareForNewImage();
-    currentIsoPath_ = path;
-
-    if (!iso_->open(path.toStdString())) {
-        QMessageBox::warning(this, tr("Error"),
-            tr("Failed to open ISO file:\n%1\n\nThis could be due to:\n"
-               "- File is not a valid Xbox 360 ISO\n"
-               "- Magic string not found at expected offsets\n"
-               "- File access permissions\n"
-               "- Corrupted file\n"
-               "- The image is 4 GiB or larger and cannot be stored on FATX").arg(path));
-        return false;
-    }
-
-    finishLoading(path);
-    return true;
-}
-
-bool IsoDialog::loadIsoContents(std::unique_ptr<BaseIO> io, const QString &displayName) {
-    prepareForNewImage();
-    currentIsoPath_ = displayName;
-
-    if (!iso_->open(std::move(io))) {
-        QMessageBox::warning(this, tr("Error"),
-            tr("Failed to open ISO image:\n%1\n\nThis could be due to:\n"
-               "- File is not a valid Xbox 360 ISO\n"
-               "- Magic string not found at expected offsets\n"
-               "- Corrupted file\n"
-               "- The image is 4 GiB or larger and cannot be stored on FATX").arg(displayName));
-        return false;
-    }
-
-    finishLoading(displayName);
-    return true;
 }
 
 QTreeWidgetItem* IsoDialog::findOrCreateFolder(const QString& path) {
@@ -467,18 +336,8 @@ void IsoDialog::onExtractSelected() {
 }
 
 void IsoDialog::onExtractAll() {
-    if (extractionWatcher_ != nullptr && !extractionWatcher_->isFinished())
-    {
-        QMessageBox::information(this, tr("Extraction in progress"),
-                tr("Wait for the current extraction to finish before starting another."));
-        return;
-    }
-
     const QString outDir = QFileDialog::getExistingDirectory(this, tr("Select Output Directory for Batch Export"));
     if (outDir.isEmpty()) return;
-
-    cancelExtraction_ = false;
-    setExtractionBusy(true);
 
     // Derive a default folder name using any Title ID embedded in the ISO filename
     const QString isoBaseName = QFileInfo(currentIsoPath_).baseName();
@@ -515,30 +374,10 @@ void IsoDialog::onExtractAll() {
         // Progress callback that emits signal
         auto progressCallback = [](void* arg, uint32_t current, uint32_t total) {
             IsoDialog* dialog = static_cast<IsoDialog*>(arg);
-            if (dialog->cancelExtraction_.load())
-                throw IsoExtractionCancelled();
             emit dialog->extractionProgressUpdate(static_cast<int>(current), static_cast<int>(total));
         };
         
-        bool success = false;
-        try
-        {
-            success = iso_->extractAll(fullOutDir.toStdString(), progressCallback, this);
-        }
-        catch (const IsoExtractionCancelled&)
-        {
-            return ExtractionResult{false, 0, QStringLiteral("Extraction cancelled."), fullOutDir};
-        }
-        catch (const std::string& error)
-        {
-            // Backend parsers throw std::string; do not let it escape into the
-            // event loop through QFutureWatcher::result().
-            return ExtractionResult{false, 0, QString::fromStdString(error), fullOutDir};
-        }
-        catch (const std::exception& error)
-        {
-            return ExtractionResult{false, 0, QString::fromUtf8(error.what()), fullOutDir};
-        }
+        bool success = iso_->extractAll(fullOutDir.toStdString(), progressCallback, this);
         
         // Count actual extracted files by scanning the output directory
         int fileCount = 0;
@@ -573,7 +412,7 @@ void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
     }
     
     // Get magic number and path from item data
-    u32 magic = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
+    DWORD magic = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
     QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
     
     // Handle based on magic number like Gualdimar does
@@ -645,104 +484,8 @@ void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
     }
 }
 
-bool IsoDialog::playVideoEntry(const XboxInternals::Iso::IsoEntry &entry)
-{
-    if (extractionWatcher_ != nullptr && !extractionWatcher_->isFinished())
-    {
-        QMessageBox::information(this, tr("Video"),
-                tr("Wait for the current extraction to finish."));
-        return false;
-    }
-
-    if (!iso_)
-        return false;
-
-    if (!VideoPlayback::IsAvailable())
-    {
-        // The wrapper shows the "built without video support" message; nothing
-        // is extracted in that case.
-        VideoPlayback::Open(this, QString::fromStdString(entry.name),
-                QString::fromStdString(entry.name), nullptr);
-        return false;
-    }
-
-    if (entry.size > 0x80000000ull)
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("The video is larger than 2 GiB and cannot be copied to the "
-                   "temporary directory."));
-        return false;
-    }
-
-    const QStorageInfo storage(QDir::tempPath());
-    if (storage.isValid() && entry.size > 0 &&
-            static_cast<quint64>(storage.bytesAvailable()) < entry.size + (64ull << 20))
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("There is not enough free space in the temporary directory for this video."));
-        return false;
-    }
-
-    try
-    {
-        // Probe the image before extracting: DRM-protected files can only fail
-        // inside the media backend with an opaque format error.
-        GdfxFileEntry *gdfx = iso_->GetFileEntry(entry.path);
-        if (gdfx != nullptr)
-        {
-            std::unique_ptr<IsoIO> io(iso_->GetIO(gdfx));
-            if (io && XboxInternals::Asf::IsDrmProtected(io.get()))
-            {
-                QMessageBox::warning(this, tr("Video"),
-                        tr("This video is DRM-protected (Windows Media DRM / PlayReady) "
-                           "and cannot be played."));
-                return false;
-            }
-        }
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::warning(this, tr("Video"), QString::fromStdString(error));
-        return false;
-    }
-    catch (const std::exception &error)
-    {
-        QMessageBox::warning(this, tr("Video"), QString(error.what()));
-        return false;
-    }
-
-    auto tempDir = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/velocity-video-XXXXXX");
-    if (!tempDir->isValid())
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("Could not create a temporary directory for the video."));
-        return false;
-    }
-
-    if (!iso_->extractFile(entry, tempDir->path().toStdString()))
-    {
-        QMessageBox::warning(this, tr("Video"), tr("Failed to extract the video from the image."));
-        return false;
-    }
-
-    const QString tempFile = tempDir->filePath(QString::fromStdString(entry.path));
-    if (!QFile::exists(tempFile))
-    {
-        QMessageBox::warning(this, tr("Video"), tr("The extracted video file was not found."));
-        return false;
-    }
-
-    return VideoPlayback::Open(this, tempFile, QString::fromStdString(entry.name),
-            std::move(tempDir));
-}
-
 void IsoDialog::openFileInViewer(const XboxInternals::Iso::IsoEntry& entry) {
     QString fileName = QString::fromStdString(entry.name).toLower();
-
-    if (VideoPlayback::IsVideoExtension(QString::fromStdString(entry.name))) {
-        playVideoEntry(entry);
-        return;
-    }
     
     // Extract to temp location
     QString tempDir = QDir::temp().filePath("velocity_iso_preview");
@@ -923,7 +666,7 @@ void IsoDialog::openFileInViewer(const XboxInternals::Iso::IsoEntry& entry) {
     
     // For other files, show info including magic number for debugging
     // Get the stored magic number from the tree item
-    u32 magic = 0;
+    DWORD magic = 0;
     QTreeWidgetItemIterator it(tree_);
     while (*it) {
         QString itemPath = (*it)->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
@@ -976,26 +719,13 @@ void IsoDialog::showContextMenu(const QPoint& point) {
     if (tree_->selectedItems().size() == 1) {
         bool isDirectory = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool();
         if (!isDirectory) {
-            const QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
-            QAction* playAction = nullptr;
-            if (VideoPlayback::IsVideoExtension(pathInISO))
-                playAction = contextMenu.addAction(tr("Play"));
-
             QAction* extractAction = contextMenu.addAction(QIcon(":/Images/extract.png"), tr("Extract"));
-
+            
             // Show menu and handle result
             QPoint globalPos = tree_->mapToGlobal(point);
             QAction* selectedAction = contextMenu.exec(globalPos);
-
-            if (selectedAction == playAction) {
-                for (const auto& entry : iso_->listEntries()) {
-                    if (QString::fromStdString(entry.path) == pathInISO &&
-                            entry.type == XboxInternals::Iso::IsoEntryType::File) {
-                        playVideoEntry(entry);
-                        break;
-                    }
-                }
-            } else if (selectedAction == extractAction) {
+            
+            if (selectedAction == extractAction) {
                 // Extract single file
                 QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
                 
@@ -1012,8 +742,8 @@ void IsoDialog::showContextMenu(const QPoint& point) {
                     }
                     
                     // Read the entire file
-                    u64 fileSize = io->Length();
-                    std::vector<u8> buffer(fileSize);
+                    UINT64 fileSize = io->Length();
+                    std::vector<BYTE> buffer(fileSize);
                     io->SetPosition(0);
                     io->ReadBytes(buffer.data(), fileSize);
                     
@@ -1050,8 +780,6 @@ void IsoDialog::onCollapseAll() {
 }
 
 void IsoDialog::onExtractionFinished() {
-    setExtractionBusy(false);
-
     // Close and cleanup progress dialog first
     if (extractionProgress_) {
         extractionProgress_->reset();  // Reset before deleting to avoid issues

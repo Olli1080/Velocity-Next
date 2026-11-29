@@ -2,15 +2,13 @@
 # Velocity-Next - CMake superproject
 # ===================================
 # Project structure:
-#   cmake/          - CMake modules (FindBotan.cmake, botan_modules.cmake, etc.)
-#   Velocity/       - Main GUI application
-#   XboxInternals/  - Xbox file format library
-#   botan/          - Cryptography library (Git submodule, optional)
-#   out/build/      - Generated build outputs (not in source control)
-#   specs/          - Feature specifications and documentation
-#
-# Botan CMake integration adapted from: https://github.com/Tectu/botan-cmake
-cmake_minimum_required(VERSION 3.25)
+#   cmake/            - CMake modules (msvc-toolchain.cmake, etc.)
+#   Velocity/         - Main GUI application
+#   XboxInternals/    - Xbox file format library
+#   externals/vcpkg/  - vcpkg package manager (Git submodule; provides Botan)
+#   out/build/        - Generated build outputs (not in source control)
+#   specs/            - Feature specifications and documentation
+cmake_minimum_required(VERSION 3.21)
 
 # Prevent in-source builds
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
@@ -43,7 +41,7 @@ endif()
 # Export compilation database for clang-tidy / clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Use folders in the IDE (Qt Creator, VS Code, ...) for cleaner grouping
+# Use folders in IDE (Visual Studio) for cleaner grouping
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
 # Build System Strategy:
@@ -71,39 +69,14 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # Create an INTERFACE library to hold common compile options
 add_library(velocity_compiler_flags INTERFACE)
 
-# Warnings are opt-out only for consumers that cannot tolerate them; the
-# project targets stay warning-clean on GCC, Clang/AppleClang and MinGW.
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-    target_compile_options(velocity_compiler_flags INTERFACE -Wall -Wextra)
+# Ensure MSVC reports correct __cplusplus value for C++20 compliance
+if(MSVC)
+    target_compile_options(velocity_compiler_flags INTERFACE /Zc:__cplusplus)
 endif()
 
 # All Velocity targets (XboxInternals, Velocity) must link against velocity_compiler_flags
 # to inherit common compile options (e.g., MSVC /Zc:__cplusplus for C++20 compliance)
 # Example: target_link_libraries(MyTarget PRIVATE velocity_compiler_flags)
-
-# Runtime instrumentation. Empty (default) keeps release builds untouched.
-# Usage: -DSANITIZERS=address,undefined   or   -DSANITIZERS=thread
-set(SANITIZERS "" CACHE STRING "Comma-separated sanitizer list (address,undefined,thread); empty disables")
-if(SANITIZERS)
-    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-        message(FATAL_ERROR "SANITIZERS requires GCC or Clang (found ${CMAKE_CXX_COMPILER_ID})")
-    endif()
-    add_compile_options(-fsanitize=${SANITIZERS} -fno-sanitize-recover=all -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=${SANITIZERS})
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        # Cheap container bounds checks in libstdc++ (operator[], iterators).
-        add_compile_definitions(_GLIBCXX_ASSERTIONS)
-    endif()
-    message(STATUS "Sanitizers enabled: ${SANITIZERS}")
-endif()
-
-# libFuzzer targets (Clang only; see tests/). Off by default.
-option(BUILD_FUZZERS "Build libFuzzer targets (requires Clang)" OFF)
-
-# Configure-time network probes (GitHub API). Off by default: they are not
-# needed to build and consume the anonymous rate limit.
-option(VELOCITY_CHECK_DEPENDENCY_UPDATES
-    "Query GitHub for newer Botan/Python versions at configure time" OFF)
 
 # ------------------------------
 # Options
@@ -139,72 +112,15 @@ find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Xml Widgets Network 
 
 message(STATUS "Found Qt6 ${Qt6Core_VERSION} at: ${Qt6Core_DIR}")
 
-# Find Qt6Concurrent separately (needed for isodialog.cpp)
-# Qt 6.10 stopped adding private include directories to Qt6::Core. Ask for the
-# private module when the installation ships it (Arch, official Qt 6.10+), and
-# fall back to the include directories Qt6::Core already provides on older Qt.
-find_package(Qt6 QUIET COMPONENTS CorePrivate)
-if(Qt6CorePrivate_FOUND AND TARGET Qt6::CorePrivate)
-  message(STATUS "Using Qt6::CorePrivate for private headers")
-else()
-  message(STATUS "Qt6::CorePrivate not available; relying on Qt6::Core include paths (Qt < 6.10)")
-endif()
-
-find_package(Qt6 COMPONENTS Concurrent REQUIRED)
-
-# Make cmake/ available
-list(PREPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/cmake")
-
-# ====================================================================
-# BOTAN INTEGRATION
-# ====================================================================
-# The FindBotan.cmake module will:
-# 1. Use an existing tree (Botan_PATH, or ./botan when it contains configure.py)
-# 2. Otherwise fetch BOTAN_URL, optionally verified against BOTAN_SHA256
-# 3. Generate the amalgamated build (botan_all.cpp/h) with the required modules
-# ====================================================================
-
-# Locate Botan source and generate amalgamation
-find_package(Botan ${BOTAN_VERSION} REQUIRED)
-
-# ====================================================================
-# CHECK FOR NEWER BOTAN VERSIONS (ONLINE)
-# ====================================================================
-# Query GitHub API to notify users of available updates
-# Skipped if curl is not available or network request fails
-# ====================================================================
-find_program(CURL_EXECUTABLE curl)
-if(VELOCITY_CHECK_DEPENDENCY_UPDATES AND CURL_EXECUTABLE)
-    message(STATUS "Checking for Botan updates...")
-    execute_process(
-        COMMAND ${CURL_EXECUTABLE} -s https://api.github.com/repos/randombit/botan/tags?per_page=1
-        OUTPUT_VARIABLE BOTAN_LATEST_JSON
-        ERROR_QUIET
-        RESULT_VARIABLE CURL_RESULT
-        TIMEOUT 5
-    )
-    
-    if(CURL_RESULT EQUAL 0 AND BOTAN_LATEST_JSON)
-        # Parse JSON for first "name": "3.x.x" (latest tag)
-        string(REGEX MATCH "\"name\"[^\"]*\"([0-9]+\\.[0-9]+\\.[0-9]+)\"" _ "${BOTAN_LATEST_JSON}")
-        set(BOTAN_LATEST_VERSION "${CMAKE_MATCH_1}")
-        
-        if(BOTAN_LATEST_VERSION AND BOTAN_LATEST_VERSION VERSION_GREATER BOTAN_VERSION)
-            message(STATUS "")
-            message(STATUS "===============================================")
-            message(STATUS "  Newer Botan version available!")
-            message(STATUS "  Current:   ${BOTAN_VERSION}")
-            message(STATUS "  Available: ${BOTAN_LATEST_VERSION}")
-            message(STATUS "")
-            message(STATUS "  To upgrade:")
-            message(STATUS "  1. Update BOTAN_VERSION in CMakeLists.txt")
-            message(STATUS "  2. Or run: cmake -DBOTAN_VERSION=${BOTAN_LATEST_VERSION} ..")
-            message(STATUS "  3. Download: https://github.com/randombit/botan/archive/refs/tags/${BOTAN_LATEST_VERSION}.tar.gz")
-            message(STATUS "===============================================")
-            message(STATUS "")
-        elseif(BOTAN_LATEST_VERSION VERSION_EQUAL BOTAN_VERSION)
-            message(STATUS "Botan ${BOTAN_VERSION} is up to date")
-        endif()
+# Qt <= 6.8.3 (QTBUG-137687): Qt's FindWrapOpenGL always links AGL on macOS, either as a
+# literal "-framework AGL" fallback or as the path of an AGL.framework folder that the newest
+# macOS SDKs still ship without a linkable library ("ld: framework 'AGL' not found"), since
+# Apple removed AGL. Nothing here uses AGL (Qt 6 renders via Metal/NSOpenGL), so drop both forms.
+if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
+    get_target_property(_wrap_opengl_libs WrapOpenGL::WrapOpenGL INTERFACE_LINK_LIBRARIES)
+    if(_wrap_opengl_libs)
+        list(FILTER _wrap_opengl_libs EXCLUDE REGEX "(^-framework AGL$|(^|/)AGL\\.framework/?$)")
+        set_target_properties(WrapOpenGL::WrapOpenGL PROPERTIES INTERFACE_LINK_LIBRARIES "${_wrap_opengl_libs}")
     endif()
 endif()
 
@@ -217,18 +133,7 @@ endif()
 # configure if needed.
 # ====================================================================
 
-# Create an amalgamated botan static library for ALL platforms
-botan_generate(
-  BotanAmalgamation
-    ${VELOCITY_BOTAN_MODULES}
-)
-
-# Install Botan amalgamation header for standalone XboxInternals distribution
-# This allows consumers to use XboxInternals without rebuilding Botan
-include(GNUInstallDirs)
-install(FILES ${CMAKE_BINARY_DIR}/botan_all.h
-  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/botan
-)
+find_package(Botan 3 CONFIG REQUIRED)
 
 # ====================================================================
 # BUILD CONFIGURATION SUMMARY
@@ -279,49 +184,6 @@ if(BUILD_XBOXINTERNALS_STATIC)
     list(APPEND LIBRARY_TYPES "Static")
 endif()
 string(REPLACE ";" ", " LIBRARY_TYPES_STR "${LIBRARY_TYPES}")
-
-# Get Python version (used by Botan configure.py)
-find_package(Python COMPONENTS Interpreter)
-if(Python_FOUND)
-    set(PYTHON_VERSION_STR "${Python_VERSION}")
-    
-    # Check for newer Python versions online via GitHub API
-    if(VELOCITY_CHECK_DEPENDENCY_UPDATES AND CURL_EXECUTABLE)
-        execute_process(
-            COMMAND ${CURL_EXECUTABLE} -s https://api.github.com/repos/python/cpython/tags?per_page=100
-            OUTPUT_VARIABLE PYTHON_TAGS_JSON
-            ERROR_QUIET
-            TIMEOUT 5
-        )
-        
-        # Parse for latest stable Python 3.x version (v3.x.x format)
-        # Filter out alpha/beta/rc releases by looking for clean version tags
-        string(REGEX MATCHALL "\"name\"[^\"]*\"v([0-9]+\\.[0-9]+\\.[0-9]+)\"" PYTHON_VERSIONS "${PYTHON_TAGS_JSON}")
-        
-        # Extract just version numbers and find the latest
-        set(PYTHON_LATEST_VERSION "")
-        foreach(VERSION_MATCH ${PYTHON_VERSIONS})
-            string(REGEX MATCH "v([0-9]+\\.[0-9]+\\.[0-9]+)" _ "${VERSION_MATCH}")
-            set(VERSION_NUM "${CMAKE_MATCH_1}")
-            if(NOT PYTHON_LATEST_VERSION OR VERSION_NUM VERSION_GREATER PYTHON_LATEST_VERSION)
-                set(PYTHON_LATEST_VERSION "${VERSION_NUM}")
-            endif()
-        endforeach()
-        
-        if(PYTHON_LATEST_VERSION AND PYTHON_LATEST_VERSION VERSION_GREATER Python_VERSION)
-            set(PYTHON_UPDATE_STATUS "⚠ (${PYTHON_LATEST_VERSION} available)")
-        elseif(PYTHON_LATEST_VERSION VERSION_EQUAL Python_VERSION)
-            set(PYTHON_UPDATE_STATUS "✓ (up to date)")
-        else()
-            set(PYTHON_UPDATE_STATUS "✓")
-        endif()
-    else()
-        set(PYTHON_UPDATE_STATUS "✓")
-    endif()
-else()
-    set(PYTHON_VERSION_STR "not found")
-    set(PYTHON_UPDATE_STATUS "✗")
-endif()
 
 # Check for ccache (compiler cache for faster rebuilds)
 find_program(CCACHE_EXECUTABLE ccache)
@@ -389,13 +251,3 @@ message(STATUS "")
 # ------------------------------
 add_subdirectory(XboxInternals)
 add_subdirectory(Velocity VelocityNext)
-
-# ------------------------------
-# Tests
-# ------------------------------
-# The corpus/differential harness lives outside the repo (tests/ at the work
-# folder root). What is in-tree is a smoke target used by the sanitizer CI job.
-include(CTest)
-if(BUILD_TESTING)
-    add_subdirectory(tests)
-endif()

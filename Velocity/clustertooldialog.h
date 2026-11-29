@@ -5,6 +5,7 @@
 #include <QDialog>
 
 #include <XboxInternals/Fatx/FatxConstants.h>
+#include <XboxInternals/IO/FatxIO.h>
 
 namespace Ui
 {
@@ -16,7 +17,7 @@ class ClusterToolDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit ClusterToolDialog(PartitionInfo partition, QWidget *parent = 0);
+    explicit ClusterToolDialog(Partition &partition, QWidget *parent = 0);
     ~ClusterToolDialog();
 
 private slots:
@@ -24,7 +25,7 @@ private slots:
 
 private:
     Ui::ClusterToolDialog *ui;
-    PartitionInfo part;
+    Partition &part;
 };
 
 #endif // CLUSTERTOOLDIALOG_H
