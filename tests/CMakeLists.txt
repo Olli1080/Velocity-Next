@@ -36,6 +36,13 @@ endif()
 add_executable(xbi_smoke smoke.cpp)
 target_link_libraries(xbi_smoke PRIVATE XboxInternals velocity_compiler_flags)
 add_test(NAME xbi_smoke COMMAND xbi_smoke)
+if(WIN32)
+    # XboxInternals is a shared library on Windows; without its DLL (and the DLLs it pulls in) next to the
+    # test executable the test dies with 0xc0000135 (STATUS_DLL_NOT_FOUND).
+    add_custom_command(TARGET xbi_smoke POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:xbi_smoke> $<TARGET_FILE_DIR:xbi_smoke>
+        COMMAND_EXPAND_LISTS)
+endif()
 set_tests_properties(xbi_smoke PROPERTIES TIMEOUT 120)
 
 add_executable(device_policy_test device_policy_test.cpp)

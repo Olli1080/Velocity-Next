@@ -26,7 +26,7 @@
 #include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 
-#include <botan_all.h>
+#include <botan/hash.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -1475,7 +1475,7 @@ namespace
 
             // Writing 12 bytes from position 4 ends exactly at the last part.
             std::vector<u8> payload(12, 'Z');
-            io.SetPosition(4, 0);
+            io.SetPosition(u32{4}, 0);
             check(!throws([&] { io.WriteBytes(payload.data(), 12); }),
                   "MultiFileIO writes to the end of the last part");
 
@@ -1485,7 +1485,7 @@ namespace
                   "MultiFileIO position after a boundary write");
 
             std::vector<u8> back(12);
-            io.SetPosition(4, 0);
+            io.SetPosition(u32{4}, 0);
             io.ReadBytes(back.data(), static_cast<u32>(back.size()));
             check(back == payload, "MultiFileIO reads across a part boundary");
 
@@ -1494,7 +1494,7 @@ namespace
                   "MultiFileIO position after a boundary read");
 
             // Past the end must throw before any byte is read.
-            io.SetPosition(4, 0);
+            io.SetPosition(u32{4}, 0);
             check(throws([&] {
                 std::vector<u8> over(13);
                 io.ReadBytes(over.data(), static_cast<u32>(over.size()));
