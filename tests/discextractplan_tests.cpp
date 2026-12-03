@@ -143,12 +143,18 @@ static void testFatxEntriesPerDirectory()
 
 static void testFatxCharactersAreWarnings()
 {
-    Plan plan = buildPlan({{file("a-b.txt"), file("caf\xC3\xA9.txt"), file("plain.txt")}}, {});
+    // FATX's symbols, as found on real discs (dem_F-16C..., farm@tpd.spk), give no warning
+    Plan allowed = buildPlan({{file("a-b.txt"), file("farm@tpd.spk"), file("x (1) [2] {3}.bin"),
+                               file("!#$%&'^_`~.dat"), file("plain.txt")}}, {});
+    CHECK(validateFatx(allowed).empty());
+
+    Plan plan = buildPlan({{file("a+b.txt"), file("a,b;c=d.txt"), file("caf\xC3\xA9.txt"), file("plain.txt")}}, {});
     auto v = validateFatx(plan);
-    CHECK(v.size() == 2);
+    CHECK(v.size() == 3);
     CHECK(!hasFatxErrors(v));
     for (const auto &x : v)
         CHECK(x.severity == FatxSeverity::Warning);
+    CHECK(hasReason(v, "outside the FATX character set"));
 }
 
 static void testFatxDeduplicatesReports()

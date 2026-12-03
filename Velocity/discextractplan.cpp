@@ -91,9 +91,12 @@ bool isSafeRelativePath(const std::string &path)
 namespace
 {
 
+// Characters FATX file names may hold (free60 / xboxdevwiki FATX documentation): ASCII letters and digits,
+// space and !#$%&'()-.@[]^_`{}~. Anything else (e.g. + , ; = or non-ASCII) is only a warning.
 bool isKnownFatxCharacter(unsigned char c)
 {
-    return (c < 0x80 && std::isalnum(c)) || c == ' ' || c == '$' || c == '.' || c == '_';
+    static const std::string symbols = " !#$%&'()-.@[]^_`{}~";
+    return (c < 0x80 && std::isalnum(c)) || (c != 0 && symbols.find(static_cast<char>(c)) != std::string::npos);
 }
 
 }
@@ -146,7 +149,7 @@ std::vector<FatxViolation> validateFatx(const Plan &plan, const FatxLimits &limi
                     unusual = true;
             if (unusual)
                 report(FatxSeverity::Warning, file.target, current,
-                       "name has characters not seen in names on real FATX disks");
+                       "name has characters outside the FATX character set");
 
             std::string dirKey = targetKey + toLower(dir);
             children[dirKey].insert(toLower(part));
