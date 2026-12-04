@@ -164,7 +164,27 @@ endif()
 # vcpkg toolchain file is wired up in CMakePresets.json and resolves the
 # externals/vcpkg submodule automatically, bootstrapping vcpkg on first
 # configure if needed.
+#
+# vcpkg-configuration.json points vcpkg at vcpkg-overlay-ports/botan, a copy
+# of the upstream port that builds only the modules Velocity uses (much
+# shorter first build). Warn when a vcpkg submodule update left the copy
+# behind the upstream port.
 # ====================================================================
+
+set(_botan_upstream_port "${CMAKE_SOURCE_DIR}/externals/vcpkg/ports/botan/vcpkg.json")
+set(_botan_overlay_port "${CMAKE_SOURCE_DIR}/vcpkg-overlay-ports/botan/vcpkg.json")
+if(EXISTS "${_botan_upstream_port}" AND EXISTS "${_botan_overlay_port}")
+    file(READ "${_botan_upstream_port}" _botan_port_json)
+    string(JSON _botan_upstream_version GET "${_botan_port_json}" version)
+    file(READ "${_botan_overlay_port}" _botan_port_json)
+    string(JSON _botan_overlay_version GET "${_botan_port_json}" version)
+    if(NOT _botan_upstream_version STREQUAL _botan_overlay_version)
+        message(WARNING
+            "vcpkg-overlay-ports/botan is at Botan ${_botan_overlay_version}, but the vcpkg "
+            "submodule ships ${_botan_upstream_version}. Copy externals/vcpkg/ports/botan over "
+            "the overlay and re-apply the changes marked \"Velocity:\" in its portfile.cmake.")
+    endif()
+endif()
 
 find_package(Botan 3 CONFIG REQUIRED)
 

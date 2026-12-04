@@ -9,6 +9,12 @@
   (`fstat` on POSIX, `GetFileSizeEx` on Windows).
 - `Account.h` no longer includes `<botan_all.h>`; the public header compiles
   without the Botan build include path.
+- Botan is built from a vcpkg overlay port (`vcpkg-overlay-ports/botan`) with
+  only the modules Velocity uses and without the Botan CLI and test suite,
+  which shortens the first configure considerably.
+- The Sanitizers workflow checks out the vcpkg submodule and configures with
+  the vcpkg toolchain again; it had failed at `find_package(Botan)` since Botan
+  moved to vcpkg.
 
 ### 💿 SVOD / GOD
 

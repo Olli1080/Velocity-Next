@@ -79,7 +79,8 @@ The cryptography library is managed by [vcpkg](https://vcpkg.io), pinned as a Gi
 - **Manifest-driven**: Declared in `vcpkg.json`; CMake resolves and builds it automatically on first configure
 - **Static linkage**: Built as a static library and embedded into XboxInternals (see the `VCPKG_TARGET_TRIPLET` set per-preset in `CMakePresets.json`)
 - **Submodule required**: Run `git submodule update --init --recursive` if you cloned without `--recurse-submodules`
-- **First configure is slow**: Botan is compiled from source the first time; subsequent configures reuse the vcpkg build cache
+- **Minimized build**: `vcpkg-configuration.json` points vcpkg at the overlay port in `vcpkg-overlay-ports/botan`, which builds only the modules Velocity uses (SHA-1, HMAC, RC4, AES, RSA with PKCS#1 v1.5, the auto-seeded RNG) and skips the Botan CLI and test suite
+- **First configure compiles Botan**: it is built from source the first time; subsequent configures reuse the vcpkg build cache
 
 ## Video playback
 
@@ -193,7 +194,7 @@ cmake --preset windows-mingw-release -DBUILD_XBOXINTERNALS_STATIC=ON
 
 ### Botan Version
 
-The Botan version is pinned by the `externals/vcpkg` submodule commit (see its `ports/botan/vcpkg.json`). To pick up a newer Botan release, update the submodule to a newer vcpkg commit:
+The Botan version is pinned by the `externals/vcpkg` submodule commit (see its `ports/botan/vcpkg.json`) and by the overlay copy in `vcpkg-overlay-ports/botan`, which vcpkg uses instead. To pick up a newer Botan release, update the submodule to a newer vcpkg commit:
 
 ```bash
 cd externals/vcpkg
@@ -202,6 +203,10 @@ git checkout <newer-commit>
 cd ../..
 git add externals/vcpkg
 ```
+
+Then copy `externals/vcpkg/ports/botan` over `vcpkg-overlay-ports/botan` and re-apply the changes marked `Velocity:` in its `portfile.cmake` (module list, library-only build targets, no tool copies). Configure warns while the two versions differ.
+
+To use a Botan module that is not built yet, add it to `VELOCITY_BOTAN_MODULES` in `vcpkg-overlay-ports/botan/portfile.cmake`; module names are the directory names under Botan's `src/lib`.
 
 ### Sanitizer and Fuzzer Builds
 
