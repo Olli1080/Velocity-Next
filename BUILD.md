@@ -114,7 +114,9 @@ played.
 
 Qt is **not** a manual prerequisite. On first configure, `cmake/SideloadQt.cmake` downloads a pinned copy of Qt straight from Qt's official archives (via [aqtinstall](https://github.com/miurahr/aqtinstall), the same tool `jurplel/install-qt-action` uses in CI) into `externals/qt/` inside the repository - nothing is installed system-wide, and nothing is written outside the project directory. This makes builds reproducible across machines without depending on whatever Qt happens to already be on the system.
 
-- **Requires**: Python 3 and internet access (only on the first configure per Qt version/platform; `pip install aqtinstall` runs automatically if needed)
+- **Requires**: Python 3, Git and internet access (only on the first configure per Qt version/platform)
+- **Own aqtinstall**: aqtinstall is installed into its own virtual environment, `externals/qt/.aqt-venv`, from `QT_SIDELOAD_AQT_SPEC`; an aqtinstall already installed on the system is not used. The latest aqtinstall release (3.3.0) cannot read the Qt 6.11+ Windows repository layout, so the spec pins a commit of aqtinstall's master that contains the merged fixes (PRs #1000 and #1048). Switch it to `aqtinstall==X.Y.Z` once a release includes them
+- **Add-on modules**: `QT_SIDELOAD_MODULES` (default `qtmultimedia`, needed for `VELOCITY_VIDEO`, which the release presets turn on). Changing it after Qt was sideloaded needs a fresh `externals/qt/`
 - **First configure is slow**: downloads roughly 1-2 GB; subsequent configures reuse `externals/qt/` and are instant
 - **MinGW note**: the MinGW *compiler* itself is still expected on PATH and must match the sideloaded Qt's MinGW kit (13.1.0+) - only the Qt libraries/headers are sideloaded, not the compiler
 
@@ -429,8 +431,11 @@ binary (MinGW's ASan/UBSan support is uneven).
 ### Qt Sideload Issues
 
 ```bash
-# Ensure Python 3 and aqtinstall work
-python -m aqt version
+# Check the project-local aqtinstall (Windows: externals/qt/.aqt-venv/Scripts/python)
+externals/qt/.aqt-venv/bin/python -m aqt version
+
+# "Failed to locate XML data for Qt version": the aqtinstall in use is too old
+# for this Qt version; delete externals/qt/.aqt-venv so configure reinstalls it
 
 # Force a clean re-download (delete the sideloaded copy)
 rm -rf externals/qt

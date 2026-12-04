@@ -15,6 +15,12 @@
 - The Sanitizers workflow checks out the vcpkg submodule and configures with
   the vcpkg toolchain again; it had failed at `find_package(Botan)` since Botan
   moved to vcpkg.
+- The Qt sideload works on Windows again: aqtinstall runs from its own
+  virtual environment (`externals/qt/.aqt-venv`), installed from a pinned
+  commit of aqtinstall's master (`QT_SIDELOAD_AQT_SPEC`), because the 3.3.0
+  release cannot read the Qt 6.11+ Windows repository layout. Qt Multimedia is
+  sideloaded too (`QT_SIDELOAD_MODULES`), so the release presets'
+  `VELOCITY_VIDEO=ON` configures.
 - Botan is private to XboxInternals: `Xex.h` and `XexAesIO.h` no longer include
   Botan headers, the library links Botan `PRIVATE`, and the installed package
   only looks up Botan for a static XboxInternals. On Linux the shared library
