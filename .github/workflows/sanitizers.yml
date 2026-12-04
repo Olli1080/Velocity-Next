@@ -58,8 +58,9 @@ jobs:
           -DCMAKE_BUILD_TYPE=RelWithDebInfo
           -DSANITIZERS=address,undefined
 
+      # Every executable ctest runs must be listed here, or the test is "Not Run".
       - name: Build smoke target
-        run: cmake --build build/sanitize --target xbi_smoke device_policy_test velocity-device-helper -j"$(nproc)"
+        run: cmake --build build/sanitize --target xbi_smoke discextractplan_tests device_policy_test velocity-device-helper -j"$(nproc)"
 
       - name: Run smoke test
         env:
