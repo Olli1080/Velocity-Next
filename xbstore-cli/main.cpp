@@ -300,6 +300,19 @@ int cmdPlan(const Options &opt)
                         violations[i].severity == FatxSeverity::Error ? "error" : "warning",
                         targetName(violations[i].target), jsonEscape(violations[i].path).c_str(),
                         jsonEscape(violations[i].reason).c_str());
+        // Where each planned file lies in its image: files on a disc are stored in one piece, so a server can serve
+        // them straight from the image (disc = index of the image as given, offset = byte address in that file).
+        std::printf("],\"entries\":[");
+        bool first = true;
+        for (const auto &f : plan.files)
+        {
+            if (f.target == Target::Skip)
+                continue;
+            std::printf("%s{\"disc\":%zu,\"offset\":%llu,\"size\":%llu,\"target\":\"%s\",\"path\":\"%s\"}",
+                        first ? "" : ",", f.discIndex, (unsigned long long)f.entry.offset,
+                        (unsigned long long)f.entry.size, targetName(f.target), jsonEscape(f.relPath).c_str());
+            first = false;
+        }
         std::printf("]}\n");
     }
     else
