@@ -1,8 +1,15 @@
 # Tests.
 #
+# The C++ tests use GoogleTest (vcpkg.json lists gtest). Each TEST becomes its own
+# ctest entry: gtest_discover_tests lists them when ctest runs (PRE_TEST), so a
+# cross-compiled or sanitized build does not have to run the executable at build
+# time.
+#
 # Two ways to use this file:
 #  - standalone (cmake -S tests -B build-tests && cmake --build build-tests && ctest --test-dir build-tests):
-#    only the Qt-free test of the disc extract planning logic is built.
+#    only the Qt-free test of the disc extract planning logic is built. GoogleTest
+#    must be findable: pass the vcpkg toolchain or point CMAKE_PREFIX_PATH at an
+#    installed GTest.
 #  - from the top-level build (add_subdirectory(tests)): that test plus the in-tree smoke, helper
 #    and fuzz targets below.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
@@ -14,13 +21,19 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(VELOCITY_TESTS_STANDALONE ON)
 endif()
 
+find_package(GTest CONFIG REQUIRED)
+include(GoogleTest)
+
 add_executable(discextractplan_tests
   discextractplan_tests.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../Velocity/discextractplan.cpp)
 target_include_directories(discextractplan_tests PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/../Velocity
   ${CMAKE_CURRENT_LIST_DIR}/../XboxInternals/include)
-add_test(NAME discextractplan COMMAND discextractplan_tests)
+target_link_libraries(discextractplan_tests PRIVATE GTest::gtest_main)
+gtest_discover_tests(discextractplan_tests
+  DISCOVERY_MODE PRE_TEST
+  PROPERTIES TIMEOUT 30)
 
 if(VELOCITY_TESTS_STANDALONE)
   return()
@@ -30,26 +43,38 @@ endif()
 #
 # The real corpus/differential/fuzz harness lives outside the checkout in
 # tests/ at the work folder root. This directory only holds what CI can run on a
-# bare runner: a smoke target that exercises the low-level IO, the LZX decoder's
-# error paths and the image openers, plus (optionally) libFuzzer targets.
+# bare runner: the corpus-free XboxInternals tests in xbi/ (one file per area:
+# IO, XEX/LZX, STFS, SVOD/ASF, FATX, XDBF, garbage input), the device policy
+# and helper argument checks, plus (optionally) libFuzzer targets.
 
-add_executable(xbi_smoke smoke.cpp)
-# smoke.cpp hashes with Botan itself; XboxInternals keeps Botan private.
-target_link_libraries(xbi_smoke PRIVATE XboxInternals botan::botan-static velocity_compiler_flags)
-add_test(NAME xbi_smoke COMMAND xbi_smoke)
+add_executable(xbi_tests
+  xbi/disc_test.cpp
+  xbi/fatx_test.cpp
+  xbi/io_test.cpp
+  xbi/robustness_test.cpp
+  xbi/stfs_test.cpp
+  xbi/xdbf_test.cpp
+  xbi/xex_test.cpp)
+# disc_test.cpp hashes with Botan itself; XboxInternals keeps Botan private.
+target_link_libraries(xbi_tests PRIVATE XboxInternals botan::botan-static GTest::gtest_main velocity_compiler_flags)
 if(WIN32)
     # XboxInternals is a shared library on Windows; without its DLL (and the DLLs it pulls in) next to the
     # test executable the test dies with 0xc0000135 (STATUS_DLL_NOT_FOUND).
-    add_custom_command(TARGET xbi_smoke POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:xbi_smoke> $<TARGET_FILE_DIR:xbi_smoke>
+    add_custom_command(TARGET xbi_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:xbi_tests> $<TARGET_FILE_DIR:xbi_tests>
         COMMAND_EXPAND_LISTS)
 endif()
-set_tests_properties(xbi_smoke PROPERTIES TIMEOUT 120)
+# Discovery runs the executable, so on Windows it needs the DLLs copied above,
+# which PRE_TEST guarantees (the copy is part of the build).
+gtest_discover_tests(xbi_tests
+  DISCOVERY_MODE PRE_TEST
+  PROPERTIES TIMEOUT 120)
 
 add_executable(device_policy_test device_policy_test.cpp)
-target_link_libraries(device_policy_test PRIVATE device_validation velocity_compiler_flags)
-add_test(NAME device_policy_test COMMAND device_policy_test)
-set_tests_properties(device_policy_test PROPERTIES TIMEOUT 30)
+target_link_libraries(device_policy_test PRIVATE device_validation GTest::gtest_main velocity_compiler_flags)
+gtest_discover_tests(device_policy_test
+  DISCOVERY_MODE PRE_TEST
+  PROPERTIES TIMEOUT 30)
 
 # Argument hard-fail tests for the privileged helper. These only assert that
 # malformed invocations exit before binding/waiting; they do not need root.

@@ -1107,24 +1107,26 @@ void PackageViewer::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, int /
         // delete the temp file
         QFile::remove(QString::fromStdString(tempName));
     }
-    else if (item->data(1, Qt::UserRole).toString() == "ZIP")
+    else if (item->data(1, Qt::UserRole).toString() == "Archive")
     {
         // get a temporary file name
         string tempName = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
                 "").replace("}", "").replace("-", "")).toStdString();
 
-        // extract the ZIP file to a temporary location
-        QString zipPath;
-        GetPackagePath(item, &zipPath);
+        // extract the archive to a temporary location
+        QString archivePath;
+        GetPackagePath(item, &archivePath);
 
-        package->ExtractFile(zipPath.toStdString(), tempName);
+        package->ExtractFile(archivePath.toStdString(), tempName);
 
-        // Open ZIP viewer dialog
-        ZipViewer *dialog = new ZipViewer(QString::fromStdString(tempName), item->text(0), this);
+        // ArchiveViewer keeps no handle open; delete the temp copy when the
+        // non-modal viewer closes.
+        const QString tempPath = QString::fromStdString(tempName);
+        ArchiveViewer *dialog = new ArchiveViewer(tempPath, item->text(0), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
+        QObject::connect(dialog, &QObject::destroyed, dialog,
+                [tempPath]() { QFile::remove(tempPath); });
         dialog->show();
-        
-        // Note: temp file will be cleaned up when dialog closes
     }
     else if (item->data(1, Qt::UserRole).toString() == "PEC")
     {

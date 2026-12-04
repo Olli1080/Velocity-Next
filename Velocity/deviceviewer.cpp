@@ -60,7 +60,7 @@ namespace
 #include "imagedialog.h"
 #include "textdialog.h"
 #include "xmldialog.h"
-#include "zipviewer.h"
+#include "archiveviewer.h"
 #include "isodialog.h"
 
 
@@ -233,7 +233,7 @@ void DeviceViewer::showContextMenu(QPoint point)
             addType("Avatar texture (YTGR)", "YTGR");
             openAs->addSeparator();
             addType("Image", "Image");
-            addType("ZIP archive", "ZIP");
+            addType("Archive (ZIP, 7z, RAR, tar)", "Archive");
             addType("Text", "Text");
             addType("XML", "XML");
             addType("Video (Qt Multimedia)", "Video");
@@ -719,7 +719,7 @@ bool DeviceViewer::IsOpenableType(const QString &type)
 {
     static const QSet<QString> types = {
         "STFS", "SVOD", "PEC", "XEX", "XUIZ", "Xdbf", "STRB", "YTGR",
-        "Image", "Text", "XML", "ZIP", "ISO", "Video"
+        "Image", "Text", "XML", "Archive", "ISO", "Video"
     };
     return types.contains(type);
 }
@@ -883,9 +883,9 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
             return true;
         }
 
-        if (type == "Image" || type == "Text" || type == "XML" || type == "ZIP")
+        if (type == "Image" || type == "Text" || type == "XML" || type == "Archive")
         {
-            if (type != "ZIP")
+            if (type != "Archive")
             {
                 if (entry->fileSize == 0)
                     throw string("The file is empty.");
@@ -893,18 +893,18 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
                     throw string("The file is too large to open in memory (limit 64 MiB).");
             }
 
-            if (type == "ZIP")
+            if (type == "Archive")
             {
-                const QString tempPath = MakeTempFile(".zip");
+                const QString tempPath = MakeTempFile(".archive");
                 TempFileRemoval remover{tempPath};
 
                 FatxIO io = drive->GetFatxIO(entry);
                 io.SaveFile(tempPath.toStdString());
                 io.Close();
 
-                // ZipViewer keeps no handle open, but delete the temp copy when
+                // ArchiveViewer keeps no handle open, but delete the temp copy when
                 // the non-modal viewer closes.
-                ZipViewer *dialog = new ZipViewer(tempPath, item->text(0), this);
+                ArchiveViewer *dialog = new ArchiveViewer(tempPath, item->text(0), this);
                 dialog->setAttribute(Qt::WA_DeleteOnClose);
                 QObject::connect(dialog, &QObject::destroyed, dialog,
                         [tempPath]() { QFile::remove(tempPath); });

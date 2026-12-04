@@ -80,7 +80,7 @@ set(SOURCES
   xdbfdialog.cpp
   xeniasaveexportwizard.cpp
   xmldialog.cpp
-  zipviewer.cpp
+  archiveviewer.cpp
   ytgrdialog.cpp
   ${TEXT_ENCODING_SOURCES}
 )
@@ -134,7 +134,7 @@ set(UI_FORMS
   flashdriveconfigdatadialog.ui
   xmldialog.ui
   textdialog.ui
-  zipviewer.ui
+  archiveviewer.ui
   xeniasaveexportwizard.ui
 )
 
@@ -195,17 +195,13 @@ target_include_directories(VelocityNext
   PRIVATE
     # Current directory for header files co-located with source
     ${CMAKE_CURRENT_LIST_DIR}
-    # Qt private headers for advanced features
-    ${Qt6Core_PRIVATE_INCLUDE_DIRS}
 )
 
-# Common linking for all platforms
-# zipviewer.cpp uses qzipreader_p.h. Qt 6.10+ only exposes the private include
-# directories through the CorePrivate module, which is optional for older Qt.
-if(Qt6CorePrivate_FOUND AND TARGET Qt6::CorePrivate)
-  target_link_libraries(VelocityNext PRIVATE Qt6::CorePrivate)
-endif()
+# archiveviewer.cpp reads ZIP, 7z, RAR and tar archives through libarchive
+# (vcpkg, built with only the bzip2 and lzma features; see vcpkg.json).
+find_package(LibArchive REQUIRED)
 
+# Common linking for all platforms
 target_link_libraries(VelocityNext
   PRIVATE
     Qt6::Core
@@ -215,6 +211,7 @@ target_link_libraries(VelocityNext
     Qt6::Network
     Qt6::Concurrent
     XboxInternals::XboxInternals  # Use namespaced target (modern CMake); Botan stays private to it
+    LibArchive::LibArchive  # Archive viewer (ZIP, 7z, RAR, tar)
     device_helper_protocol  # Portable helper IPC framing
     velocity_compiler_flags  # Inherit common compile options
 )

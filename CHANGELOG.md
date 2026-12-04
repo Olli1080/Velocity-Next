@@ -26,6 +26,29 @@
   only looks up Botan for a static XboxInternals. On Linux the shared library
   hides the embedded Botan symbols again (`--exclude-libs` named the old
   amalgamation archive).
+- The archive viewer reads archives through libarchive (vcpkg, with only its
+  bzip2 and lzma features) instead of Qt's private `QZipReader`, so the build
+  no longer needs Qt private headers (`Qt6::CorePrivate`).
+- The C++ tests use GoogleTest from vcpkg; ctest lists each case separately.
+  The 2000-line `tests/smoke.cpp` is split by area into `tests/xbi/` (IO,
+  XEX/LZX, STFS, SVOD/ASF, FATX, XDBF, garbage input) and its target is renamed
+  from `xbi_smoke` to `xbi_tests`.
+- The unused `Velocity/json.{h,cpp}` (not part of any target) is removed.
+
+### 🗜️ Archive viewer
+
+- The ZIP viewer is now the Archive viewer and opens 7z, RAR and tar archives
+  (plain or compressed with gzip, bzip2 or xz) as well as ZIP, both from the
+  package viewer and from the device viewer. Files are recognised by their 7z
+  and RAR signatures too.
+- The listing shows each entry's modification time instead of its compressed
+  size (7z and RAR do not record that per file); sizes an archive does not
+  record up front show as "?". The info line names the archive format.
+- Encrypted entries are skipped on extraction and counted in the summary.
+- The 16 GiB extraction limit counts the bytes actually decompressed rather
+  than the sizes the archive claims, and applies to Extract Selected too.
+- The temporary copy the package viewer writes for an archive is deleted when
+  the viewer closes.
 
 ### 💿 SVOD / GOD
 
@@ -61,7 +84,7 @@
   two-second units. The encoder/decoder now match `FatxFatTimestampToTime` /
   `FatxTimeToFatTimestamp` (and the identical STFS pair), verified against the
   16547 kernel and covered by a 1980..2050 round-trip test in
-  `tests/smoke.cpp`.
+  `tests/xbi/fatx_test.cpp`.
 
 ### 🧩 XEX
 
@@ -71,7 +94,7 @@
   two type 1 samples (29.5 MB encrypted, 71.4 MB plain).
 - LZX stored blocks (type 3) work again: the stored path never advanced the
   output counter, so a stored block looped and then failed with "zero block
-  length". No corpus image uses stored blocks; `tests/smoke.cpp` now builds one.
+  length". No corpus image uses stored blocks; `tests/xbi/xex_test.cpp` now builds one.
 - `Xex::IsHeaderHashValid()` verifies the header digest the way
   `XexpVerifyXexHeaders` does, over all 24 corpus modules. It is independent of
   the image key, so it also validates headers whose data cannot be decrypted.

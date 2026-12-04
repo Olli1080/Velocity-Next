@@ -1,6 +1,12 @@
 {
     "name": "velocity-next",
     "dependencies": [
-        "botan"
+        "botan",
+        "gtest",
+        {
+            "name": "libarchive",
+            "default-features": false,
+            "features": [ "bzip2", "lzma" ]
+        }
     ]
 }

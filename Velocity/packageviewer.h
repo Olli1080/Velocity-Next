@@ -12,7 +12,7 @@
 #include "imagedialog.h"
 #include "xmldialog.h"
 #include "textdialog.h"
-#include "zipviewer.h"
+#include "archiveviewer.h"
 #include "propertiesdialog.h"
 #include "stfstoolsdialog.h"
 #include "singleprogressdialog.h"

@@ -59,10 +59,10 @@ jobs:
           -DSANITIZERS=address,undefined
 
       # Every executable ctest runs must be listed here, or the test is "Not Run".
-      - name: Build smoke target
-        run: cmake --build build/sanitize --target xbi_smoke discextractplan_tests device_policy_test velocity-device-helper -j"$(nproc)"
+      - name: Build tests
+        run: cmake --build build/sanitize --target xbi_tests discextractplan_tests device_policy_test velocity-device-helper -j"$(nproc)"
 
-      - name: Run smoke test
+      - name: Run tests
         env:
           ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
           UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1

@@ -133,16 +133,6 @@ include(SideloadQt)
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS Core Xml Widgets Network Concurrent)
 
-# Qt 6.10 stopped adding private include directories to Qt6::Core. Ask for the
-# private module when the installation ships it (Arch, official Qt 6.10+), and
-# fall back to the include directories Qt6::Core already provides on older Qt.
-find_package(Qt6 QUIET COMPONENTS CorePrivate)
-if(Qt6CorePrivate_FOUND AND TARGET Qt6::CorePrivate)
-  message(STATUS "Using Qt6::CorePrivate for private headers")
-else()
-  message(STATUS "Qt6::CorePrivate not available; relying on Qt6::Core include paths (Qt < 6.10)")
-endif()
-
 message(STATUS "Found Qt6 ${Qt6Core_VERSION} at: ${Qt6Core_DIR}")
 
 # Qt <= 6.8.3 (QTBUG-137687): Qt's FindWrapOpenGL always links AGL on macOS, either as a
@@ -307,7 +297,8 @@ add_subdirectory(Velocity VelocityNext)
 # Tests
 # ------------------------------
 # The corpus/differential harness lives outside the repo (tests/ at the work
-# folder root). What is in-tree is a smoke target used by the sanitizer CI job.
+# folder root). What is in-tree are the corpus-free GoogleTest suites that CI
+# runs, also under the sanitizers (see tests/CMakeLists.txt).
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(tests)

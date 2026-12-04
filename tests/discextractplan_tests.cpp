@@ -1,7 +1,8 @@
-// Minimal self-contained tests for DiscExtract planning and FATX validation (no Qt, no Botan).
+// Minimal self-contained tests for DiscExtract planning and FATX validation (no Qt, no Botan; GoogleTest).
 #include "discextractplan.h"
 
-#include <cstdio>
+#include <gtest/gtest.h>
+
 #include <string>
 #include <vector>
 
@@ -9,17 +10,8 @@ using namespace DiscExtract;
 using XboxInternals::Iso::IsoEntry;
 using XboxInternals::Iso::IsoEntryType;
 
-static int failures = 0;
-
-#define CHECK(cond)                                                                  \
-    do                                                                               \
-    {                                                                                \
-        if (!(cond))                                                                 \
-        {                                                                            \
-            std::printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);              \
-            failures++;                                                              \
-        }                                                                            \
-    } while (0)
+// Variadic so a condition may contain unparenthesised commas.
+#define CHECK(...) EXPECT_TRUE((__VA_ARGS__))
 
 static IsoEntry file(const std::string &path, uint64_t size = 100)
 {
@@ -39,7 +31,7 @@ static bool hasReason(const std::vector<FatxViolation> &v, const std::string &ne
     return false;
 }
 
-static void testClassifyAndSafePath()
+TEST(DiscExtractPlan, ClassifyAndSafePath)
 {
     CHECK(classifyTopLevel("Content", true) == Target::Content);
     CHECK(classifyTopLevel("content", true) == Target::Content);
@@ -55,7 +47,7 @@ static void testClassifyAndSafePath()
     CHECK(!isSafeRelativePath("C:/a"));
 }
 
-static void testBuildPlanSplitAndMerge()
+TEST(DiscExtractPlan, BuildPlanSplitAndMerge)
 {
     std::vector<std::vector<IsoEntry>> discs = {
         {file("default.xex", 10), file("Content/0000000000000000/ABCD1234/00000002/data", 20),
@@ -73,14 +65,14 @@ static void testBuildPlanSplitAndMerge()
     CHECK(contentPrefixStripped);
 }
 
-static void testRejectsTraversal()
+TEST(DiscExtractPlan, RejectsTraversal)
 {
     Plan plan = buildPlan({{file("../evil.txt"), file("ok.txt")}}, {});
     CHECK(plan.rejected.size() == 1);
     CHECK(plan.files.size() == 1);
 }
 
-static void testFatxCleanPlan()
+TEST(DiscExtractPlan, FatxCleanPlan)
 {
     Plan plan = buildPlan({{file("default.xex"), file("media/movie_01.bik")}}, {});
     auto v = validateFatx(plan);
@@ -88,7 +80,7 @@ static void testFatxCleanPlan()
     CHECK(!hasFatxErrors(v));
 }
 
-static void testFatxNameLength()
+TEST(DiscExtractPlan, FatxNameLength)
 {
     std::string ok(42, 'a');
     std::string bad(43, 'a');
@@ -99,7 +91,7 @@ static void testFatxNameLength()
     CHECK(hasReason(v, "43 characters"));
 }
 
-static void testFatxPathLengthAndPrefix()
+TEST(DiscExtractPlan, FatxPathLengthAndPrefix)
 {
     std::string path = "a/" + std::string(100, 'b') + "/" + std::string(100, 'c');  // 203 chars
     Plan plan = buildPlan({{file(path)}}, {});
@@ -110,7 +102,7 @@ static void testFatxPathLengthAndPrefix()
     CHECK(hasReason(validateFatx(plan, limits), "path is 243"));
 }
 
-static void testFatxFileSize()
+TEST(DiscExtractPlan, FatxFileSize)
 {
     Plan plan = buildPlan({{file("ok.bin", 0xFFFFFFFFull), file("big.bin", 0x100000000ull)}}, {});
     auto v = validateFatx(plan);
@@ -118,7 +110,7 @@ static void testFatxFileSize()
     CHECK(v[0].path == "big.bin");
 }
 
-static void testFatxEntriesPerDirectory()
+TEST(DiscExtractPlan, FatxEntriesPerDirectory)
 {
     std::vector<IsoEntry> entries;
     for (int i = 0; i < 4096; i++)
@@ -141,7 +133,7 @@ static void testFatxEntriesPerDirectory()
     CHECK(validateFatx(buildPlan({mixed}, {})).empty());
 }
 
-static void testFatxCharactersAreWarnings()
+TEST(DiscExtractPlan, FatxCharactersAreWarnings)
 {
     // FATX's symbols, as found on real discs (dem_F-16C..., farm@tpd.spk), give no warning
     Plan allowed = buildPlan({{file("a-b.txt"), file("farm@tpd.spk"), file("x (1) [2] {3}.bin"),
@@ -157,28 +149,10 @@ static void testFatxCharactersAreWarnings()
     CHECK(hasReason(v, "outside the FATX character set"));
 }
 
-static void testFatxDeduplicatesReports()
+TEST(DiscExtractPlan, FatxDeduplicatesReports)
 {
     std::string longDir(50, 'd');
     Plan plan = buildPlan({{file(longDir + "/a"), file(longDir + "/b"), file(longDir + "/c")}}, {});
     auto v = validateFatx(plan);
     CHECK(v.size() == 1);
-}
-
-int main()
-{
-    testClassifyAndSafePath();
-    testBuildPlanSplitAndMerge();
-    testRejectsTraversal();
-    testFatxCleanPlan();
-    testFatxNameLength();
-    testFatxPathLengthAndPrefix();
-    testFatxFileSize();
-    testFatxEntriesPerDirectory();
-    testFatxCharactersAreWarnings();
-    testFatxDeduplicatesReports();
-
-    if (failures == 0)
-        std::printf("all tests passed\n");
-    return failures == 0 ? 0 : 1;
 }

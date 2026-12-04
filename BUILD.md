@@ -4,13 +4,7 @@
 
 - **Qt 6.12.0 or higher** (Components: Core, Xml, Widgets, Network;
   optionally Multimedia and MultimediaWidgets for video playback)
-  - The package browser uses `qzipreader_p.h`. Qt 6.10 stopped exporting the
-    private include directories from `Qt6::Core`, so CMake requests
-    `CorePrivate` when the installation provides it (Qt 6.10+) and falls back
-    to `Qt6::Core` include paths on older releases
-  - On Linux the private headers may be a separate package
-    (`qt6-base-private-dev` on Debian/Ubuntu, `qt6-qtbase-private-devel` on
-    Fedora, included in `qt6-base` on Arch)
+  - No Qt private headers are needed
   - Qt 6.12.0 is the minimum and the version used by CI and the releases
 - **CMake 3.25+** (the presets use schema version 6; 3.20+ works when configuring
   manually without `--preset`)
@@ -18,7 +12,7 @@
   - **Windows**: MinGW 13.1.0+ (Qt's MinGW kit; MSVC is not supported)
   - **macOS**: Clang (Xcode Command Line Tools)
   - **Linux**: GCC 11+ or Clang 14+
-- **Git**, **Python 3**, and a working internet connection (for vcpkg building Botan, and for sideloading Qt - see below; both happen automatically on first configure)
+- **Git**, **Python 3**, and a working internet connection (for vcpkg building Botan, libarchive and GoogleTest, and for sideloading Qt - see below; both happen automatically on first configure)
 - **Qt is not a manual prerequisite** - see "Qt Configuration" below
 
 ## Quick Start
@@ -81,6 +75,11 @@ The cryptography library is managed by [vcpkg](https://vcpkg.io), pinned as a Gi
 - **Submodule required**: Run `git submodule update --init --recursive` if you cloned without `--recurse-submodules`
 - **Minimized build**: `vcpkg-configuration.json` points vcpkg at the overlay port in `vcpkg-overlay-ports/botan`, which builds only the modules Velocity uses (SHA-1, HMAC, RC4, AES, RSA with PKCS#1 v1.5, the auto-seeded RNG) and skips the Botan CLI and test suite
 - **First configure compiles Botan**: it is built from source the first time; subsequent configures reuse the vcpkg build cache
+
+`vcpkg.json` lists two more libraries, built the same way:
+
+- **libarchive** reads the archives the Archive viewer opens (ZIP, 7z, RAR, tar with gzip, bzip2 or xz). Only the `bzip2` and `lzma` features are enabled, which pull in bzip2, liblzma and zlib; the default OpenSSL, LZ4, Zstandard and XAR support is left out
+- **GoogleTest** runs the C++ tests under `tests/`
 
 ## Video playback
 
@@ -216,11 +215,13 @@ Runtime instrumentation is behind `-DSANITIZERS` (empty by default, so release
 builds are unchanged):
 
 ```bash
-# AddressSanitizer + UndefinedBehaviorSanitizer, with the in-tree smoke test
+# AddressSanitizer + UndefinedBehaviorSanitizer, with the in-tree tests
 cmake -S . -B build/sanitize -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=externals/vcpkg/scripts/buildsystems/vcpkg.cmake \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DSANITIZERS=address,undefined
-cmake --build build/sanitize --target xbi_smoke -j
+cmake --build build/sanitize -j \
+  --target xbi_tests discextractplan_tests device_policy_test velocity-device-helper
 ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
   ctest --test-dir build/sanitize --output-on-failure
 
@@ -239,8 +240,12 @@ cmake --build build/fuzz --target lzx_fuzz xex_fuzz -j
 `xex_fuzz` parses arbitrary input as a complete XEX through `MemoryIO`, including
 the optional-header, section and rating tables. `lzx_fuzz` feeds the LZX decoder.
 
-`tests/` in this repository contains only the smoke target and the LZX fuzzer
-that CI can run on a bare runner. The corpus, differential and mutation harness
+`tests/` in this repository contains only what CI can run on a bare runner: the
+GoogleTest suites (`xbi_tests`, built from `tests/xbi/` with one file per area,
+`discextractplan_tests` and `device_policy_test`),
+the helper argument checks and the fuzz targets. ctest lists every GoogleTest
+case as its own test (`Lzx.Garbage`, `Stfs.CounterRepair`, ...), so
+`ctest -R <name>` runs a single case. The corpus, differential and mutation harness
 lives outside the checkout.
 
 ## Platform-Specific Notes
@@ -375,8 +380,6 @@ Two things that cause phantom editor errors:
 - **Use the same toolchain the database was generated with.** An MSVC database
   against a MinGW build (or the reverse) evaluates different `_WIN32`/`_MSC_VER`
   branches; MSVC is not a supported toolchain here.
-Qt 6.12 exposes `Qt6::CorePrivate` automatically, so `qzipreader_p.h` resolves
-without extra flags. Only pre-6.10 Qt needs `-DQT_FIND_PRIVATE_MODULES=ON`.
 
 Re-run CMake after adding or removing source files so the database stays current.
 

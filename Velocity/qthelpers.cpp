@@ -408,8 +408,10 @@ void QtHelpers::GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidge
         case 0x504B0304:    // ZIP (PK..)
         case 0x504B0506:    // ZIP (empty archive)
         case 0x504B0708:    // ZIP (spanned archive)
+        case 0x377ABCAF:    // 7z ("7z¼¯'")
+        case 0x52617221:    // RAR ("Rar!")
             icon = QIcon(":/Images/DefaultFileIcon.png");
-            item.setData(1, Qt::UserRole, "ZIP");
+            item.setData(1, Qt::UserRole, "Archive");
             break;
         default:
             // Bink 1: "BIK" plus a revision letter as the fourth byte.
