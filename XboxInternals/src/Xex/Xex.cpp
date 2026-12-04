@@ -3,6 +3,7 @@
 #include <XboxInternals/IO/XexZeroBasedCompressionIO.h>
 #include <XboxInternals/IO/XexAesIO.h>
 
+#include <botan/block_cipher.h>
 #include <botan/hash.h>
 
 #include <algorithm>
@@ -30,6 +31,27 @@ namespace
                 return candidate;
         }
         return unrated;
+    }
+
+    // One AES-128-CBC block: decrypts bufferEnc into bufferDec (may alias) and
+    // advances the IV. File-local so Xex.h does not need Botan's headers.
+    void AesCbcDecrypt(Botan::BlockCipher *aes, u8 *initializationVector, const u8 *bufferEnc, u8 *bufferDec)
+    {
+        u8 encCopy[XEX_AES_BLOCK_SIZE];
+        memcpy(encCopy, bufferEnc, XEX_AES_BLOCK_SIZE);
+
+        // Copy to output buffer first, then decrypt in-place
+        memcpy(bufferDec, bufferEnc, XEX_AES_BLOCK_SIZE);
+        aes->decrypt(bufferDec);
+
+        for (u32 x = 0; x < XEX_AES_BLOCK_SIZE; x++)
+        {
+            // xor the data with the old IV
+            bufferDec[x] ^= initializationVector[x];
+
+            // update the IV
+            initializationVector[x] = encCopy[x];
+        }
     }
 }
 
@@ -568,25 +590,6 @@ std::string Xex::GetCompressionStateStr() const
             return "Decompressed";
         default:
             throw std::string("XEX: Invalid compression state.");
-    }
-}
-
-void Xex::AesCbcDecrypt(Botan::BlockCipher *aes, u8 *initializationVector, const u8 *bufferEnc, u8 *bufferDec) const
-{
-    u8 encCopy[XEX_AES_BLOCK_SIZE];
-    memcpy(encCopy, bufferEnc, XEX_AES_BLOCK_SIZE);
-
-    // Copy to output buffer first, then decrypt in-place
-    memcpy(bufferDec, bufferEnc, XEX_AES_BLOCK_SIZE);
-    aes->decrypt(bufferDec);
-
-    for (u32 x = 0; x < XEX_AES_BLOCK_SIZE; x++)
-    {
-        // xor the data with the old IV
-        bufferDec[x] ^= initializationVector[x];
-
-        // update the IV
-        initializationVector[x] = encCopy[x];
     }
 }
 

@@ -15,6 +15,11 @@
 - The Sanitizers workflow checks out the vcpkg submodule and configures with
   the vcpkg toolchain again; it had failed at `find_package(Botan)` since Botan
   moved to vcpkg.
+- Botan is private to XboxInternals: `Xex.h` and `XexAesIO.h` no longer include
+  Botan headers, the library links Botan `PRIVATE`, and the installed package
+  only looks up Botan for a static XboxInternals. On Linux the shared library
+  hides the embedded Botan symbols again (`--exclude-libs` named the old
+  amalgamation archive).
 
 ### 💿 SVOD / GOD
 

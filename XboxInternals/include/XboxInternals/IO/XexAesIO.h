@@ -5,11 +5,13 @@
 #include <XboxInternals/IO/XexBaseIO.h>
 #include <XboxInternals/Xex/XexDefinitions.h>
 
-#include <botan/block_cipher.h>
-
 #include <memory>
 
 class Xex;
+
+// Only a pointer is stored here; XexAesIO.cpp includes Botan's header and
+// defines the destructor, so users of this header need no Botan include path.
+namespace Botan { class BlockCipher; }
 
 #define XEX_NULL_BUFFER_SIZE 	0x10000
 

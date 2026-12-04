@@ -11,16 +11,17 @@
 #
 # Dependencies:
 #   - Qt6 (Core, Xml) - Required at runtime
-#   - Botan (via vcpkg) - Statically linked into XboxInternals, but consumers
-#     must still have a matching Botan CMake package available to resolve
-#     the exported target's dependency
+#   - Botan (via vcpkg) - Statically linked into XboxInternals and not used
+#     by any public header. Only a static XboxInternals needs a Botan CMake
+#     package in the consumer's environment (as a link-only dependency).
 #   - C++20 compiler
 
-# Find required Qt6 and Botan components
-# Note: Qt6 and Botan must be available in the consumer's environment
+# Find required dependencies
 include(CMakeFindDependencyMacro)
 find_dependency(Qt6 REQUIRED COMPONENTS Core Xml)
-find_dependency(Botan 3 CONFIG REQUIRED)
+if(@XBOXINTERNALS_NEEDS_BOTAN@)
+    find_dependency(Botan 3 CONFIG REQUIRED)
+endif()
 
 # Include the exported targets file
 # This defines XboxInternals::XboxInternals

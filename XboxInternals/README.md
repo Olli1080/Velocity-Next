@@ -19,7 +19,7 @@ XboxInternals is a C++20 library for working with Xbox 360 file formats, includi
 - **C++20 compiler** (MinGW 13.1.0+, GCC 11+, or Clang 14+)
 - **CMake 3.20+**
 - **Qt 6.12.0+** (Core, Xml components)
-- **Python 3** (for Botan amalgamation build)
+- **Python 3** (vcpkg runs Botan's configure script; Botan itself comes from the `externals/vcpkg` submodule)
 
 ### Build as Standalone Library
 
@@ -101,9 +101,13 @@ int main() {
 
 ### Embedded Dependencies
 
-- **Botan 3.14.1** (BSD-2-Clause) - Cryptography library, statically embedded
+- **Botan 3** (BSD-2-Clause) - Cryptography library, built by vcpkg (version
+  pinned by the `externals/vcpkg` submodule) and statically embedded
   - See [LICENSE-Botan.txt](../LICENSE-Botan.txt) for license terms
-  - No separate installation needed
+  - Private to the library: no public header includes a Botan header, so
+    consumers need no Botan include path. Consumers of the shared library need
+    no Botan at all; a static XboxInternals needs a Botan CMake package at link
+    time, which `XboxInternalsConfig.cmake` then looks up
 
 ### External Dependencies
 
@@ -144,7 +148,7 @@ After installation, the library is organized as:
       XboxInternals.h (convenience header)
   lib/
     libXboxInternals.so / XboxInternals.dll / libXboxInternals.a
-    libBotanAmalgamation.a (embedded)
+    (Botan is linked into the library; no separate Botan file)
     cmake/
       XboxInternals/
         XboxInternalsConfig.cmake

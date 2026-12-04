@@ -214,7 +214,7 @@ target_link_libraries(VelocityNext
     Qt6::Widgets
     Qt6::Network
     Qt6::Concurrent
-    XboxInternals::XboxInternals  # Use namespaced target (modern CMake); pulls in Botan::Botan transitively
+    XboxInternals::XboxInternals  # Use namespaced target (modern CMake); Botan stays private to it
     device_helper_protocol  # Portable helper IPC framing
     velocity_compiler_flags  # Inherit common compile options
 )

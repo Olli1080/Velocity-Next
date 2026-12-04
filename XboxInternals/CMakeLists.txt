@@ -92,13 +92,14 @@ target_compile_definitions(XboxInternals
 target_compile_features(XboxInternals PUBLIC cxx_std_20)
 
 # Link dependencies with correct visibility:
-# - Botan: PUBLIC because Botan headers are included in public headers (e.g. Xex.h, XexAesIO.h)
+# - Botan: PRIVATE; no public header includes a Botan header (XexAesIO.h only
+#   forward-declares Botan::BlockCipher). A static XboxInternals still passes
+#   it on as a link-only dependency.
 # - Qt: PRIVATE because Qt types are not exposed in public headers (uses std::string, std::vector, etc.)
 # - velocity_compiler_flags: PRIVATE to avoid propagating compile options to consumers
 target_link_libraries(XboxInternals
-  PUBLIC
-    botan::botan-static  # Required by public headers (e.g. Xex.h includes botan/block_cipher.h)
   PRIVATE
+    botan::botan-static
     $<BUILD_INTERFACE:velocity_compiler_flags>
     $<$<PLATFORM_ID:Windows>:shlwapi>
 )
@@ -110,8 +111,9 @@ set_target_properties(XboxInternals PROPERTIES
   VISIBILITY_INLINES_HIDDEN ON
 )
 if(BUILD_XBOXINTERNALS_SHARED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  # Keep the embedded Botan out of the .so's dynamic symbol table.
-  target_link_options(XboxInternals PRIVATE "LINKER:--exclude-libs,libBotanAmalgamation.a")
+  # Keep the embedded Botan out of the .so's dynamic symbol table (vcpkg's
+  # Botan 3 archive is libbotan-3.a).
+  target_link_options(XboxInternals PRIVATE "LINKER:--exclude-libs,libbotan-3.a")
 endif()
 
 # Create alias target for namespaced access (modern CMake pattern)
@@ -123,8 +125,9 @@ add_library(XboxInternals::XboxInternals ALIAS XboxInternals)
 # ====================================================================
 # XboxInternals can be installed as a standalone library package.
 # Botan is statically embedded (linked in via vcpkg) and does not need a
-# separate install rule. Consumers need Qt6::Core, Qt6::Xml, and a Botan
-# install (via vcpkg) available on their system.
+# separate install rule. Consumers of the shared library need no Botan at
+# all; a static XboxInternals (or XboxInternalsStatic) still needs a Botan
+# CMake package at link time, see cmake/XboxInternalsConfig.cmake.in.
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -150,6 +153,14 @@ install(FILES ${CMAKE_SOURCE_DIR}/LICENSE-Botan.txt
 )
 
 # Generate and install CMake package config files
+# Botan is a private dependency: the exported shared library does not refer
+# to it, a static one carries it as a link-only dependency.
+if(BUILD_XBOXINTERNALS_SHARED AND NOT BUILD_XBOXINTERNALS_STATIC)
+  set(XBOXINTERNALS_NEEDS_BOTAN OFF)
+else()
+  set(XBOXINTERNALS_NEEDS_BOTAN ON)
+endif()
+
 configure_package_config_file(
   ${CMAKE_SOURCE_DIR}/cmake/XboxInternalsConfig.cmake.in
   ${CMAKE_CURRENT_BINARY_DIR}/XboxInternalsConfig.cmake
@@ -184,9 +195,8 @@ if(BUILD_XBOXINTERNALS_STATIC)
     $<TARGET_OBJECTS:XboxInternals>
   )
   target_link_libraries(XboxInternalsStatic
-    PUBLIC
-      botan::botan-static
     PRIVATE
+      botan::botan-static
       $<BUILD_INTERFACE:velocity_compiler_flags>
   )
   target_include_directories(XboxInternalsStatic

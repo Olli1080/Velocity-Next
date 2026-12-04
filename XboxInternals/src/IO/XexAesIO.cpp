@@ -1,6 +1,8 @@
 #include <XboxInternals/IO/XexAesIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
+#include <botan/block_cipher.h>
+
 #include <cstring>
 
 
@@ -21,9 +23,8 @@ XexAesIO::XexAesIO(BaseIO *io, Xex *xex, const u8 *key) :
     AesCbcDecrypt(buffer);
 }
 
-XexAesIO::~XexAesIO()
-{
-}
+// Defined here, where Botan::BlockCipher is complete, for the unique_ptr member.
+XexAesIO::~XexAesIO() = default;
 
 void XexAesIO::ReadBytes(u8 *outBuffer, u32 readLength)
 {

@@ -14,8 +14,6 @@
 #include <memory>
 #include <string>
 
-#include <botan/block_cipher.h>
-
 class XexBaseIO;
 class XexAesIO;
 class XexZeroBasedCompressionIO;
@@ -173,8 +171,6 @@ private:
 
     XexExecutionInfo executionInfo;
 
-
-    void AesCbcDecrypt(Botan::BlockCipher *aes, u8 *initializationVector, const u8 *bufferEnc, u8 *bufferDec) const;
 
     void Parse();
 
