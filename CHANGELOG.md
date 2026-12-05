@@ -105,6 +105,12 @@
   `StfsFileListing.cpp` (the file listing) and `StfsTransfer.cpp` (extracting,
   injecting, replacing). The functions are moved unchanged; the hash tree's
   block counts per level are shared through `StfsPackageInternal.h`.
+- The device helper's `main.cpp` (1470 lines) is split by platform:
+  `main.cpp` keeps the protocol and the open handles, `helper_windows.cpp`
+  (raw disk handles, named pipe) and `helper_posix.cpp` (block devices, Unix
+  socket) each sit entirely in their own `#if`, so CMake lists all three on
+  every platform. `helper_platform.h` declares what they share. The code is
+  moved unchanged.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
