@@ -43,3 +43,6 @@ build-cli/
 
 # Python bytecode of the test generators
 __pycache__/
+
+# Per-project dev tooling (WSL distro, caches)
+.dev/
