@@ -58,6 +58,40 @@ namespace
         relative += QString::fromStdString(name);
         return relative;
     }
+
+    QString CancelledMessage()
+    {
+        return QStringLiteral("Extraction cancelled by user");
+    }
+
+    // Runs one file's transfer and turns its error into the message shown to
+    // the user; an empty result means success. A cancel unwinds to run().
+    template <typename Fn>
+    QString TransferFile(const char *verb, const std::string &name, Fn &&transfer)
+    {
+        const QString fileName = QString::fromStdString(name);
+        try
+        {
+            transfer();
+            return QString();
+        }
+        catch (const ExtractionCancelled &)
+        {
+            throw;
+        }
+        catch (const std::exception &e)
+        {
+            return QString("Error %1 '%2': %3").arg(verb, fileName, QString::fromUtf8(e.what()));
+        }
+        catch (const std::string &error)
+        {
+            return QString("Error %1 '%2': %3").arg(verb, fileName, QString::fromStdString(error));
+        }
+        catch (...)
+        {
+            return QString("Unknown error %1 '%2'").arg(verb, fileName);
+        }
+    }
 }
 
 // ExtractionWorker implementation
@@ -90,161 +124,38 @@ void ExtractionWorker::run()
 
             if (isInterruptionRequested())
             {
-                emit extractionComplete(false, "Extraction cancelled by user");
+                emit extractionComplete(false, CancelledMessage());
                 return;
             }
 
             dialog_->fileIndex = i;
             dialog_->prevProgress = 0;
 
+            QString error;
             switch (dialog_->system)
             {
-            default: break;
                 case FileSystemSTFS:
                 {
-                    StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(dialog_->internalFiles.at(i));
-                    std::unique_ptr<StfsExtractEntry> entryOwner(entry);
+                    std::unique_ptr<StfsExtractEntry> entry(
+                            reinterpret_cast<StfsExtractEntry *>(dialog_->internalFiles.at(i)));
                     deleteFrom = i + 1;
-
-                    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry->entry.name));
-
-                    try
-                    {
-                        std::string target;
-                        if (dialog_->internalFiles.size() != 1)
-                        {
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    entry->path + QString::fromStdString(entry->entry.name), "STFS");
-                        }
-                        else if (QFileInfo(dialog_->outDir).isDir())
-                        {
-                            // The file dialog can return an existing directory
-                            // for a single-file extraction; write the file
-                            // inside it instead of failing with "is a directory".
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    QString::fromStdString(entry->entry.name), "STFS");
-                        }
-                        else
-                        {
-                            // The user chose the full file path in the dialog.
-                            target = dialog_->outDir.toStdString();
-                        }
-
-                        StfsPackage *package = reinterpret_cast<StfsPackage*>(dialog_->device);
-                        package->ExtractFile(&entry->entry, target, updateProgress, dialog_);
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
-                    }
-                    catch (const std::exception& e)
-                    {
-                        emit extractionComplete(false, 
-                            QString("Error extracting '%1': %2")
-                                .arg(QString::fromStdString(entry->entry.name))
-                                .arg(e.what()));
-                        return;
-                    }
-                    catch (string error)
-                    {
-                        emit extractionComplete(false, 
-                            QString("Error extracting '%1': %2")
-                                .arg(QString::fromStdString(entry->entry.name))
-                                .arg(QString::fromStdString(error)));
-                        return;
-                    }
-                    catch (...)
-                    {
-                        emit extractionComplete(false, 
-                            QString("Unknown error extracting '%1'")
-                                .arg(QString::fromStdString(entry->entry.name)));
-                        return;
-                    }
+                    error = extractStfsFile(*entry);
                     break;
                 }
                 case FileSystemSVOD:
-                {
-                    GdfxFileEntry *entry = reinterpret_cast<GdfxFileEntry*>(dialog_->internalFiles.at(i));
-                    
-                    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry->name));
-
-                    SVOD *svod = reinterpret_cast<SVOD*>(dialog_->device);
-                    SvodIO io = svod->GetSvodIO(*entry);
-
-                    try
-                    {
-                        const std::string target = SafeExtractTarget(dialog_->outDir,
-                            QString::fromStdString(entry->name), "SVOD");
-                        io.SaveFile(target, updateProgress, dialog_);
-                        io.Close();
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
-                    }
-                    catch (string error)
-                    {
-                        emit extractionComplete(false, 
-                            QString("Error extracting '%1': %2")
-                                .arg(QString::fromStdString(entry->name))
-                                .arg(QString::fromStdString(error)));
-                        return;
-                    }
+                    error = extractSvodFile(*reinterpret_cast<GdfxFileEntry *>(dialog_->internalFiles.at(i)));
                     break;
-                }
                 case FileSystemFATX:
-                {
-                    emit groupBoxTitleUpdate("Overall Progress - " + QString::number(i + 1) + " of " + 
-                                           QString::number(dialog_->internalFiles.size()));
-
-                    FatxFileEntry *entry = reinterpret_cast<FatxFileEntry*>(dialog_->internalFiles.at(i));
-
-                    if (entry->fileAttributes & FatxDirectory)
-                        continue;
-
-                    emit windowTitleUpdate("Copying " + QString::fromStdString(entry->name));
-
-                    FatxDrive *drive = reinterpret_cast<FatxDrive*>(dialog_->device);
-                    FatxIO io = drive->GetFatxIO(entry);
-
-                    try
-                    {
-                        std::string target;
-                        if (i < dialog_->relativePaths.size())
-                        {
-                            // The caller already chose the local layout.
-                            QString relative = dialog_->relativePaths.at(i);
-                            relative.replace('\\', '/');
-                            target = SafeExtractTarget(dialog_->outDir, relative, "FATX");
-                        }
-                        else
-                        {
-                            target = SafeExtractTarget(dialog_->outDir,
-                                    FatxRelativePath(dialog_->rootPath, entry->path, entry->name),
-                                    "FATX");
-                        }
-
-                        io.SaveFile(target, updateProgress, dialog_);
-                    }
-                    catch (const ExtractionCancelled&)
-                    {
-                        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
-                        return;
-                    }
-                    catch (string error)
-                    {
-                        emit extractionComplete(false, 
-                            QString("Error copying '%1': %2")
-                                .arg(QString::fromStdString(entry->name))
-                                .arg(QString::fromStdString(error)));
-                        return;
-                    }
-
-                    dialog_->prevProgress = 0;
+                    error = copyFatxFile(i);
                     break;
-                }
+                default:
+                    break;
+            }
+
+            if (!error.isEmpty())
+            {
+                emit extractionComplete(false, error);
+                return;
             }
         }
 
@@ -252,7 +163,7 @@ void ExtractionWorker::run()
     }
     catch (const ExtractionCancelled&)
     {
-        emit extractionComplete(false, QStringLiteral("Extraction cancelled by user"));
+        emit extractionComplete(false, CancelledMessage());
     }
     catch (const std::exception& e)
     {
@@ -262,6 +173,88 @@ void ExtractionWorker::run()
     {
         emit extractionComplete(false, "Unknown extraction error occurred");
     }
+}
+
+QString ExtractionWorker::extractStfsFile(StfsExtractEntry &entry)
+{
+    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry.entry.name));
+
+    return TransferFile("extracting", entry.entry.name, [&]() {
+        std::string target;
+        if (dialog_->internalFiles.size() != 1)
+        {
+            target = SafeExtractTarget(dialog_->outDir,
+                    entry.path + QString::fromStdString(entry.entry.name), "STFS");
+        }
+        else if (QFileInfo(dialog_->outDir).isDir())
+        {
+            // The file dialog can return an existing directory
+            // for a single-file extraction; write the file
+            // inside it instead of failing with "is a directory".
+            target = SafeExtractTarget(dialog_->outDir,
+                    QString::fromStdString(entry.entry.name), "STFS");
+        }
+        else
+        {
+            // The user chose the full file path in the dialog.
+            target = dialog_->outDir.toStdString();
+        }
+
+        StfsPackage *package = reinterpret_cast<StfsPackage*>(dialog_->device);
+        package->ExtractFile(&entry.entry, target, updateProgress, dialog_);
+    });
+}
+
+QString ExtractionWorker::extractSvodFile(GdfxFileEntry &entry)
+{
+    emit windowTitleUpdate("Extracting " + QString::fromStdString(entry.name));
+
+    return TransferFile("extracting", entry.name, [&]() {
+        SVOD *svod = reinterpret_cast<SVOD*>(dialog_->device);
+        SvodIO io = svod->GetSvodIO(entry);
+
+        const std::string target = SafeExtractTarget(dialog_->outDir,
+            QString::fromStdString(entry.name), "SVOD");
+        io.SaveFile(target, updateProgress, dialog_);
+        io.Close();
+    });
+}
+
+QString ExtractionWorker::copyFatxFile(int index)
+{
+    emit groupBoxTitleUpdate("Overall Progress - " + QString::number(index + 1) + " of " +
+                             QString::number(dialog_->internalFiles.size()));
+
+    FatxFileEntry *entry = reinterpret_cast<FatxFileEntry*>(dialog_->internalFiles.at(index));
+    if (entry->fileAttributes & FatxDirectory)
+        return QString();
+
+    emit windowTitleUpdate("Copying " + QString::fromStdString(entry->name));
+
+    const QString error = TransferFile("copying", entry->name, [&]() {
+        FatxDrive *drive = reinterpret_cast<FatxDrive*>(dialog_->device);
+        FatxIO io = drive->GetFatxIO(entry);
+
+        std::string target;
+        if (index < dialog_->relativePaths.size())
+        {
+            // The caller already chose the local layout.
+            QString relative = dialog_->relativePaths.at(index);
+            relative.replace('\\', '/');
+            target = SafeExtractTarget(dialog_->outDir, relative, "FATX");
+        }
+        else
+        {
+            target = SafeExtractTarget(dialog_->outDir,
+                    FatxRelativePath(dialog_->rootPath, entry->path, entry->name),
+                    "FATX");
+        }
+
+        io.SaveFile(target, updateProgress, dialog_);
+    });
+
+    dialog_->prevProgress = 0;
+    return error;
 }
 
 MultiProgressDialog::MultiProgressDialog(Operation op, FileSystem fileSystem, void *device,
@@ -388,10 +381,15 @@ void MultiProgressDialog::start()
 
         worker_->start();
     }
+    else if (op == OpInject && system == FileSystemFATX)
+    {
+        // Injecting can ask before replacing a file, so it runs on the GUI thread.
+        injectFatxFiles();
+    }
     else
     {
-        // For other operations (inject, etc.), use original synchronous approach
-        operateOnNextFile();
+        QMessageBox::critical(this, "", "This operation is not supported for this file system.");
+        closeLater();
     }
 }
 
@@ -419,7 +417,7 @@ void MultiProgressDialog::onFileComplete(int fileIndex)
 
 void MultiProgressDialog::onExtractionComplete(bool success, QString errorMessage)
 {
-    if (!success && errorMessage == QStringLiteral("Extraction cancelled by user"))
+    if (!success && errorMessage == CancelledMessage())
         return;  // finished() closes the dialog; a cancel is not an error
 
     if (success)
@@ -444,236 +442,92 @@ void MultiProgressDialog::onGroupBoxTitleUpdate(QString title)
     ui->groupBox_2->setTitle(title);
 }
 
-void MultiProgressDialog::operateOnNextFile()
+void MultiProgressDialog::injectFatxFiles()
 {
-    // make sure there's another file to extract
-    if (fileIndex == internalFiles.size())
+    try
     {
-        // Use QTimer to close and free the dialog after returning from the
-        // callback; deleting it inline would invalidate the caller's frame.
-        QTimer::singleShot(0, this, [this]() {
-            close();
-            deleteLater();
-        });
-        return;
-    }
-    prevProgress = 0;
-
-    switch(system)
-    {
-            default: break;
-        case FileSystemSTFS:
+        for (int i = 0; i < internalFiles.size(); i++)
         {
-            // get the file entry
-            StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(internalFiles.at(fileIndex++));
-            std::unique_ptr<StfsExtractEntry> entryOwner(entry);
-
-            setWindowTitle("Extracting " + QString::fromStdString(entry->entry.name));
-
-            try
-            {
-                std::string target;
-                if (internalFiles.size() != 1)
-                {
-                    target = SafeExtractTarget(outDir,
-                            entry->path + QString::fromStdString(entry->entry.name), "STFS");
-                }
-                else if (QFileInfo(outDir).isDir())
-                {
-                    target = SafeExtractTarget(outDir,
-                            QString::fromStdString(entry->entry.name), "STFS");
-                }
-                else
-                {
-                    // The user chose the full file path in the dialog.
-                    target = outDir.toStdString();
-                }
-
-                StfsPackage *package = reinterpret_cast<StfsPackage*>(device);
-                package->ExtractFile(&entry->entry, target, updateProgress, this);
-            }
-            catch (string error)
-            {
-                QMessageBox::critical(this, "",
-                        "An error occurred while extracting files.\n\n" + QString::fromStdString(error));
-            }
-            catch (const std::exception &error)
-            {
-                QMessageBox::critical(this, "",
-                        "An error occurred while extracting files.\n\n" + QString::fromUtf8(error.what()));
-            }
-            catch (...)
-            {
-                QMessageBox::critical(this, "",
-                        "An unexpected error occurred while extracting files.");
-            }
-
-            break;
-        }
-        case FileSystemSVOD:
-        {
-            if (op != OpExtract)
-                throw string("MultiProgressDialog: Invalid operation for file system.\n");
-
-            // get the file entry
-            GdfxFileEntry *entry = reinterpret_cast<GdfxFileEntry*>(internalFiles.at(fileIndex++));
-
-            setWindowTitle("Extracting " + QString::fromStdString(entry->name));
+            // update groupbox text
+            ui->groupBox_2->setTitle("Overall Progress - " + QString::number(i + 1) + " of " + QString::number(
+                        internalFiles.size()));
 
             // get the file from the device
-            SVOD *svod = reinterpret_cast<SVOD*>(device);
+            FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
 
-            try
-            {
-                SvodIO io = svod->GetSvodIO(*entry);
+            QString *fileName = reinterpret_cast<QString*>(internalFiles.at(i));
+            QFileInfo fileInfo(*fileName);
+            QString cleanName = *fileName;
 
-                // extract the file
-                const std::string target = SafeExtractTarget(outDir,
-                        QString::fromStdString(entry->name), "SVOD");
-                io.SaveFile(target, updateProgress, this);
-                io.Close();
-            }
-            catch (string error)
+            setWindowTitle("Copying " + fileInfo.fileName());
+
+            // set up the parent entry
+            FatxFileEntry *pEntry = parentEntry;
+            if (rootPath != "")
             {
-                QMessageBox::critical(this, "",
-                        "An error occurred while extracting files.\n\n" + QString::fromStdString(error));
-            }
-            catch (const std::exception &error)
-            {
-                QMessageBox::critical(this, "",
-                        "An error occurred while extracting files.\n\n" + QString::fromUtf8(error.what()));
-            }
-            catch (...)
-            {
-                QMessageBox::critical(this, "",
-                        "An unexpected error occurred while extracting files.");
+                // fix the path separators
+                rootPath = rootPath.replace("/", "\\");
+                *fileName = fileName->replace("/", "\\");
+
+                // get the FATX file path
+                QString fatxPath = QString::fromStdString(parentEntry->path + parentEntry->name) +
+                        fileName->replace(rootPath, "").mid(0, fileName->replace(rootPath, "").lastIndexOf("\\"));
+                pEntry = drive->CreatePath(fatxPath.toStdString());
             }
 
-            break;
-        }
-        case FileSystemFATX:
-        {
-            if (op == OpExtract)
+            // check if the file already exists
+            if (drive->FileExists(pEntry, fileInfo.fileName().toStdString()))
             {
-                for (int i = 0; i < internalFiles.size(); i++)
+                int button = QMessageBox::question(this, "File Already Exists", "The file " + fileInfo.fileName() +
+                        " already exists in this directory. Would you like to replace the current one?",
+                        QMessageBox::Yes, QMessageBox::No);
+
+                if (button == QMessageBox::Yes)
                 {
-                    // update groupbox text
-                    ui->groupBox_2->setTitle("Overall Progress - " + QString::number(i + 1) + " of " + QString::number(
-                                internalFiles.size()));
-
-                    // get the file entry
-                    FatxFileEntry *entry = reinterpret_cast<FatxFileEntry*>(internalFiles.at(i));
-
-                    if (entry->fileAttributes & FatxDirectory)
-                        continue;
-
-                    setWindowTitle("Copying " + QString::fromStdString(entry->name));
-
-                    // get the file from the device
-                    FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-                    FatxIO io = drive->GetFatxIO(entry);
-
-                    try
-                    {
-                        // extract the file
-                        const std::string target = SafeExtractTarget(outDir,
-                                FatxRelativePath(rootPath, entry->path, entry->name), "FATX");
-                        io.SaveFile(target, updateProgress, this);
-                    }
-                    catch (string error)
-                    {
-                        QMessageBox::critical(this, "",
-                                "An error occurred while extracting files.\n\n" + QString::fromStdString(error));
-                    }
-
-                    // reset the progress
-                    prevProgress = 0;
+                    FatxIO file = drive->GetFatxIO(drive->GetFileEntry(pEntry->path + pEntry->name + "\\" +
+                            fileInfo.fileName().toStdString()));
+                    file.ReplaceFile(cleanName.toStdString(), updateProgress, this);
                 }
             }
-            else if (op == OpInject)
+            else
             {
-                try
-                {
-                    for (int i = 0; i < internalFiles.size(); i++)
-                    {
-                        // update groupbox text
-                        ui->groupBox_2->setTitle("Overall Progress - " + QString::number(i + 1) + " of " + QString::number(
-                                    internalFiles.size()));
-
-                        // get the file from the device
-                        FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-
-                        QString *fileName = reinterpret_cast<QString*>(internalFiles.at(i));
-                        QFileInfo fileInfo(*fileName);
-                        QString cleanName = *fileName;
-
-                        setWindowTitle("Copying " + fileInfo.fileName());
-
-                        // set up the parent entry
-                        FatxFileEntry *pEntry = parentEntry;
-                        if (rootPath != "")
-                        {
-                            // fix the path separators
-                            rootPath = rootPath.replace("/", "\\");
-                            *fileName = fileName->replace("/", "\\");
-
-                            // get the FATX file path
-                            QString fatxPath = QString::fromStdString(parentEntry->path + parentEntry->name) +
-                                    fileName->replace(rootPath, "").mid(0, fileName->replace(rootPath, "").lastIndexOf("\\"));
-                            pEntry = drive->CreatePath(fatxPath.toStdString());
-                        }
-
-                        // check if the file already exists
-                        if (drive->FileExists(pEntry, fileInfo.fileName().toStdString()))
-                        {
-                            int button = QMessageBox::question(this, "File Already Exists", "The file " + fileInfo.fileName() +
-                                    " already exists in this directory. Would you like to replace the current one?",
-                                    QMessageBox::Yes, QMessageBox::No);
-
-                            if (button == QMessageBox::Yes)
-                            {
-                                FatxIO file = drive->GetFatxIO(drive->GetFileEntry(pEntry->path + pEntry->name + "\\" +
-                                        fileInfo.fileName().toStdString()));
-                                file.ReplaceFile(cleanName.toStdString(), updateProgress, this);
-                            }
-                        }
-                        else
-                        {
-                            drive->InjectFile(pEntry, fileInfo.fileName().toStdString(), cleanName.toStdString(),
-                                    updateProgress, this);
-                        }
-
-
-                        // reset the progress
-                        prevProgress = 0;
-                    }
-                }
-                catch (string error)
-                {
-                    QMessageBox::critical(this, "",
-                            "An error occurred while copying files to the drive.\n\n" + QString::fromStdString(error));
-                }
-                catch (const std::exception &error)
-                {
-                    QMessageBox::critical(this, "",
-                            "An error occurred while copying files to the drive.\n\n" +
-                            QString::fromUtf8(error.what()));
-                }
-                catch (...)
-                {
-                    QMessageBox::critical(this, "",
-                            "An unexpected error occurred while copying files to the drive.");
-                }
+                drive->InjectFile(pEntry, fileInfo.fileName().toStdString(), cleanName.toStdString(),
+                        updateProgress, this);
             }
 
-            // cleanup
-            QTimer::singleShot(0, this, [this]() {
-                close();
-                deleteLater();
-            });
-            return;
+
+            // reset the progress
+            prevProgress = 0;
         }
     }
+    catch (string error)
+    {
+        QMessageBox::critical(this, "",
+                "An error occurred while copying files to the drive.\n\n" + QString::fromStdString(error));
+    }
+    catch (const std::exception &error)
+    {
+        QMessageBox::critical(this, "",
+                "An error occurred while copying files to the drive.\n\n" +
+                QString::fromUtf8(error.what()));
+    }
+    catch (...)
+    {
+        QMessageBox::critical(this, "",
+                "An unexpected error occurred while copying files to the drive.");
+    }
+
+    closeLater();
+}
+
+void MultiProgressDialog::closeLater()
+{
+    // Close and free the dialog after returning to the event loop; deleting it
+    // inline would invalidate the caller's frame.
+    QTimer::singleShot(0, this, [this]() {
+        close();
+        deleteLater();
+    });
 }
 
 void updateProgress(void *form, u32 curProgress, u32 total)
@@ -699,19 +553,10 @@ void updateProgress(void *form, u32 curProgress, u32 total)
     }
     else
     {
-        // We're on the main thread (old synchronous path for inject operations)
+        // We're on the main thread: injectFatxFiles() copies one file after
+        // the other and only shows the current file's progress.
         dialog->ui->progressBar->setValue(curProgress);
         dialog->ui->progressBar->setMaximum(total);
-
-        if (dialog->system != FileSystemFATX)
-        {
-            dialog->overallProgress += (curProgress - dialog->prevProgress);
-            dialog->ui->progressBar_2->setValue(dialog->overallProgress);
-            dialog->prevProgress = curProgress;
-
-            if (curProgress == total)
-                dialog->operateOnNextFile();
-        }
 
         // Process events for non-threaded operations
         if (curProgress == total)

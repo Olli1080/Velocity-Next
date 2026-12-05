@@ -111,6 +111,13 @@
   socket) each sit entirely in their own `#if`, so CMake lists all three on
   every platform. `helper_platform.h` declares what they share. The code is
   moved unchanged.
+- `MultiProgressDialog` loses its second, synchronous copy of the STFS, SVOD
+  and FATX extraction: extracting always runs on `ExtractionWorker`, so only
+  injecting files onto a FATX drive still runs on the GUI thread
+  (`injectFatxFiles()`). The worker extracts one file per file system function
+  and reports errors through one helper, so every file system now names the
+  file in its error message, and errors from opening a file on the SVOD or
+  FATX device no longer end up as "Unknown extraction error occurred".
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.

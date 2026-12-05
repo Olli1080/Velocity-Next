@@ -68,6 +68,11 @@ signals:
     void groupBoxTitleUpdate(QString title);
 
 private:
+    // Each returns the message to show the user, or an empty string on success.
+    QString extractStfsFile(StfsExtractEntry &entry);
+    QString extractSvodFile(GdfxFileEntry &entry);
+    QString copyFatxFile(int index);
+
     MultiProgressDialog *dialog_;
 };
 
@@ -119,7 +124,9 @@ private:
     // so closeEvent cannot rely on isRunning() alone for the final close.
     bool workerFinished_ = false;
 
-    void operateOnNextFile();
+    // Copies the local files in internalFiles to the drive, then closes.
+    void injectFatxFiles();
+    void closeLater();
 
     friend void updateProgress(void *form, u32 curProgress, u32 total);
     friend class ExtractionWorker;
