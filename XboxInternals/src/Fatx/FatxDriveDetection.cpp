@@ -1,4 +1,11 @@
 #include <XboxInternals/Fatx/FatxDriveDetection.h>
+#include <XboxInternals/Utils.h>
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <system_error>
+
 #ifdef _WIN32
     #ifndef WIN32_LEAN_AND_MEAN
         #define WIN32_LEAN_AND_MEAN
@@ -30,6 +37,24 @@
         #include <pwd.h>
     #endif
 #endif
+
+namespace
+{
+    // Data0000, Data0001, ...; FAT names are case-insensitive.
+    bool IsDataFileName(const std::filesystem::path &name)
+    {
+        const std::string text = Utils::PathToUtf8(name);
+        if (text.size() < 4)
+            return false;
+        for (std::size_t i = 0; i < 4; ++i)
+        {
+            const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(text[i])));
+            if (c != "data"[i])
+                return false;
+        }
+        return true;
+    }
+}
 
 std::vector<std::unique_ptr<FatxDrive>> FatxDriveDetection::GetAllFatxDrives(
         std::vector<DeviceDiagnostic> *diagnostics)
@@ -77,85 +102,25 @@ std::vector<std::unique_ptr<FatxDrive>> FatxDriveDetection::GetAllFatxDrives(
         }
     }
 
-    std::vector<std::string> dataFiles;
-    for (const auto &logicalDrivePath : logicalDrivePaths)
+    for (const auto &folder : logicalDrivePaths)
     {
-        // clear data files from the previous drive
-        dataFiles.clear();
-
         try
         {
-            std::string directory;
-            #ifdef _WIN32
-            // Convert wide string to narrow string using WideCharToMultiByte
-            int size = WideCharToMultiByte(CP_UTF8, 0, logicalDrivePath.c_str(), -1, nullptr, 0, nullptr, nullptr);
-            if (size > 0)
+            std::vector<std::string> dataFiles;
+            std::error_code error;
+            for (const auto &entry : std::filesystem::directory_iterator(folder, error))
             {
-                directory.resize(size - 1); // -1 to exclude null terminator
-                WideCharToMultiByte(CP_UTF8, 0, logicalDrivePath.c_str(), -1, &directory[0], size, nullptr, nullptr);
+                if (IsDataFileName(entry.path().filename()))
+                    dataFiles.push_back(Utils::PathToUtf8(entry.path()));
             }
-            #else
-            // POSIX mount paths are already native bytes; no wide round-trip.
-            directory = logicalDrivePath;
-            #endif
 
-            #ifdef _WIN32
-                WIN32_FIND_DATAW fi;
-
-                HANDLE h = FindFirstFileW((logicalDrivePath + L"\\Data*").c_str(), &fi);
-                if (h != INVALID_HANDLE_VALUE)
-                {
-                    do
-                    {
-                        // Convert the wide name with the same UTF-8 mapping used
-                        // for the directory; never into a fixed-size buffer.
-                        const int nameSize = WideCharToMultiByte(CP_UTF8, 0,
-                                fi.cFileName, -1, nullptr, 0, nullptr, nullptr);
-                        if (nameSize <= 0)
-                            continue;
-
-                        std::string fileName(static_cast<size_t>(nameSize), '\0');
-                        WideCharToMultiByte(CP_UTF8, 0, fi.cFileName, -1,
-                                &fileName[0], nameSize, nullptr, nullptr);
-                        fileName.resize(static_cast<size_t>(nameSize - 1));
-
-                        dataFiles.push_back(directory + "\\" + fileName);
-                    }
-                    while (FindNextFileW(h, &fi));
-
-                    FindClose(h);
-
-                    if (dataFiles.size() >= 3)
-                    {
-                        // make sure the data files are loaded in the right order
-                        std::sort(dataFiles.begin(), dataFiles.end());
-                        drives.push_back(std::make_unique<FatxDrive>(
-                                std::make_unique<JoinedMultiFileIO>(dataFiles), FatxFlashDrive));
-                    }
-                }
-            #else
-                DIR *dir = NULL;
-                dirent *ent = NULL;
-                dir = opendir(directory.c_str());
-                if (dir != NULL)
-                {
-                    // search for valid data files
-                    while ((ent = readdir(dir)) != NULL)
-                    {
-                        // the disks start with 'data'
-                        if (std::string(ent->d_name).substr(0, 4) == "Data")
-                            dataFiles.push_back(directory + std::string(ent->d_name));
-                    }
-
-                    if (dataFiles.size() >= 3)
-                    {
-                        // make sure the data files are loaded in the right order
-                        std::sort(dataFiles.begin(), dataFiles.end());
-                        drives.push_back(std::make_unique<FatxDrive>(
-                                std::make_unique<MultiFileIO>(dataFiles), FatxFlashDrive));
-                    }
-                }
-            #endif
+            if (dataFiles.size() >= 3)
+            {
+                // make sure the data files are loaded in the right order
+                std::sort(dataFiles.begin(), dataFiles.end());
+                drives.push_back(std::make_unique<FatxDrive>(
+                        std::make_unique<MultiFileIO>(dataFiles), FatxFlashDrive));
+            }
         }
         catch (...)
         {
@@ -228,31 +193,27 @@ std::vector<std::wstring> FatxDriveDetection::GetPhysicalDiskPaths()
 }
 
 #ifdef _WIN32
-std::vector<std::wstring> FatxDriveDetection::getLogicalDrives()
+std::vector<std::filesystem::path> FatxDriveDetection::getLogicalDrives()
 {
-    std::vector<std::wstring> driveStrings;
+    std::vector<std::filesystem::path> driveStrings;
 
     const DWORD drives = GetLogicalDrives();
-    std::wstringstream ss;
-    char currentChar = 'A';
-
-    for (int i = 0; i < 32; i++)
+    for (int i = 0; i < 26; i++)
     {
         if (drives & (1u << i))
         {
-            ss << currentChar << ":\\Xbox360";
-            driveStrings.push_back(ss.str());
-            ss.str(std::wstring());
+            std::wstring folder = L"A:\\Xbox360";
+            folder[0] = static_cast<wchar_t>(L'A' + i);
+            driveStrings.emplace_back(folder);
         }
-        currentChar++;
     }
 
     return driveStrings;
 }
 #else
-std::vector<std::string> FatxDriveDetection::getLogicalDrives()
+std::vector<std::filesystem::path> FatxDriveDetection::getLogicalDrives()
 {
-    std::vector<std::string> driveStrings;
+    std::vector<std::filesystem::path> driveStrings;
     std::set<std::string> seen;
 
     const auto addCandidate = [&](const std::string &base) {
@@ -261,9 +222,8 @@ std::vector<std::string> FatxDriveDetection::getLogicalDrives()
         if (stat(xboxPath.c_str(), &status) != 0 || !S_ISDIR(status.st_mode))
             return;
 
-        const std::string drive = xboxPath + "/";
-        if (seen.insert(drive).second)
-            driveStrings.push_back(drive);
+        if (seen.insert(xboxPath).second)
+            driveStrings.emplace_back(xboxPath);
     };
 
 #ifdef __APPLE__

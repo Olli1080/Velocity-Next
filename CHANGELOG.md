@@ -171,6 +171,12 @@
   `FileIO` since the IO stack was unified, so nothing used it any more.
   `FileIO` handles files over 4 GB and, unlike `BigFileIO`, UTF-8 paths on
   Windows.
+- USB flash drive detection lists the drives' `Xbox360` folders as
+  `std::filesystem::path` on every platform instead of `std::wstring` on
+  Windows and `std::string` elsewhere, and finds their `Data0000`... files
+  with one `std::filesystem` loop instead of `FindFirstFileW` and `opendir`
+  copies. The file name match is now case-insensitive on Linux and macOS as
+  well (FAT names are), and Windows only probes the drive letters A–Z.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
