@@ -1,6 +1,6 @@
 # Model-View-Presenter for the Velocity GUI
 
-Status: step 1 (the pilot) is done; step 2 is next.
+Status: steps 1 and 2 (the profile editor) are done; step 3 is next.
 
 ## Why
 
@@ -88,8 +88,20 @@ amount of clicking through the dialog had pointed at.
    `IUserPrompt`, tests, and the bugs listed above fixed along the way.
    Loading and saving the profile stay in `ProfileEditor` for now, and so do
    the award asset download and "Extract Gpd".
-2. Rest of the profile editor: loading (temp files, PEC), the gamercard page,
-   Save All and resigning.
+2. **Rest of the profile editor.** Done. `ProfileSession` (no Qt) opens the
+   package into its own temporary directory (Account, dashboard GPD, game
+   GPDs, PEC and award GPDs), keeps the copies for the GPD upload, switches
+   the console type, extracts GPDs and saves everything back in the old
+   order (award GPDs into the PEC, PEC resigned and replaced only if signing
+   worked, game GPDs, Account, dashboard GPD, profile resigned). Opening
+   failures are `ProfileOpenError`s with the old message box texts.
+   `Gamercard` reads and writes the front page's fields and `Regions` holds
+   the region table. `ProfilePresenter` drives the front page through
+   `IProfileView`; `IUserPrompt` gained `showWarning` and `showInformation`.
+   The tests build real profile packages (`tests/velocity/profile_package`).
+   Still in `ProfileEditor`: the award asset download (an
+   `AvatarAssetDownloader` that builds an STFS package from the downloaded
+   files and the award image on screen) and saving thumbnails.
 3. Device viewer (transfers, partitions) and package viewer.
 4. Game adder and metadata, where real logic lives. Pure display dialogs
    (certificate, licensing data, …) are not worth migrating.
@@ -101,5 +113,10 @@ Each step lands on its own and leaves the app working.
 - The avatar award tab treats a last-played time of `0x67D6CA80` as "N/A",
   the achievement tab treats `0` that way. The pilot keeps both rules; the
   origin of the constant is unknown.
-- Whether `IUserPrompt` should grow into a full `IFileDialogs` in step 2 or
-  stay separate.
+- `IProfileView` asks for the keyvault and the GPD save path itself
+  (`keyVaultPath`, `askGpdSavePath`). If the device viewer needs more file
+  dialogs, an `IFileDialogs` next to `IUserPrompt` may be worth it.
+- Escape closes a `QDialog` through `reject()`, which skips `closeEvent`.
+  The profile editor runs as an MDI subwindow, where that doesn't come up,
+  but the device viewer should save explicitly instead of relying on
+  `closeEvent`.

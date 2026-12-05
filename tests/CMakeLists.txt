@@ -83,7 +83,10 @@ add_executable(velocity_tests
   velocity/achievements_test.cpp
   velocity/avatar_awards_test.cpp
   velocity/achievements_presenter_test.cpp
-  velocity/avatar_awards_presenter_test.cpp)
+  velocity/avatar_awards_presenter_test.cpp
+  velocity/profile_package.cpp
+  velocity/profile_session_test.cpp
+  velocity/profile_presenter_test.cpp)
 target_link_libraries(velocity_tests PRIVATE velocity_core GTest::gtest_main velocity_compiler_flags)
 if(WIN32)
     # Qt Core and XboxInternals are DLLs on Windows; see xbi_tests above.

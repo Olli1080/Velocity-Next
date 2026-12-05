@@ -15,6 +15,8 @@ public:
     virtual void showStatus(const QString &message) = 0;
 
     virtual void showError(const QString &title, const QString &message) = 0;
+    virtual void showWarning(const QString &title, const QString &message) = 0;
+    virtual void showInformation(const QString &title, const QString &message) = 0;
 
     // A yes/no question; true means yes.
     virtual bool confirm(const QString &title, const QString &question) = 0;

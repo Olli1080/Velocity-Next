@@ -150,6 +150,11 @@ fs::path TestProfile::gamePath(size_t index) const
     return directory / ("game" + std::to_string(index) + ".gpd");
 }
 
+fs::path TestProfile::awardPath(size_t index) const
+{
+    return directory / ("award" + std::to_string(index) + ".gpd");
+}
+
 long long TestProfile::Setting(const GpdBase &gpd, u64 id)
 {
     for (const SettingEntry &setting : gpd.settings)
@@ -160,10 +165,9 @@ long long TestProfile::Setting(const GpdBase &gpd, u64 id)
 
 void TestProfile::build()
 {
-    const fs::path dashboardPath = directory / "FFFE07D1.gpd";
-    WriteEmptyGpd(dashboardPath);
+    WriteEmptyGpd(dashboardPath());
 
-    DashboardGpd dashboard(dashboardPath.string());
+    DashboardGpd dashboard(dashboardPath().string());
     u32 profileAchievements = 0;
     u32 profileGamerscore = 0;
 
@@ -231,9 +235,8 @@ void TestProfile::build()
         // The award GPD, as it would sit in the PEC.
         if (!spec.awards.empty())
         {
-            const fs::path awardPath = directory / ("award" + std::to_string(i) + ".gpd");
-            WriteEmptyGpd(awardPath);
-            AvatarAwardGpd gpd(awardPath.string());
+            WriteEmptyGpd(awardPath(i));
+            AvatarAwardGpd gpd(awardPath(i).string());
             u32 index = 0;
             for (const AwardSpec &award : spec.awards)
             {
@@ -278,7 +281,7 @@ void TestProfile::reopen()
 {
     close();
 
-    dashboardGpd = std::make_unique<DashboardGpd>((directory / "FFFE07D1.gpd").string());
+    dashboardGpd = std::make_unique<DashboardGpd>(dashboardPath().string());
     profileTitles.dashboard = dashboardGpd.get();
 
     gameGpds.resize(specs.size());
@@ -299,10 +302,9 @@ void TestProfile::reopen()
 
         if (!specs[i].awards.empty())
         {
-            const fs::path awardPath = directory / ("award" + std::to_string(i) + ".gpd");
-            awardGpds[i] = std::make_unique<AvatarAwardGpd>(awardPath.string());
+            awardGpds[i] = std::make_unique<AvatarAwardGpd>(awardPath(i).string());
             profileTitles.awardGames.push_back({ gameGpds[i].get(), title, awardGpds[i].get(), false,
-                                                 awardPath.string(), "award.gpd" });
+                                                 awardPath(i).string(), "award.gpd" });
         }
     }
 }

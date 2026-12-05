@@ -145,8 +145,12 @@ add_library(velocity_core STATIC
   core/profile/AchievementsPresenter.cpp
   core/profile/AvatarAwards.cpp
   core/profile/AvatarAwardsPresenter.cpp
+  core/profile/Gamercard.cpp
   core/profile/GpdCounters.cpp
+  core/profile/ProfilePresenter.cpp
+  core/profile/ProfileSession.cpp
   core/profile/ProfileTitles.cpp
+  core/profile/Regions.cpp
 )
 target_include_directories(velocity_core PUBLIC ${CMAKE_CURRENT_LIST_DIR}/core)
 target_link_libraries(velocity_core

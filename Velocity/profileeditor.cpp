@@ -5,8 +5,8 @@
 
 ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool dispose,
         QWidget *parent) :
-    QDialog(parent), ui(new Ui::ProfileEditor), profile(profile), PEC(nullptr), dashGpd(nullptr),
-    account(nullptr), downloader(nullptr), dispose(dispose), statusBar(statusBar)
+    QDialog(parent), ui(new Ui::ProfileEditor), profile(profile), uploader(nullptr),
+    downloader(nullptr), dispose(dispose), ok(false), statusBar(statusBar)
 {
     QSettings settings("Exetelek", "Velocity");
     bool anonDataEnabled = settings.value("AnonData").toBool();
@@ -74,319 +74,33 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     connect(awardThumbnailManager, SIGNAL(finished(QNetworkReply*)), this,
             SLOT(replyFinishedAwImg(QNetworkReply*)));
 
-    // verify that the package is a profile
-    if (profile->metaData->contentType != Profile)
-    {
-        ok = false;
-        QMessageBox::critical(this, "Invalid Package", "Package opened isn't a profile.\n");
-        return;
-    }
-
-    // make sure the dashboard gpd exists
-    if (!profile->FileExists("FFFE07D1.gpd"))
-    {
-        ok = false;
-        QMessageBox::critical(this, "File Not Found", "Dashboard Gpd, FFFE07D1.gpd, wasn't found.\n");
-        return;
-    }
-
-    // make sure the account file exists
-    if (!profile->FileExists("Account"))
-    {
-        ok = false;
-        QMessageBox::critical(this, "File Not Found", "The Account file wasn't found.\n");
-        return;
-    }
-
     // setup the ui context menu stuff
     connect(ui->imgAch, SIGNAL(customContextMenuRequested(QPoint)), this,
             SLOT(onSaveAchievementThumbnail(QPoint)));
     connect(ui->imgAw, SIGNAL(customContextMenuRequested(QPoint)), this,
             SLOT(onSaveAvatarAwardThumbnail(QPoint)));
+    ui->avatarAwardsList->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->avatarAwardsList, SIGNAL(customContextMenuRequested(QPoint)), this,
+            SLOT(showAvatarContextMenu(QPoint)));
 
-    ///////////////////////////////////
-    // LOAD FRONT PAGE
-    ///////////////////////////////////
+    for (int years = 0; years <= 20; years++)
+        ui->cmbxTenure->addItem(QString::number(years));
+    for (const ProfileEditing::RegionName &region : ProfileEditing::GamercardRegions())
+        ui->cmbxRegion->addItem(region.name);
 
-    try
-    {
-        statusBar->showMessage("Loading profile...");
-
-        // extract the account file
-    accountTempPath = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
-        "").replace("}", "").replace("-", "")).toStdString();
-    profile->ExtractFile("Account", accountTempPath);
-    if (!accountTempPath.empty())
-    {
-        tempFiles.push_back(accountTempPath);
-    }
-
-        // parse the account file
-        account = new Account(accountTempPath, true, profile->metaData->certificate.ownerConsoleType);
-
-        // load all of the account information
-        ui->txtGamertag->setText(QString::fromStdWString(account->GetGamertag()));
-        ui->lblLanguage->setText(QString::fromStdString(AccountHelpers::ConsoleLanguageToString(
-                    account->GetLanguage())));
-        ui->lblSubscriptionTier->setText(QString::fromStdString(AccountHelpers::SubscriptionTierToString(
-                    account->GetSubscriptionTier())));
-        ui->lblParentalControlled->setText(((account->IsParentalControlled()) ? "Yes" : "No"));
-        ui->lblCreditCard->setText(((account->IsPaymentInstrumentCreditCard()) ? "Yes" : "No"));
-        ui->lblXUID->setText(QString::number(account->GetXUID(), 16).toUpper());
-        ui->chxLIVE->setCheckState((Qt::CheckState)(account->IsLiveEnabled() << 1));
-        ui->chxRecovering->setCheckState((Qt::CheckState)(account->IsRecovering() << 1));
-        ui->chxPasscode->setCheckState((Qt::CheckState)(account->IsPasscodeEnabled() << 1));
-        ui->cmbxConsoleType->setCurrentIndex((profile->metaData->certificate.ownerConsoleType == DevKit) ?
-                0 : 1);
-
-        // load passcode
-        u8 passCode[4];
-        account->GetPasscode(passCode);
-        ui->cmbxPass1->setCurrentIndex(passCode[0]);
-        ui->cmbxPass2->setCurrentIndex(passCode[1]);
-        ui->cmbxPass3->setCurrentIndex(passCode[2]);
-        ui->cmbxPass4->setCurrentIndex(passCode[3]);
-
-        switch (account->GetServiceProvider())
-        {
-            case ProductionNet:
-                ui->cmbxNetwork->setCurrentIndex(0);
-                break;
-            case PartnerNet:
-                ui->cmbxNetwork->setCurrentIndex(1);
-                break;
-            case LiveDisabled:
-                ui->cmbxNetwork->setEnabled(false);
-                break;
-            default:
-                ui->cmbxNetwork->addItem(QString::fromStdString(AccountHelpers::XboxLiveServiceProviderToString(
-                            account->GetServiceProvider())));
-                break;
-        }
-
-        // disable the controls that won't be used
-        ui->cmbxPass1->setEnabled(account->IsPasscodeEnabled());
-        ui->cmbxPass2->setEnabled(account->IsPasscodeEnabled());
-        ui->cmbxPass3->setEnabled(account->IsPasscodeEnabled());
-        ui->cmbxPass4->setEnabled(account->IsPasscodeEnabled());
-        ui->cmbxNetwork->setEnabled(account->IsLiveEnabled());
-
-        // populate the years on live combo box
-        for (u32 i = 0; i <= 20; i++)
-            ui->cmbxTenure->addItem(QString::number(i));
-
-        // populate the regions combo box
-        for (u32 i = 0; i < 109; i++)
-            ui->cmbxRegion->addItem(regions[i].name);
-
-    // load the gamerpicture
-    if (!profile->metaData->thumbnailImage.empty())
-    {
-        QByteArray imageBuff(reinterpret_cast<const char*>(profile->metaData->thumbnailImage.data()),
-            static_cast<int>(profile->metaData->thumbnailImage.size()));
-        ui->imgGamerpicture->setPixmap(QPixmap::fromImage(QImage::fromData(imageBuff)));
-    }
-    else
-    {
-        ui->imgGamerpicture->setPixmap(QPixmap());
-    }
-
-        // extract the dashboard gpd
-    dashGpdTempPath = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
-        "").replace("}", "").replace("-", "")).toStdString();
-    profile->ExtractFile("FFFE07D1.gpd", dashGpdTempPath);
-    if (!dashGpdTempPath.empty())
-    {
-        tempFiles.push_back(dashGpdTempPath);
-    }
-
-        // parse the dashboard gpd
-        dashGpd = new DashboardGpd(dashGpdTempPath);
-
-        // load all the goodies
-        if (dashGpd->gamerName.entry.type == 0)
-            addToDashGpd(&dashGpd->gamerName, UnicodeString, GamercardUserName);
-        else
-            ui->txtName->setText(QString::fromStdWString(dashGpd->gamerName.str));
-
-        if (dashGpd->gamerscoreUnlocked.entry.type == 0)
-        {
-            addToDashGpd(&dashGpd->gamerscoreUnlocked, Int32, GamercardCred);
-            ui->lblGamerscore->setText("0G");
-        }
-        else
-            ui->lblGamerscore->setText(QString::number(dashGpd->gamerscoreUnlocked.int32) + "G");
-
-        if (dashGpd->achievementsUnlocked.entry.type == 0)
-            addToDashGpd(&dashGpd->achievementsUnlocked, Int32, GamercardAchievementsEarned);
-
-        if (dashGpd->motto.entry.type == 0)
-            addToDashGpd(&dashGpd->motto, UnicodeString, GamercardMotto);
-        else
-            ui->txtMotto->setText(QString::fromStdWString(dashGpd->motto.str));
-
-        if (dashGpd->gamerLocation.entry.type == 0)
-            addToDashGpd(&dashGpd->gamerLocation, UnicodeString, GamercardUserLocation);
-        else
-            ui->txtLocation->setText(QString::fromStdWString(dashGpd->gamerLocation.str));
-
-        if (dashGpd->gamerzone.entry.type == 0)
-            addToDashGpd(&dashGpd->gamerzone, Int32, GamercardZone);
-        else
-            ui->cmbxGamerzone->setCurrentIndex(dashGpd->gamerzone.int32);
-
-        if (dashGpd->gamercardRegion.entry.type == 0)
-            addToDashGpd(&dashGpd->gamercardRegion, Int32, GamercardRegion);
-        else
-        {
-            // find the index of the gamer's region
-            for (int i = 0; i < 109; i++)
-                if (regions[i].value == dashGpd->gamercardRegion.int32)
-                    ui->cmbxRegion->setCurrentIndex(i);
-        }
-
-        if (dashGpd->yearsOnLive.entry.type == 0)
-            addToDashGpd(&dashGpd->yearsOnLive, Int32, YearsOnLive);
-        else
-            ui->cmbxTenure->setCurrentIndex(dashGpd->yearsOnLive.int32);
-
-        if (dashGpd->reputation.entry.type == 0)
-            addToDashGpd(&dashGpd->reputation, Float, GamercardRep);
-        else
-            ui->spnRep->setValue(dashGpd->reputation.floatData);
-
-        if (dashGpd->gamerBio.entry.type == 0)
-            addToDashGpd(&dashGpd->gamerBio, UnicodeString, GamercardUserBio);
-        else
-            ui->txtBio->setPlainText(QString::fromStdWString(dashGpd->gamerBio.str));
-
-        // load the avatar image
-        if (dashGpd->avatarImage.entry.type != 0)
-        {
-            QByteArray imageBuff(reinterpret_cast<const char*>(dashGpd->avatarImage.image.data()),
-                    static_cast<int>(dashGpd->avatarImage.image.size()));
-            ui->imgAvatar->setPixmap(QPixmap::fromImage(QImage::fromData(imageBuff)));
-        }
-        else
-            ui->imgAvatar->setPixmap(QPixmap::fromImage(QImage(":/Images/avatar-body.png")));
-    }
-    catch (string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "An error has occurred while loading the profile.\n\n" + QString::fromStdString(error));
-        ok = false;
+    // the profile: opened, shown and saved by the presenter
+    profilePresenter = std::make_unique<ProfileEditing::ProfilePresenter>(
+            static_cast<ProfileEditing::IProfileView &>(*this), static_cast<IUserPrompt &>(*this));
+    ProfileEditing::ProfileSession::Options options;
+    options.keepUploadCopies = anonDataEnabled;
+    if (!profilePresenter->open(*profile, options))
         return;
-    }
-    catch (...)
-    {
-        QMessageBox::critical(this, "Error", "An unknown error has occurred while loading the profile.");
-        ok = false;
-        return;
-    }
 
-    QApplication::processEvents();
+    ProfileEditing::ProfileSession &session = *profilePresenter->session();
+    titles = &session.titles();
 
-
-    ////////////////////////////
-    // LOAD ACHIEVEMENTS
-    ////////////////////////////
-
-    QMap<QString, GpdPaths> paths;
-
-    // load all the games played
-    for (u32 i = 0; i < dashGpd->gamesPlayed.size(); i++)
-    {
-        // if the game doesn't have any achievements, no need to load it
-        if (dashGpd->gamesPlayed.at(i).achievementCount == 0 &&
-                dashGpd->gamesPlayed.at(i).avatarAwardCount == 0)
-            continue;
-
-        QString titleIDStr = QString::number(dashGpd->gamesPlayed.at(i).titleID, 16).toUpper();
-        // make sure the corresponding gpd exists
-        QString gpdName = titleIDStr + ".gpd";
-        if (!profile->FileExists(gpdName.toStdString()))
-        {
-            ok = false;
-            QMessageBox::critical(this, "File Not Found", "Couldn't find file \"" + gpdName + "\".");
-            return;
-        }
-
-        // extract the gpd
-        string tempPath = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
-                "").replace("}", "").replace("-", "")).toStdString();
-        profile->ExtractFile(gpdName.toStdString(), tempPath);
-        if (!tempPath.empty())
-            tempFiles.push_back(tempPath);
-
-        // Only create cached copy if anonymous data sharing is enabled
-        if (anonDataEnabled)
-        {
-            QString newPath = QString::fromStdString(tempPath + "_C");
-            QFile::copy(QString::fromStdString(tempPath), newPath);
-            paths[titleIDStr].gameGpd = newPath;
-        }
-        else
-        {
-            paths[titleIDStr].gameGpd = "";
-        }
-        paths[titleIDStr].awardGpd = "";
-
-        // parse the gpd
-        GameGpd *gpd;
-        try
-        {
-            gpd = new GameGpd(tempPath);
-        }
-        catch (string error)
-        {
-            ok = false;
-            QMessageBox::critical(this, "File Load Error",
-                    "Error loading game Gpd, '" + gpdName + "'.\n\n" + QString::fromStdString(error));
-            return;
-        }
-
-        // if there aren't any achievements for it, then don't add it to the game list
-        if (dashGpd->gamesPlayed.at(i).achievementCount != 0)
-        {
-            titles.games.push_back({ gpd, &dashGpd->gamesPlayed.at(i), false, tempPath,
-                                     gpdName.toStdString() });
-        }
-
-        // if there are avatar awards then add it to the vector
-        if (dashGpd->gamesPlayed.at(i).avatarAwardCount != 0)
-        {
-            titles.awardGames.push_back({ gpd, &dashGpd->gamesPlayed.at(i), nullptr, false, "", "" });
-        }
-
-        // create the tree widget item
-        QTreeWidgetItem *item = new QTreeWidgetItem;
-        item->setText(0, QString::fromStdWString(gpd->gameName.ws));
-
-        // set the thumbnail
-        if (!gpd->thumbnail.image.empty())
-        {
-            QByteArray imageBuff(reinterpret_cast<const char*>(gpd->thumbnail.image.data()),
-                    static_cast<int>(gpd->thumbnail.image.size()));
-            item->setIcon(0, QIcon(QPixmap::fromImage(QImage::fromData(imageBuff))));
-        }
-        else
-            item->setIcon(0, QIcon(QPixmap(":/Images/HiddenAchievement.png")));
-
-        // add the item to the list
-        if (dashGpd->gamesPlayed.at(i).achievementCount != 0)
-            ui->gamesList->insertTopLevelItem(ui->gamesList->topLevelItemCount(), item);
-
-        // add it to the avatar award game list if needed
-        if (dashGpd->gamesPlayed.at(i).avatarAwardCount != 0)
-            ui->aaGamelist->insertTopLevelItem(ui->aaGamelist->topLevelItemCount(), new QTreeWidgetItem(*item));
-
-        QApplication::processEvents();
-    }
-
-    titles.dashboard = dashGpd;
-    achievements = std::make_unique<ProfileEditing::AchievementsPresenter>(titles,
+    achievements = std::make_unique<ProfileEditing::AchievementsPresenter>(*titles,
             static_cast<ProfileEditing::IAchievementsView &>(*this), static_cast<IUserPrompt &>(*this));
-
     if (QTreeWidgetItem *firstGame = ui->gamesList->topLevelItem(0))
     {
         {
@@ -399,118 +113,8 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     else
         ui->tabAchievements->setEnabled(false);
 
-    /////////////////////////
-    // LOAD AVATAR AWARDS
-    /////////////////////////
-
-    // make sure the PEC file exists
-    bool pecExists = profile->FileExists("PEC");
-    if (!pecExists && !titles.awardGames.empty())
-    {
-        ok = false;
-        QMessageBox::critical(this, "File Not Found",
-                "Games have been found with avatar awards, but no PEC file exists.\n");
-        ui->tabAvatarAwards->setEnabled(false);
-        return;
-    }
-    else if (!pecExists)
-    {
-        ui->tabAvatarAwards->setEnabled(false);
-        statusBar->showMessage("Profile loaded successfully", 3000);
-        return;
-    }
-
-    try
-    {
-        // extract the PEC file
-    pecTempPath = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{", "").replace("}",
-        "").replace("-", "")).toStdString();
-    profile->ExtractFile("PEC", pecTempPath);
-    if (!pecTempPath.empty())
-        tempFiles.push_back(pecTempPath);
-    }
-    catch (string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "An error has occurred while extracting the PEC.\n\n" + QString::fromStdString(error));
-        ok = false;
-        return;
-    }
-
-    // parse the PEC STFS package
-    try
-    {
-        PEC = new StfsPackage(pecTempPath, StfsPackagePEC);
-    }
-    catch (string error)
-    {
-        ok = false;
-        QMessageBox::critical(this, "File Load Error",
-                "Error loading PEC file.\n\n" + QString::fromStdString(error));
-        return;
-    }
-
-    // extract and parse all of the Gpds in the PEC
-    for (ProfileEditing::AwardTitle &awardGame : titles.awardGames)
-    {
-        QString titleIDStr = QString::number(awardGame.title->titleID, 16).toUpper();
-
-        // get the name of the Gpd in the PEC
-        QString gpdName = titleIDStr + ".gpd";
-
-        // make sure the Gpd exists
-        if (!PEC->FileExists(gpdName.toStdString()))
-        {
-            ok = false;
-            QMessageBox::critical(this, "File Not Error",
-                    "Avatar Award Gpd '" + gpdName + "' was not found in the PEC.\n");
-            return;
-        }
-
-        // extract the avatar award Gpd
-    string tempGpdName = (QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
-        "").replace("}", "").replace("-", "")).toStdString();
-    PEC->ExtractFile(gpdName.toStdString(), tempGpdName);
-    if (!tempGpdName.empty())
-    {
-        tempFiles.push_back(tempGpdName);
-    }
-
-        // Only create cached copy if anonymous data sharing is enabled
-        if (anonDataEnabled)
-        {
-            QString newPath = QString::fromStdString(tempGpdName + "_C");
-            QFile::copy(QString::fromStdString(tempGpdName), newPath);
-            paths[titleIDStr].awardGpd = newPath;
-        }
-        else
-        {
-            paths[titleIDStr].awardGpd = "";
-        }
-
-        // parse the avatar award gpd
-        AvatarAwardGpd *gpd;
-        try
-        {
-            gpd = new AvatarAwardGpd(tempGpdName);
-        }
-        catch (string error)
-        {
-            ok = false;
-            QMessageBox::critical(this, "File Load Error",
-                    "Error loading the Avatar Award Gpd '" + gpdName + "'.\n\n" + QString::fromStdString(error));
-            return;
-        }
-        awardGame.gpd = gpd;
-        awardGame.tempPath = tempGpdName;
-        awardGame.gpdName = gpdName.toStdString();
-
-        QApplication::processEvents();
-    }
-
-    avatarAwards = std::make_unique<ProfileEditing::AvatarAwardsPresenter>(titles,
+    avatarAwards = std::make_unique<ProfileEditing::AvatarAwardsPresenter>(*titles,
             static_cast<ProfileEditing::IAvatarAwardsView &>(*this), static_cast<IUserPrompt &>(*this));
-
     if (QTreeWidgetItem *firstAwardGame = ui->aaGamelist->topLevelItem(0))
     {
         {
@@ -523,21 +127,13 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     else
         ui->tabAvatarAwards->setEnabled(false);
 
-    // setup the context menu
-    ui->avatarAwardsList->setContextMenuPolicy(Qt::CustomContextMenu);
-    connect(ui->avatarAwardsList, SIGNAL(customContextMenuRequested(QPoint)), this,
-            SLOT(showAvatarContextMenu(QPoint)));
-
-    statusBar->showMessage("Profile loaded successfully", 3000);
-
     QStringList gameGpds, awardGpds, titleIDs;
-    foreach (QString key, paths.keys())
+    for (const ProfileEditing::UploadCopy &copy : session.uploadCopies())
     {
-        titleIDs.push_back(key);
-        gameGpds.push_back(paths[key].gameGpd);
-        awardGpds.push_back(paths[key].awardGpd);
+        titleIDs.push_back(QString::fromStdString(copy.titleId));
+        gameGpds.push_back(QString::fromStdString(copy.gameGpd));
+        awardGpds.push_back(QString::fromStdString(copy.awardGpd));
     }
-
     uploader = new GpdUploader(gameGpds, awardGpds, titleIDs, true, this);
 
     ok = true;
@@ -564,7 +160,7 @@ void ProfileEditor::showAvatarContextMenu(QPoint point)
 
         int gameRow = ui->aaGamelist->currentIndex().row();
         int awardRow = ui->avatarAwardsList->currentIndex().row();
-        ProfileEditing::AwardTitle *entry = titles.awardGame(gameRow);
+        ProfileEditing::AwardTitle *entry = titles->awardGame(gameRow);
         if (entry == nullptr || entry->gpd == nullptr || awardRow < 0 ||
                 static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
             return;
@@ -595,7 +191,7 @@ void ProfileEditor::onAssetsDoneDownloading()
     {
         int gameRow = ui->aaGamelist->currentIndex().row();
         int awardRow = ui->avatarAwardsList->currentIndex().row();
-        ProfileEditing::AwardTitle *entry = titles.awardGame(gameRow);
+        ProfileEditing::AwardTitle *entry = titles->awardGame(gameRow);
         if (entry == nullptr || entry->gpd == nullptr || awardRow < 0 ||
                 static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
             throw string("Avatar award selection is invalid.");
@@ -696,60 +292,22 @@ void ProfileEditor::onAssetsDoneDownloading()
 }
 
 
-void ProfileEditor::addToDashGpd(SettingEntry *entry, SettingEntryType type, u64 id)
-{
-    entry->type = type;
-
-    switch (type)
-    {
-        default: break;
-        case Context:
-            break;
-        case Int32:
-        case Int64:
-        case Float:
-        case Double:
-        case TimeStamp:
-            entry->int32 = 0;
-            break;
-        case Binary:
-            entry->binaryData.clear();
-            break;
-        case UnicodeString:
-            entry->str.clear();
-            break;
-    }
-
-    dashGpd->CreateSettingEntry(entry, id);
-}
-
 void ProfileEditor::closeEvent(QCloseEvent *event)
 {
-    if (ok)
+    // A form that can't be saved (a bio that is too long) keeps the editor
+    // open, so the changes aren't lost.
+    if (ok && profilePresenter && !profilePresenter->save())
     {
-        try
-        {
-            saveAll();
-            statusBar->showMessage("Saved all changes", 3000);
-            event->accept();
-        }
-        catch (string error)
-        {
-            QMessageBox::critical(this, "Error",
-                    "An error occurred while saving the profile.\n\n" + QString::fromStdString(error));
-            event->accept(); // Accept even on error to allow closing
-        }
+        event->ignore();
+        return;
     }
-    else
-    {
-        event->accept();
-    }
+    event->accept();
 }
 
 ProfileEditor::~ProfileEditor()
 {
-    // Note: saveAll() is now called in closeEvent(), not here
-    // This ensures the KV file dialog appears while the window is still visible
+    // Note: saving happens in closeEvent(), while the window is still visible
+    // for the KV file dialog.
 
     // Abort any pending network requests to prevent QWaitCondition hang
     if (gameBoxArtManager)
@@ -759,54 +317,15 @@ ProfileEditor::~ProfileEditor()
     if (awardThumbnailManager)
         awardThumbnailManager->clearAccessCache();
 
-    // The presenters only point into the GPDs freed below.
+    // The tab presenters point into the session's GPDs, and the session into
+    // the package; the session removes its temporary files.
     achievements.reset();
     avatarAwards.reset();
-
-    // free all the game gpd memory
-    for (const ProfileEditing::GameTitle &game : titles.games)
-        delete game.gpd;
-
-    // free all of the avatar award gpds; a game without achievements owns its
-    // game GPD here, since it is not in titles.games
-    for (const ProfileEditing::AwardTitle &awardGame : titles.awardGames)
-    {
-        if (awardGame.title->achievementCount == 0)
-            delete awardGame.gameGpd;
-        delete awardGame.gpd;
-    }
-
-    if (dashGpd != nullptr)
-    {
-        dashGpd->Close();
-        delete dashGpd;
-    }
-
-    if (account != nullptr)
-        delete account;
+    titles = nullptr;
+    profilePresenter.reset();
 
     if (dispose)
         delete profile;
-
-    // delete all of the temp files
-    for (u32 i = 0; i < tempFiles.size(); i++)
-    {
-        const std::string &tempPath = tempFiles.at(i);
-        if (tempPath.empty())
-        {
-            qWarning() << "ProfileEditor: Skipping empty temp file entry" << i;
-            continue;
-        }
-
-        const QString primaryPath = QString::fromStdString(tempPath);
-        if (!primaryPath.isEmpty() && QFile::exists(primaryPath) && !QFile::remove(primaryPath))
-            qWarning() << "ProfileEditor: Failed to remove temp file" << primaryPath;
-
-        // Also remove the cached _C copy used by GpdUploader
-        const QString cachedPath = primaryPath + "_C";
-        if (!cachedPath.isEmpty() && QFile::exists(cachedPath) && !QFile::remove(cachedPath))
-            qWarning() << "ProfileEditor: Failed to remove cached file" << cachedPath;
-    }
 
     delete ui;
 }
@@ -870,204 +389,12 @@ void ProfileEditor::replyFinishedAwBoxArt(QNetworkReply *aReply)
 
 void ProfileEditor::on_btnExtractGPD_clicked()
 {
-    const ProfileEditing::GameTitle *game = titles.game(ui->gamesList->currentIndex().row());
-    if (game == nullptr)
-        return;
-
-    QString gpdName = QString::number(game->title->titleID, 16).toUpper() + ".gpd";
-    QString filePath = QFileDialog::getSaveFileName(this, "Choose a place to save the Gpd",
-            QtHelpers::DefaultLocation() + "/" + gpdName, "Gpd File (*.gpd *.fit);;All Files (*.*)");
-
-    if (filePath == "")
-        return;
-
-    try
-    {
-        profile->ExtractFile(gpdName.toStdString(), filePath.toStdString());
-        statusBar->showMessage("Extracted Gpd successfully", 3000);
-        QMessageBox::information(this, "Success",
-                "Successfully extracted " + gpdName + " from your profile.\n");
-    }
-    catch (string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "Failed to extract " + gpdName + ".\n\n" + QString::fromStdString(error));
-    }
+    profilePresenter->extractGameGpd(ui->gamesList->currentIndex().row());
 }
 
 void ProfileEditor::on_btnExtractGPD_2_clicked()
 {
-    const ProfileEditing::AwardTitle *awardGame = titles.awardGame(ui->aaGamelist->currentIndex().row());
-    if (awardGame == nullptr)
-        return;
-
-    QString gpdName = QString::number(awardGame->title->titleID, 16).toUpper() + ".gpd";
-    QString filePath = QFileDialog::getSaveFileName(this, "Choose a place to save the Gpd",
-            QtHelpers::DefaultLocation() + "/" + gpdName, "Gpd File (*.gpd *.fit);;All Files (*.*)");
-
-    if (filePath == "")
-        return;
-
-    try
-    {
-        PEC->ExtractFile(gpdName.toStdString(), filePath.toStdString());
-        statusBar->showMessage("Extracted Gpd successfully", 3000);
-        QMessageBox::information(this, "Success",
-                "Successfully extracted " + gpdName + " from your profile.\n");
-    }
-    catch (string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "Failed to extract " + gpdName + ".\n\n" + QString::fromStdString(error));
-    }
-}
-
-void ProfileEditor::saveAll()
-{
-    // validate the bio length
-    if (ui->txtBio->toPlainText().length() > 499)
-    {
-        QMessageBox::warning(this, "Invalid Length",
-                "The length of a gamer's bio must be less than or equal to 499 characters.\n");
-        return;
-    }
-
-    string path = QtHelpers::GetKVPath(profile->metaData->certificate.ownerConsoleType, this);
-    
-    // Warn user if no KV was provided
-    if (path == "")
-    {
-        QMessageBox::warning(this, "Warning",
-                "No KV supplied. Profile not resigned.\n\nTo resign, close and reopen the profile with a KV file.");
-    }
-
-    // save the avatar awards
-    if (PEC != nullptr)
-    {
-        // put all the avatar award gpds back in the PEC
-        for (const ProfileEditing::AwardTitle &awardGame : titles.awardGames)
-            if (awardGame.modified)
-                PEC->ReplaceFile(awardGame.tempPath, awardGame.gpdName);
-
-        PEC->metaData->WriteMetaData();
-
-        bool pecResigned = true;
-        if (path != "")
-        {
-            try
-            {
-                PEC->Resign(path);
-            }
-            catch (const std::string &error)
-            {
-                QMessageBox::critical(this, "Resign Failed",
-                        "The avatar award package could not be resigned.\n\n" +
-                                QString::fromStdString(error));
-                pecResigned = false;
-            }
-            catch (const std::exception &error)
-            {
-                QMessageBox::critical(this, "Resign Failed",
-                        "The avatar award package could not be resigned.\n\n" + QString(error.what()));
-                pecResigned = false;
-            }
-        }
-
-        delete PEC;
-
-        if (pecResigned)
-            profile->ReplaceFile(pecTempPath, "PEC");
-    }
-
-    // save the achievements
-    for (const ProfileEditing::GameTitle &game : titles.games)
-        if (game.modified)
-            profile->ReplaceFile(game.tempPath, game.gpdName);
-
-
-    // save all of the stuff on the front page
-
-    // gamertag
-    account->SetGamertag(ui->txtGamertag->text().toStdWString());
-    account->SetPasscodeEnabled(ui->chxPasscode->checkState() >> 1);
-    account->SetLiveEnabled(ui->chxLIVE->checkState() >> 1);
-    account->SetRecovering(ui->chxRecovering->checkState() >> 1);
-
-    u8 passcode[4] = { (u8)ui->cmbxPass1->currentIndex(), (u8)ui->cmbxPass2->currentIndex(), (u8)ui->cmbxPass3->currentIndex(), (u8)ui->cmbxPass4->currentIndex() };
-    account->SetPasscode(passcode);
-
-    switch (ui->cmbxNetwork->currentIndex())
-    {
-        case 0:
-            account->SetOnlineServiceProvider(ProductionNet);
-            break;
-        case 1:
-            account->SetOnlineServiceProvider(PartnerNet);
-            break;
-    }
-
-    account->Save(profile->metaData->certificate.ownerConsoleType);
-    profile->ReplaceFile(accountTempPath, "Account");
-
-    // gamer name
-    wstring temp = ui->txtName->text().toStdWString();
-    dashGpd->gamerName.str = temp;
-    dashGpd->WriteSettingEntry(dashGpd->gamerName);
-
-    // motto
-    temp = ui->txtMotto->text().toStdWString();
-    dashGpd->motto.str = temp;
-    dashGpd->WriteSettingEntry(dashGpd->motto);
-
-    // location
-    temp = ui->txtLocation->text().toStdWString();
-    dashGpd->gamerLocation.str = temp;
-    dashGpd->WriteSettingEntry(dashGpd->gamerLocation);
-
-    // gamerzone
-    dashGpd->gamerzone.int32 = ui->cmbxGamerzone->currentIndex();
-    dashGpd->WriteSettingEntry(dashGpd->gamerzone);
-
-    // region
-    dashGpd->gamercardRegion.int32 = regions[ui->cmbxRegion->currentIndex()].value;
-    dashGpd->WriteSettingEntry(dashGpd->gamercardRegion);
-
-    // years on LIVE
-    dashGpd->yearsOnLive.int32 = ui->cmbxTenure->currentIndex();
-    dashGpd->WriteSettingEntry(dashGpd->yearsOnLive);
-
-    // reputation
-    dashGpd->reputation.floatData = (float)ui->spnRep->value();
-    dashGpd->WriteSettingEntry(dashGpd->reputation);
-
-    // bio
-    temp = ui->txtBio->toPlainText().toStdWString();
-    dashGpd->gamerBio.str = temp;
-    dashGpd->WriteSettingEntry(dashGpd->gamerBio);
-
-    // put the dash gpd back in the profile
-    profile->ReplaceFile(dashGpdTempPath, "FFFE07D1.gpd");
-
-    // fix the package
-    // NOTE: Do NOT call Rehash() - ReplaceFile maintains hash consistency via SetNextBlock
-    profile->metaData->WriteMetaData();
-    if (path != "")
-    {
-        try
-        {
-            profile->Resign(path);
-        }
-        catch (const std::string &error)
-        {
-            QMessageBox::critical(this, "Resign Failed",
-                    "The profile could not be resigned.\n\n" + QString::fromStdString(error));
-        }
-        catch (const std::exception &error)
-        {
-            QMessageBox::critical(this, "Resign Failed",
-                    "The profile could not be resigned.\n\n" + QString(error.what()));
-        }
-    }
+    profilePresenter->extractAwardGpd(ui->aaGamelist->currentIndex().row());
 }
 
 void ProfileEditor::on_btnShowAll_clicked()
@@ -1115,12 +442,7 @@ void ProfileEditor::on_chxPasscode_stateChanged(int arg1)
 void ProfileEditor::on_chxLIVE_stateChanged(int arg1)
 {
     ui->cmbxNetwork->setEnabled(arg1 >> 1);
-
-    if (arg1 == 0)
-        account->SetXUIDOffline();
-    else
-        account->SetXUIDOnline();
-    ui->lblXUID->setText(QString::number(account->GetXUID(), 16).toUpper());
+    profilePresenter->setLiveEnabled(arg1 != 0);
 }
 
 void ProfileEditor::on_txtGameSearch_textChanged(const QString & /*arg1*/)
@@ -1174,23 +496,7 @@ void ProfileEditor::on_tabWidget_currentChanged(int index)
 
 void ProfileEditor::on_cmbxConsoleType_currentIndexChanged(int index)
 {
-    if (index == 0)
-    {
-        profile->metaData->certificate.ownerConsoleType = DevKit;
-        if (PEC)
-            PEC->metaData->certificate.ownerConsoleType = DevKit;
-    }
-    else
-    {
-        profile->metaData->certificate.ownerConsoleType = Retail;
-        profile->metaData->certificate.consoleTypeFlags = (ConsoleTypeFlags)0;
-        if (PEC)
-        {
-            PEC->metaData->certificate.ownerConsoleType = Retail;
-            PEC->metaData->certificate.consoleTypeFlags = (ConsoleTypeFlags)0;
-        }
-
-    }
+    profilePresenter->setConsoleType(index == 0);
 }
 
 bool ProfileEditor::isOk()
@@ -1254,6 +560,16 @@ void ProfileEditor::showError(const QString &title, const QString &message)
     QMessageBox::critical(this, title, message);
 }
 
+void ProfileEditor::showWarning(const QString &title, const QString &message)
+{
+    QMessageBox::warning(this, title, message);
+}
+
+void ProfileEditor::showInformation(const QString &title, const QString &message)
+{
+    QMessageBox::information(this, title, message);
+}
+
 bool ProfileEditor::confirm(const QString &title, const QString &question)
 {
     return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
@@ -1293,7 +609,8 @@ void ProfileEditor::on_btnUnlockAllAchvs_clicked()
 
 void ProfileEditor::on_btnCreateAch_clicked()
 {
-    const ProfileEditing::GameTitle *game = titles.game(ui->gamesList->currentIndex().row());
+    const ProfileEditing::GameTitle *game = titles ? titles->game(ui->gamesList->currentIndex().row()) :
+            nullptr;
     if (!achievements || game == nullptr || game->gpd == nullptr)
         return;
 
@@ -1351,8 +668,8 @@ void ProfileEditor::onUnlockEverything()
             "Are you sure that you want to unlock all achievements and avatar awards offline?"))
         return;
 
-    const int achievementGames = static_cast<int>(titles.games.size());
-    const QString total = QString::number(achievementGames + static_cast<int>(titles.awardGames.size()));
+    const int achievementGames = static_cast<int>(titles->games.size());
+    const QString total = QString::number(achievementGames + static_cast<int>(titles->awardGames.size()));
     auto progress = [&](int done) {
         statusBar->showMessage("Unlocking... " + QString::number(done) + "/" + total);
         QApplication::processEvents();
@@ -1540,4 +857,123 @@ void ProfileEditor::replyFinishedAwImg(QNetworkReply *aReply)
 
     avatarAwards->awardImageLoaded(aReply->request().attribute(kAwardTitleIdAttribute).toUInt(),
             aReply->request().attribute(kAwardImageIdAttribute).toUInt(), png);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// The front page: ProfilePresenter fills it, reads it back on save and follows
+// the LIVE and console type boxes.
+///////////////////////////////////////////////////////////////////////////////
+
+namespace
+{
+    QPixmap Picture(const QByteArray &data, const QString &fallback)
+    {
+        QPixmap picture;
+        if (!data.isEmpty())
+            picture = QPixmap::fromImage(QImage::fromData(data));
+        if (picture.isNull() && !fallback.isEmpty())
+            picture = QPixmap(fallback);
+        return picture;
+    }
+
+    void FillTitleList(QTreeWidget *list, const QList<ProfileEditing::TitleListEntry> &entries)
+    {
+        const QSignalBlocker blocker(list);
+        list->clear();
+        for (const ProfileEditing::TitleListEntry &entry : entries)
+        {
+            QTreeWidgetItem *item = new QTreeWidgetItem(list);
+            item->setText(0, entry.name);
+            item->setIcon(0, QIcon(Picture(entry.thumbnail, ":/Images/HiddenAchievement.png")));
+        }
+    }
+}
+
+void ProfileEditor::showProfile(const ProfileEditing::ProfileInfo &info,
+        const ProfileEditing::GamercardForm &form)
+{
+    ui->lblLanguage->setText(info.language);
+    ui->lblSubscriptionTier->setText(info.subscriptionTier);
+    ui->lblParentalControlled->setText(info.parentalControlled ? "Yes" : "No");
+    ui->lblCreditCard->setText(info.creditCard ? "Yes" : "No");
+    ui->lblXUID->setText(info.xuid);
+    showGamerscore(info.gamerscore);
+    ui->imgGamerpicture->setPixmap(Picture(info.gamerPicture, QString()));
+    ui->imgAvatar->setPixmap(Picture(info.avatarImage, ":/Images/avatar-body.png"));
+
+    // Filling the boxes isn't an edit: no new XUID, no console type change.
+    {
+        const QSignalBlocker console(ui->cmbxConsoleType), live(ui->chxLIVE), passcode(ui->chxPasscode);
+        ui->cmbxConsoleType->setCurrentIndex(info.devKit ? 0 : 1);
+        ui->chxLIVE->setChecked(form.liveEnabled);
+        ui->chxPasscode->setChecked(form.passcodeEnabled);
+    }
+
+    ui->txtGamertag->setText(form.gamertag);
+    ui->chxRecovering->setChecked(form.recovering);
+    QComboBox *const passcode[] = { ui->cmbxPass1, ui->cmbxPass2, ui->cmbxPass3, ui->cmbxPass4 };
+    for (size_t i = 0; i < std::size(passcode); i++)
+    {
+        passcode[i]->setCurrentIndex(form.passcode[i]);
+        passcode[i]->setEnabled(form.passcodeEnabled);
+    }
+
+    if (form.network == ProfileEditing::GamercardForm::kOtherNetwork)
+        ui->cmbxNetwork->addItem(form.otherNetwork);
+    ui->cmbxNetwork->setCurrentIndex(form.network);
+    ui->cmbxNetwork->setEnabled(form.liveEnabled);
+
+    ui->txtName->setText(form.name);
+    ui->txtMotto->setText(form.motto);
+    ui->txtLocation->setText(form.location);
+    ui->txtBio->setPlainText(form.bio);
+    ui->cmbxGamerzone->setCurrentIndex(form.zone);
+    ui->cmbxRegion->setCurrentIndex(form.region);
+    ui->cmbxTenure->setCurrentIndex(form.yearsOnLive);
+    ui->spnRep->setValue(form.reputation);
+}
+
+void ProfileEditor::showTitleLists(const QList<ProfileEditing::TitleListEntry> &games,
+        const QList<ProfileEditing::TitleListEntry> &awardGames)
+{
+    FillTitleList(ui->gamesList, games);
+    FillTitleList(ui->aaGamelist, awardGames);
+}
+
+ProfileEditing::GamercardForm ProfileEditor::gamercardForm() const
+{
+    ProfileEditing::GamercardForm form;
+    form.gamertag = ui->txtGamertag->text();
+    form.liveEnabled = ui->chxLIVE->isChecked();
+    form.recovering = ui->chxRecovering->isChecked();
+    form.passcodeEnabled = ui->chxPasscode->isChecked();
+    form.passcode = { ui->cmbxPass1->currentIndex(), ui->cmbxPass2->currentIndex(),
+                      ui->cmbxPass3->currentIndex(), ui->cmbxPass4->currentIndex() };
+    form.network = ui->cmbxNetwork->currentIndex();
+
+    form.name = ui->txtName->text();
+    form.motto = ui->txtMotto->text();
+    form.location = ui->txtLocation->text();
+    form.bio = ui->txtBio->toPlainText();
+    form.zone = ui->cmbxGamerzone->currentIndex();
+    form.region = ui->cmbxRegion->currentIndex();
+    form.yearsOnLive = ui->cmbxTenure->currentIndex();
+    form.reputation = ui->spnRep->value();
+    return form;
+}
+
+void ProfileEditor::showXuid(const QString &xuid)
+{
+    ui->lblXUID->setText(xuid);
+}
+
+QString ProfileEditor::keyVaultPath(bool devKit)
+{
+    return QString::fromStdString(QtHelpers::GetKVPath(devKit ? DevKit : Retail, this));
+}
+
+QString ProfileEditor::askGpdSavePath(const QString &fileName)
+{
+    return QFileDialog::getSaveFileName(this, "Choose a place to save the Gpd",
+            QtHelpers::DefaultLocation() + "/" + fileName, "Gpd File (*.gpd *.fit);;All Files (*.*)");
 }

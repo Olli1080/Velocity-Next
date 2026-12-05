@@ -69,13 +69,19 @@ public:
     ProfileEditing::AwardTitle &awardGame(size_t index) { return profileTitles.awardGames.at(index); }
 
     std::filesystem::path gamePath(size_t index) const;
+    std::filesystem::path awardPath(size_t index) const;
+    std::filesystem::path dashboardPath() const { return directory / "FFFE07D1.gpd"; }
+    const std::filesystem::path &root() const { return directory; }
+    const std::vector<GameSpec> &games() const { return specs; }
+
+    // Closes every GPD, so the files can be copied; reopen() loads them again.
+    void close();
 
     // The int32 value of setting `id` in the GPD, or -1 if it is missing.
     static long long Setting(const GpdBase &gpd, u64 id);
 
 private:
     void build();
-    void close();
 
     std::filesystem::path directory;
     std::vector<GameSpec> specs;

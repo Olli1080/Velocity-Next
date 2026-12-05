@@ -74,6 +74,20 @@
 
 - The achievement and avatar award tabs run on presenters in
   `velocity_core`; the counter arithmetic is tested against real GPD files.
+- Opening, the front page, "Extract Gpd" and saving run on a presenter too;
+  tests open, change and save real profile packages with an encrypted
+  Account and a PEC.
+- Profiles without avatar awards (no PEC) are saved on close again. Whether
+  they were saved depended on an uninitialised flag.
+- A bio longer than 499 characters keeps the editor open with a warning;
+  closing used to discard every change.
+- Turning Xbox LIVE off no longer sets the service provider back to
+  production when saving, and a region the editor doesn't list is kept
+  instead of becoming Albania.
+- Opening a retail profile no longer clears its console type flags; only
+  choosing a console type does.
+- Temporary copies go to one directory per open profile, which is removed
+  when the editor closes or the profile fails to open.
 - Switching an achievement between "Unlocked Online" and "Unlocked Offline"
   now adjusts the game's online count in both directions.
 - "Unlock All" and "Unlock Everything" add the newly unlocked achievements to

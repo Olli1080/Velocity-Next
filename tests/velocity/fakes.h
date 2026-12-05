@@ -19,6 +19,14 @@ public:
     {
         errors.append(title + ": " + message);
     }
+    void showWarning(const QString &title, const QString &message) override
+    {
+        warnings.append(title + ": " + message);
+    }
+    void showInformation(const QString &title, const QString &message) override
+    {
+        information.append(title + ": " + message);
+    }
     bool confirm(const QString &, const QString &question) override
     {
         questions.append(question);
@@ -28,6 +36,8 @@ public:
     bool answer = true;
     QStringList statuses;
     QStringList errors;
+    QStringList warnings;
+    QStringList information;
     QStringList questions;
 };
 
