@@ -143,6 +143,7 @@ add_library(velocity_core STATIC
   core/package/PackagePresenter.cpp
   core/package/PackageSummary.cpp
   core/package/TextDecoding.cpp
+  core/plugins/PluginUpdates.cpp
   core/profile/Achievements.cpp
   core/profile/AchievementsPresenter.cpp
   core/profile/AvatarAwards.cpp

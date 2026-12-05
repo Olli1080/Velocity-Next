@@ -1028,10 +1028,7 @@ void FatxDrive::loadFatxDrive()
         io->SetEndian(EndianType::Little);
         securityBlob.userAddressableSectors = io->ReadDword();
         io->SetEndian(EndianType::Big);
-        io->ReadBytes(securityBlob.rsaSignature, 0x100);
-        securityBlob.validSignature = false;
-
-        // TODO: verify the signature
+        io->ReadBytes(securityBlob.rsaSignature, 0x100);     // kept, not verified (see SecurityInfo)
 
         // seek to the next sector
         io->SetPosition(HddOffsets::SecuritySector + FAT_SECTOR_SIZE);

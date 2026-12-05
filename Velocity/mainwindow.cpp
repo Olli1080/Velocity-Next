@@ -2,6 +2,7 @@
 
 #include <XboxInternals/Error.h>
 #include "contentopener.h"
+#include "plugins/PluginUpdates.h"
 
 #include <QDesktopServices>
 #include <QJsonDocument>
@@ -76,9 +77,8 @@ MainWindow::MainWindow(QList<QUrl> arguments, QWidget *parent) : QMainWindow(par
     QtHelpers::AddSubWindow(ui->mdiArea, dialog);
     dialog->show();
 
-    // TODO(M-3): per-plugin HTTPS release manifests. The central plugin.php
-    // endpoint is retired; keep the manager for the slot until plugins carry
-    // their own metadata.
+    // Plugins that declare an update manifest are checked when they are run
+    // (core/plugins/PluginUpdates.h).
     pluginManager = new QNetworkAccessManager(this);
 
     pluginManager->setAutoDeleteReplies(true);
@@ -131,12 +131,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
         }
         else
         {
-            // TODO(M-3): central plugin updates are disabled. Requires a
-            // per-plugin HTTPS release manifest instead of plugin.php.
-            // pluginManager->setProperty("name", game->ToolName());
-            // pluginManager->setProperty("version", game->Version());
-            // pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
-            //         QString::number(game->TitleID(), 16) + "&type=0")));
+            CheckPluginUpdate(loader.metaData(), game->ToolName(), game->Version());
 
             QDialog *widget = static_cast<QDialog*>(game->GetDialog());
             connect(widget, SIGNAL(PluginFinished()), this, SLOT(PluginFinished()));
@@ -219,12 +214,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
         }
         else
         {
-            // TODO(M-3): central plugin updates are disabled. Requires a
-            // per-plugin HTTPS release manifest instead of plugin.php.
-            // pluginManager->setProperty("name", gpd->ToolName());
-            // pluginManager->setProperty("version", gpd->Version());
-            // pluginManager->get(QNetworkRequest(QUrl("http://velocity.expetelek.com/plugin.php?tid=" +
-            //         QString::number(gpd->TitleID(), 16) + "&type=1")));
+            CheckPluginUpdate(loader.metaData(), gpd->ToolName(), gpd->Version());
 
             QDialog *widget = static_cast<QDialog*>(gpd->GetDialog());
             connect(widget, SIGNAL(PluginFinished()), this, SLOT(PluginFinished()));
@@ -993,56 +983,47 @@ void MainWindow::versionReplyFinished(QNetworkReply *aReply)
     }
 }
 
+void MainWindow::CheckPluginUpdate(const QJsonObject &metaData, const QString &name,
+        const QString &version)
+{
+    const std::optional<QUrl> manifest = PluginUpdates::ManifestUrl(metaData);
+    if (!manifest || checkedPluginManifests.contains(*manifest))
+        return;
+    checkedPluginManifests.insert(*manifest);
+
+    QNetworkRequest request(*manifest);
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+            QNetworkRequest::NoLessSafeRedirectPolicy);
+    QNetworkReply *reply = pluginManager->get(request);
+    reply->setProperty("name", name);
+    reply->setProperty("version", version);
+}
+
 void MainWindow::pluginVersionReplyFinished(QNetworkReply *aReply)
 {
-    if (!sender()->property("name").isValid() || !sender()->property("version").isValid())
+    if (aReply->error() != QNetworkReply::NoError)
         return;
 
-    QString name = sender()->property("name").toString();
-    QString currVersion = sender()->property("version").toString();
+    const QString name = aReply->property("name").toString();
+    const QString currVersion = aReply->property("version").toString();
 
-    // Read all the data from the reply
-    QByteArray jsonData = aReply->readAll();
-
-    // Parse the JSON data
-    QJsonParseError parseError;
-    QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData, &parseError);
-
-    if (parseError.error != QJsonParseError::NoError)
+    const std::optional<PluginUpdates::Release> release =
+            PluginUpdates::ParseManifest(aReply->read(PluginUpdates::kMaxManifestSize + 1));
+    if (!release || !PluginUpdates::IsNewer(currVersion, release->version))
         return;
 
-    QJsonObject jsonObject = jsonDoc.object();
-    QVariantMap result = jsonObject.toVariantMap(); // Convert to QVariantMap
+    auto selection = QMessageBox::question(
+        this,
+        "Version " + release->version,
+        "Version " + release->version + " of the tool, " + name +
+            ", is available for download. Would you like to be brought to the download page?",
+        QMessageBox::Yes,
+        QMessageBox::No
+        );
 
-    // Check if "data" is present
-    if (result.contains("data"))
-        return;
-
-    QString version = result.value("version").toString();
-    QString downloadPage = result.value("dl_page").toString();
-
-    // TODO(M-3): this path is currently disabled at the request site. If it is
-    // re-enabled for per-plugin HTTPS manifests, only ever open an HTTPS URL;
-    // never allow file://, smb:// or other schemes from the response.
-    QUrl target(downloadPage);
-    if (target.scheme().compare(QStringLiteral("https"), Qt::CaseInsensitive) != 0)
-        return;
-
-    // Check if the current version is different from the new version
-    if (currVersion != version)
-    {
-        auto selection = QMessageBox::question(
-            this,
-            "Version " + version,
-            "Version " + version + " of the tool, " + name +
-                ", is available for download. Would you like to be brought to the download page?",
-            QMessageBox::Yes,
-            QMessageBox::No
-            );
-
-        if (selection == QMessageBox::Yes)
-            QDesktopServices::openUrl(target);
-    }
+    // ParseManifest only accepts https download pages
+    if (selection == QMessageBox::Yes)
+        QDesktopServices::openUrl(release->download);
 }
 
 void MainWindow::on_actionProfile_Cleaner_triggered()

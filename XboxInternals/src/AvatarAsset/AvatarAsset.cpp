@@ -233,7 +233,9 @@ void AvatarAsset::readAnimationInfo(u32 pos)
             std::round(animation.framesPerSecond * 100.0f) / 100.0f;
 
     // calculate the duration of the animation
-    animation.duration = static_cast<float>(animation.frameCount) / animation.framesPerSecond;
+    animation.duration = animation.framesPerSecond > 0.0f
+            ? static_cast<float>(animation.frameCount) / animation.framesPerSecond
+            : 0.0f;
 
     io->SetEndian(byteOrder);
 }

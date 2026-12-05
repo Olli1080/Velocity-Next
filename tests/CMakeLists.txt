@@ -109,7 +109,8 @@ add_executable(velocity_tests
   velocity/game_adder_test.cpp
   velocity/metadata_test.cpp
   velocity/content_type_test.cpp
-  velocity/text_encoding_test.cpp)
+  velocity/text_encoding_test.cpp
+  velocity/plugin_updates_test.cpp)
 target_link_libraries(velocity_tests PRIVATE velocity_core GTest::gtest_main velocity_compiler_flags)
 copy_runtime_dlls(velocity_tests)
 gtest_discover_tests(velocity_tests

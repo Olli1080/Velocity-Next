@@ -62,6 +62,22 @@ enum class FatxDriveType
     HardDrive
 };
 
+// A hard drive's security sector (HddOffsets::SecuritySector) and the
+// Microsoft logo in the sector after it. Nothing here is checked; this is
+// what is known about how the console checks it (kernel
+// SataDiskAuthenticateDevice, described in
+// https://eaton-works.com/2023/01/24/how-the-xbox-360-knows-if-your-hard-drive-is-genuine/):
+//
+// - The serial number, firmware revision and model number are compared with
+//   the drive's ATA IDENTIFY data (SataDiskEqualAuthenticationStrings). That
+//   needs the physical drive, not an image of it.
+// - msLogoHash is said to be the SHA-1 of the logo. Comparing it with msLogo
+//   would show a damaged sector or a replaced logo, not whether the sector is
+//   genuine; it is not done, since no drive dump has confirmed the layout.
+// - rsaSignature is Microsoft's RSA-2048 signature over the sector. The
+//   public key, the signed byte range and the padding are not described in
+//   any public source, so it cannot be verified. FATXplorer only views,
+//   edits and backs up the sector; it does not verify the signature either.
 struct SecurityInfo
 {
     std::string serialNumber;
@@ -70,7 +86,6 @@ struct SecurityInfo
     u8 msLogoHash[0x14];
     u32 userAddressableSectors;
     u8 rsaSignature[0x100];
-    bool validSignature;
 
     u32 msLogoSize;
     std::vector<u8> msLogo;

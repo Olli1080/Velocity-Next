@@ -36,7 +36,10 @@ private:
     FileIO *io;
     STRBHeader header;
     AssetMetadata metadata;
-    struct Animation animation; // TODO: Parse animation data
+    // Frame count and rate only. The keyframes that follow them in the
+    // animation block are not parsed: their layout is not publicly described,
+    // and nothing in Velocity plays animations.
+    struct Animation animation;
     ColorTable customColors;
 
     // Description: read the STRB header

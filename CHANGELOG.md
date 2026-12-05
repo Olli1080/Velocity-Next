@@ -275,6 +275,17 @@
   global names, and `TypedPath::Location` hid the `Location` struct inside
   `TypedPath`. The ISO dialog's item data roles are `constexpr int` roles in
   `isodialog.cpp` instead of an enum added to `Qt::UserRole` at every use.
+- Plugins can be checked for updates again, without the retired central
+  `plugin.php` endpoint. A plugin opts in with an `updateManifest` HTTPS URL in
+  the JSON of its `Q_PLUGIN_METADATA`; the manifest is
+  `{"version": "1.2.0", "download": "https://..."}`. Velocity reads the URL
+  through `QPluginLoader::metaData()`, fetches each manifest once per session
+  the first time the plugin runs, refuses redirects to less safe schemes,
+  ignores manifests over 64 KiB, and only ever opens an HTTPS download page.
+  Dotted versions compare numerically (`1.10` is newer than `1.9`). The
+  checks live in `core/plugins/PluginUpdates` and are covered by
+  `tests/velocity/plugin_updates_test.cpp`; the plugin interfaces are
+  unchanged.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of
@@ -484,6 +495,14 @@
   drive was opened again they could not be used and the free space shown was
   too small. Covered by `FatxClusters.ReplacingWithAnEmptyFileEmptiesIt` and
   `FatxClusters.ShrinkingAFileReturnsItsClusters`.
+- `SecurityInfo::validSignature` is gone. It was always `false`: the security
+  sector's RSA signature is read but not verified, because no public source
+  describes the key, the signed range or the padding (FATXplorer does not
+  verify it either). The signature bytes are still in
+  `SecurityInfo::rsaSignature`. `SecurityInfo` documents what is known about
+  the console's check: the serial, firmware and model strings are compared
+  with the drive's ATA IDENTIFY data, and `msLogoHash` is said to be the SHA-1
+  of the logo; neither is checked.
 
 ### 🧩 XEX
 
@@ -521,6 +540,10 @@
   `int`, and the next block's address is computed in 64 bits. A huge length
   could wrap the 32-bit address back into the file and send the reader over
   the same blocks again.
+- An animation whose frame rate is 0 (or rounds to 0) has a duration of 0
+  instead of infinity or NaN. Only the frame count and rate of the animation
+  block are read; the keyframes after them stay unparsed, since their layout
+  is not publicly described.
 
 ### 🔑 KeyVault
 

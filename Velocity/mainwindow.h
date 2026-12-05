@@ -15,7 +15,9 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFile>
+#include <QJsonObject>
 #include <QPluginLoader>
+#include <QSet>
 #include <QNetworkRequest>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -167,6 +169,13 @@ private:
     Ui::MainWindow *ui;
     QSettings *settings;
     QNetworkAccessManager *manager, *pluginManager;
+
+    // The update manifests already fetched this session; each plugin's
+    // manifest is checked the first time it is run.
+    QSet<QUrl> checkedPluginManifests;
+
+    // Fetches the plugin's update manifest if it declares one.
+    void CheckPluginUpdate(const QJsonObject &metaData, const QString &name, const QString &version);
     QList<QAction*> gpdActions, gameActions;
 
     // The arguments handed to each open modder, keyed by its dialog. A modder
