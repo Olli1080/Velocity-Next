@@ -85,6 +85,42 @@ namespace
 
         return text.trimmed();
     }
+#else
+    // A fresh Unix socket path for the helper to listen on.
+    QString socketEndpoint()
+    {
+        // The socket path must fit in sockaddr_un::sun_path (104 bytes on macOS,
+        // 108 on Linux). Qt's RuntimeLocation is ~/Library/Application Support on
+        // macOS, which is already near the limit, so use the short Darwin user
+        // temp dir and a short name there.
+        QString runtimeDir;
+#if defined(__APPLE__)
+        char darwinTemp[PATH_MAX] = {};
+        if (confstr(_CS_DARWIN_USER_TEMP_DIR, darwinTemp, sizeof(darwinTemp)) > 0)
+            runtimeDir = QString::fromLocal8Bit(darwinTemp);
+#endif
+        if (runtimeDir.isEmpty())
+            runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (runtimeDir.isEmpty())
+            runtimeDir = QDir::tempPath();
+
+        const QString token = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+        QString endpoint = QString("%1/vdh-%2-%3.sock")
+                .arg(runtimeDir)
+                .arg(static_cast<qulonglong>(getuid()))
+                .arg(token);
+
+        // Fall back to the (sticky) system temp dir if the runtime path is still
+        // too long; the helper validates and owns the socket itself.
+        if (endpoint.toUtf8().size() >= 100)
+        {
+            endpoint = QString("%1/vdh-%2-%3.sock")
+                    .arg(QDir::tempPath())
+                    .arg(static_cast<qulonglong>(getuid()))
+                    .arg(token);
+        }
+        return endpoint;
+    }
 #endif
 }
 
@@ -111,7 +147,21 @@ bool HelperClient::start(QString *error)
         return false;
     }
 
+    if (!launchHelper(helperPath, error))
+        return false;
+
+    if (waitForConnection(error))
+        return true;
+
+    if (error)
+        *error = launchFailureText();
+    stop();
+    return false;
+}
+
 #if defined(_WIN32)
+bool HelperClient::launchHelper(const QString &helperPath, QString *error)
+{
     endpoint = QString("velocity-device-helper-%1-%2")
                        .arg(QCoreApplication::applicationPid())
                        .arg(QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-'));
@@ -143,113 +193,16 @@ bool HelperClient::start(QString *error)
     }
 
     helperProcess = info.hProcess;
+    return true;
+}
 #else
-    // The socket path must fit in sockaddr_un::sun_path (104 bytes on macOS,
-    // 108 on Linux). Qt's RuntimeLocation is ~/Library/Application Support on
-    // macOS, which is already near the limit, so use the short Darwin user
-    // temp dir and a short name there.
-    QString runtimeDir;
-#if defined(__APPLE__)
-    char darwinTemp[PATH_MAX] = {};
-    if (confstr(_CS_DARWIN_USER_TEMP_DIR, darwinTemp, sizeof(darwinTemp)) > 0)
-        runtimeDir = QString::fromLocal8Bit(darwinTemp);
-#endif
-    if (runtimeDir.isEmpty())
-        runtimeDir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
-    if (runtimeDir.isEmpty())
-        runtimeDir = QDir::tempPath();
+bool HelperClient::launchHelper(const QString &helperPath, QString *error)
+{
+    endpoint = socketEndpoint();
 
-    const QString token = QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
-    endpoint = QString("%1/vdh-%2-%3.sock")
-            .arg(runtimeDir)
-            .arg(static_cast<qulonglong>(getuid()))
-            .arg(token);
+    if (!prepareElevation(helperPath, error))
+        return false;
 
-    // Fall back to the (sticky) system temp dir if the runtime path is still
-    // too long; the helper validates and owns the socket itself.
-    if (endpoint.toUtf8().size() >= 100)
-    {
-        endpoint = QString("%1/vdh-%2-%3.sock")
-                .arg(QDir::tempPath())
-                .arg(static_cast<qulonglong>(getuid()))
-                .arg(token);
-    }
-
-    if (geteuid() == 0)
-    {
-        process.setProgram(helperPath);
-        process.setArguments({"--endpoint", endpoint, "--uid", QString::number(getuid()),
-                                  "--client-pid", QString::number(QCoreApplication::applicationPid())});
-    }
-    else
-    {
-        constexpr bool kEnablePasswordlessSudo = true;
-
-        const QString sudo = QStandardPaths::findExecutable("sudo");
-        bool passwordlessSudo = false;
-
-        if (kEnablePasswordlessSudo && !sudo.isEmpty())
-        {
-            QProcess probe;
-            probe.start(sudo, {"-n", "true"});
-            if (probe.waitForFinished(2000) &&
-                probe.exitStatus() == QProcess::NormalExit &&
-                probe.exitCode() == 0)
-                passwordlessSudo = true;
-        }
-
-        if (passwordlessSudo)
-        {
-            process.setProgram(sudo);
-            process.setArguments({"-n", helperPath, "--endpoint", endpoint,
-                                  "--uid", QString::number(getuid()),
-                                  "--client-pid", QString::number(QCoreApplication::applicationPid())});
-        }
-#if defined(__APPLE__)
-        else
-        {
-            // macOS has neither pkexec nor UAC. Ask the system to run the helper
-            // with administrator privileges; the command is backgrounded because
-            // the helper keeps running until the GUI disconnects.
-            const QString osascript = QStandardPaths::findExecutable("osascript");
-            if (osascript.isEmpty())
-            {
-                if (error)
-                    *error = "osascript was not found; run Velocity with sudo.";
-                return false;
-            }
-
-            const QString command = QString("%1 --endpoint %2 --uid %3 --client-pid %4")
-                                            .arg(shellQuote(helperPath),
-                                                 shellQuote(endpoint),
-                                                 QString::number(getuid()),
-                                                 QString::number(QCoreApplication::applicationPid()));
-            const QString script =
-                    QString("do shell script \"%1 >/dev/null 2>&1 &\" "
-                            "with administrator privileges")
-                            .arg(appleScriptString(command));
-
-            process.setProgram(osascript);
-            process.setArguments({"-e", script});
-        }
-#else
-        else
-        {
-            const QString pkexec = QStandardPaths::findExecutable("pkexec");
-            if (pkexec.isEmpty())
-            {
-                if (error)
-                    *error = "Neither passwordless sudo nor pkexec is available.";
-                return false;
-            }
-
-            process.setProgram(pkexec);
-            process.setArguments({helperPath, "--endpoint", endpoint,
-                                  "--uid", QString::number(getuid()),
-                                  "--client-pid", QString::number(QCoreApplication::applicationPid())});
-        }
-#endif
-    }
     process.start();
 
     if (!process.waitForStarted(5000))
@@ -258,8 +211,85 @@ bool HelperClient::start(QString *error)
             *error = "Could not start the privileged helper: " + process.errorString();
         return false;
     }
+    return true;
+}
+
+bool HelperClient::prepareElevation(const QString &helperPath, QString *error)
+{
+    const QStringList arguments = {"--endpoint", endpoint, "--uid", QString::number(getuid()),
+                                   "--client-pid", QString::number(QCoreApplication::applicationPid())};
+
+    if (geteuid() == 0)
+    {
+        process.setProgram(helperPath);
+        process.setArguments(arguments);
+        return true;
+    }
+
+    constexpr bool kEnablePasswordlessSudo = true;
+
+    const QString sudo = QStandardPaths::findExecutable("sudo");
+    bool passwordlessSudo = false;
+
+    if (kEnablePasswordlessSudo && !sudo.isEmpty())
+    {
+        QProcess probe;
+        probe.start(sudo, {"-n", "true"});
+        if (probe.waitForFinished(2000) &&
+            probe.exitStatus() == QProcess::NormalExit &&
+            probe.exitCode() == 0)
+            passwordlessSudo = true;
+    }
+
+    if (passwordlessSudo)
+    {
+        process.setProgram(sudo);
+        process.setArguments(QStringList{"-n", helperPath} + arguments);
+        return true;
+    }
+
+#if defined(__APPLE__)
+    // macOS has neither pkexec nor UAC. Ask the system to run the helper
+    // with administrator privileges; the command is backgrounded because
+    // the helper keeps running until the GUI disconnects.
+    const QString osascript = QStandardPaths::findExecutable("osascript");
+    if (osascript.isEmpty())
+    {
+        if (error)
+            *error = "osascript was not found; run Velocity with sudo.";
+        return false;
+    }
+
+    const QString command = QString("%1 --endpoint %2 --uid %3 --client-pid %4")
+                                    .arg(shellQuote(helperPath),
+                                         shellQuote(endpoint),
+                                         QString::number(getuid()),
+                                         QString::number(QCoreApplication::applicationPid()));
+    const QString script =
+            QString("do shell script \"%1 >/dev/null 2>&1 &\" "
+                    "with administrator privileges")
+                    .arg(appleScriptString(command));
+
+    process.setProgram(osascript);
+    process.setArguments({"-e", script});
+#else
+    const QString pkexec = QStandardPaths::findExecutable("pkexec");
+    if (pkexec.isEmpty())
+    {
+        if (error)
+            *error = "Neither passwordless sudo nor pkexec is available.";
+        return false;
+    }
+
+    process.setProgram(pkexec);
+    process.setArguments(QStringList{helperPath} + arguments);
+#endif
+    return true;
+}
 #endif
 
+bool HelperClient::waitForConnection(QString *error)
+{
     QElapsedTimer timer;
     timer.start();
     while (timer.elapsed() < 120000)
@@ -278,32 +308,28 @@ bool HelperClient::start(QString *error)
         else
             QThread::msleep(50);
     }
-
-    if (error)
-    {
-#if defined(_WIN32)
-        *error = "The privileged helper did not accept a connection.";
-#else
-        const QString stderrText = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
-
-        // pkexec returns 126 when the authentication dialog is dismissed and
-        // 127 when authorization is not granted; both mean the user said no.
-        const bool notGranted = process.exitStatus() == QProcess::NormalExit &&
-                                (process.exitCode() == 126 || process.exitCode() == 127);
-
-        if (notGranted || stderrText.contains("User canceled", Qt::CaseInsensitive) ||
-            stderrText.contains("User cancelled", Qt::CaseInsensitive))
-        {
-            *error = "Administrator access was not granted.";
-        }
-        else
-        {
-            *error = stderrText.isEmpty() ? "The privileged helper did not start." : stderrText;
-        }
-#endif
-    }
-    stop();
     return false;
+}
+
+QString HelperClient::launchFailureText()
+{
+#if defined(_WIN32)
+    return "The privileged helper did not accept a connection.";
+#else
+    const QString stderrText = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
+
+    // pkexec returns 126 when the authentication dialog is dismissed and
+    // 127 when authorization is not granted; both mean the user said no.
+    const bool notGranted = process.exitStatus() == QProcess::NormalExit &&
+                            (process.exitCode() == 126 || process.exitCode() == 127);
+
+    if (notGranted || stderrText.contains("User canceled", Qt::CaseInsensitive) ||
+        stderrText.contains("User cancelled", Qt::CaseInsensitive))
+    {
+        return "Administrator access was not granted.";
+    }
+    return stderrText.isEmpty() ? "The privileged helper did not start." : stderrText;
+#endif
 }
 
 bool HelperClient::isElevationPending() const

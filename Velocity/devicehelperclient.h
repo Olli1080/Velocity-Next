@@ -56,6 +56,17 @@ private:
 #endif
     uint32_t nextRequestId = 1;
 
+    // start() in steps: launch the helper with administrator rights, wait for
+    // it to accept the connection, and explain why it did not.
+    bool launchHelper(const QString &helperPath, QString *error);
+#if !defined(_WIN32)
+    // Sets up `process` to run the helper as root: directly, through
+    // passwordless sudo, or through pkexec / osascript.
+    bool prepareElevation(const QString &helperPath, QString *error);
+#endif
+    bool waitForConnection(QString *error);
+    QString launchFailureText();
+
     void sendFrame(uint16_t type, uint32_t requestId, const QByteArray &payload);
     QByteArray receiveFrame(uint16_t expectedType, uint32_t requestId);
     bool connectToEndpoint(QString *error);

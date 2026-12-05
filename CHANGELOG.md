@@ -118,6 +118,12 @@
   and reports errors through one helper, so every file system now names the
   file in its error message, and errors from opening a file on the SVOD or
   FATX device no longer end up as "Unknown extraction error occurred".
+- `HelperClient::start()` (200 lines) is split into its steps: the socket
+  path (`socketEndpoint()`), launching the helper with administrator rights
+  per platform (`launchHelper()`, on Linux and macOS `prepareElevation()` for
+  root, passwordless sudo, pkexec or osascript), waiting for the connection
+  and the failure message. The helper's arguments are built once instead of
+  three times; the behaviour is unchanged.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
