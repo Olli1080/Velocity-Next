@@ -1,16 +1,8 @@
 #include "isodialog.h"
-#include "imagedialog.h"
-#include "textdialog.h"
-#include "xmldialog.h"
-#include "packageviewer.h"
 #include "isosectordialog.h"
-#include "xexdialog.h"
 #include "qthelpers.h"
-#include "videoplayback.h"
-#include "TextEncoding/EncodingDetector.h"
-#include "XboxInternals/Disc/Asf.h"
+#include "contentopener.h"
 #include "XboxInternals/IO/IsoIO.h"
-#include "XboxInternals/Stfs/StfsPackage.h"
 #include "XboxInternals/Stfs/StfsConstants.h"
 #include <QPushButton>
 #include <QTreeWidget>
@@ -41,8 +33,6 @@
 #include <QProgressDialog>
 #include <QTimer>
 #include <QRegularExpression>
-#include <QStorageInfo>
-#include <QTemporaryDir>
 #include <QApplication>
 
 #include <QtConcurrent/QtConcurrent>
@@ -156,13 +146,7 @@ IsoDialog::~IsoDialog()
 
     // Child viewers hold IsoIO objects that point into iso_ (the image IO plus
     // GdfxFileEntry entries). Destroy them before the image is released.
-    const QList<XexDialog *> xexDialogs = findChildren<XexDialog *>();
-    for (XexDialog *dialog : xexDialogs)
-        delete dialog;
-
-    const QList<PackageViewer *> packageViewers = findChildren<PackageViewer *>();
-    for (PackageViewer *viewer : packageViewers)
-        delete viewer;
+    ContentOpener::CloseViewers(this);
 }
 
 void IsoDialog::prepareForNewImage()
@@ -171,13 +155,7 @@ void IsoDialog::prepareForNewImage()
     // IsoImage (the image IO plus GdfxFileEntry into `root`). Opening another
     // image calls IsoImage::close(), which frees both while those viewers are
     // still alive. Destroy them first so no IsoIO outlives the image it reads.
-    const QList<XexDialog *> xexDialogs = findChildren<XexDialog *>();
-    for (XexDialog *dialog : xexDialogs)
-        delete dialog;
-
-    const QList<PackageViewer *> packageViewers = findChildren<PackageViewer *>();
-    for (PackageViewer *viewer : packageViewers)
-        delete viewer;
+    ContentOpener::CloseViewers(this);
 
     tree_->clear();
     folderItems_.clear();
@@ -539,381 +517,56 @@ void IsoDialog::onProgressUpdate(int current, int total) {
 
 void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
     Q_UNUSED(column);
-    
-    // Skip if it's a folder
-    bool isFolder = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool();
-    if (isFolder) {
+
+    if (item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool())
+        return;
+
+    const QString type = item->data(1, Qt::UserRole).toString();
+    if (Content::FromKey(type) == Content::ContentType::Unknown) {
+        const u32 magic = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
+        QMessageBox::information(this, tr("File Info"),
+            tr("File: %1\nMagic: 0x%2\n\n(Binary file - no preview available)")
+            .arg(item->text(0))
+            .arg(magic, 8, 16, QChar('0')).toUpper());
         return;
     }
-    
-    // Get magic number and path from item data
-    u32 magic = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
-    QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
-    
-    // Handle based on magic number like Gualdimar does
-    switch (magic) {
-        case CON:
-        case LIVE:
-        case PIRS: {
-            // Open STFS package in PackageViewer
-            try {
-                std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
-                if (!io) {
-                    QMessageBox::warning(this, tr("Error"), tr("Failed to open file in ISO"));
-                    return;
-                }
-                
-                auto package = std::unique_ptr<StfsPackage>(new StfsPackage(io.release(), StfsPackageDeleteIO));
-                
-                // Create empty action lists for PackageViewer
-                QList<QAction*> gpdActions;
-                QList<QAction*> gameActions;
-                
-                PackageViewer* viewer = new PackageViewer(statusBar_, package.release(), gpdActions, gameActions, this);
-                viewer->setAttribute(Qt::WA_DeleteOnClose);
-                viewer->show();
-            } catch (const std::exception& e) {
-                QMessageBox::warning(this, tr("Error"), 
-                                   tr("Failed to open package: %1").arg(e.what()));
-            }
-            return;
-        }
-        
-        case 0x58455832: // XEX2
-        case 0x58455831: // XEX1
-        {
-            try {
-                std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
-                if (!io) {
-                    QMessageBox::warning(this, tr("Error"), tr("Failed to open XEX stream"));
-                    return;
-                }
 
-                Xex *xex = new Xex(io.get());
-                XexDialog *dialog = new XexDialog(xex, this, io.release());
-                dialog->setAttribute(Qt::WA_DeleteOnClose);
-                dialog->show();
-
-                if (statusBar_) {
-                    statusBar_->showMessage(tr("XEX opened successfully"), 5000);
-                }
-            } catch (const std::exception &e) {
-                QMessageBox::warning(this, tr("Error"), tr("Failed to open XEX: %1").arg(e.what()));
-            } catch (const std::string &e) {
-                QMessageBox::warning(this, tr("Error"), tr("Failed to open XEX: %1").arg(QString::fromStdString(e)));
-            }
-            return;
-        }
-        
-        default:
-            // Fall back to the legacy viewer based on file extension
-            auto entries = iso_->listEntries();
-            for (const auto& entry : entries) {
-                if (QString::fromStdString(entry.path) == pathInISO && 
-                    entry.type == XboxInternals::Iso::IsoEntryType::File) {
-                    openFileInViewer(entry);
-                    break;
-                }
-            }
-            break;
-    }
+    openEntry(item, type);
 }
 
-bool IsoDialog::playVideoEntry(const XboxInternals::Iso::IsoEntry &entry)
-{
-    if (extractionWatcher_ != nullptr && !extractionWatcher_->isFinished())
-    {
-        QMessageBox::information(this, tr("Video"),
-                tr("Wait for the current extraction to finish."));
-        return false;
+void IsoDialog::openEntry(QTreeWidgetItem* item, const QString& type) {
+    // The extraction runs on another thread and reads the image through iso_.
+    if (extractionWatcher_ != nullptr && !extractionWatcher_->isFinished()) {
+        QMessageBox::information(this, tr("Open"), tr("Wait for the current extraction to finish."));
+        return;
     }
-
     if (!iso_)
-        return false;
-
-    if (!VideoPlayback::IsAvailable())
-    {
-        // The wrapper shows the "built without video support" message; nothing
-        // is extracted in that case.
-        VideoPlayback::Open(this, QString::fromStdString(entry.name),
-                QString::fromStdString(entry.name), nullptr);
-        return false;
-    }
-
-    if (entry.size > 0x80000000ull)
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("The video is larger than 2 GiB and cannot be copied to the "
-                   "temporary directory."));
-        return false;
-    }
-
-    const QStorageInfo storage(QDir::tempPath());
-    if (storage.isValid() && entry.size > 0 &&
-            static_cast<quint64>(storage.bytesAvailable()) < entry.size + (64ull << 20))
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("There is not enough free space in the temporary directory for this video."));
-        return false;
-    }
-
-    try
-    {
-        // Probe the image before extracting: DRM-protected files can only fail
-        // inside the media backend with an opaque format error.
-        GdfxFileEntry *gdfx = iso_->GetFileEntry(entry.path);
-        if (gdfx != nullptr)
-        {
-            std::unique_ptr<IsoIO> io = iso_->GetIO(gdfx);
-            if (io && XboxInternals::Asf::IsDrmProtected(io.get()))
-            {
-                QMessageBox::warning(this, tr("Video"),
-                        tr("This video is DRM-protected (Windows Media DRM / PlayReady) "
-                           "and cannot be played."));
-                return false;
-            }
-        }
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::warning(this, tr("Video"), QString::fromStdString(error));
-        return false;
-    }
-    catch (const std::exception &error)
-    {
-        QMessageBox::warning(this, tr("Video"), QString(error.what()));
-        return false;
-    }
-
-    auto tempDir = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/velocity-video-XXXXXX");
-    if (!tempDir->isValid())
-    {
-        QMessageBox::warning(this, tr("Video"),
-                tr("Could not create a temporary directory for the video."));
-        return false;
-    }
-
-    if (!iso_->extractFile(entry, tempDir->path().toStdString()))
-    {
-        QMessageBox::warning(this, tr("Video"), tr("Failed to extract the video from the image."));
-        return false;
-    }
-
-    const QString tempFile = tempDir->filePath(QString::fromStdString(entry.path));
-    if (!QFile::exists(tempFile))
-    {
-        QMessageBox::warning(this, tr("Video"), tr("The extracted video file was not found."));
-        return false;
-    }
-
-    return VideoPlayback::Open(this, tempFile, QString::fromStdString(entry.name),
-            std::move(tempDir));
-}
-
-void IsoDialog::openFileInViewer(const XboxInternals::Iso::IsoEntry& entry) {
-    QString fileName = QString::fromStdString(entry.name).toLower();
-
-    if (VideoPlayback::IsVideoExtension(QString::fromStdString(entry.name))) {
-        playVideoEntry(entry);
         return;
-    }
-    
-    // Extract to temp location
-    QString tempDir = QDir::temp().filePath("velocity_iso_preview");
-    QDir().mkpath(tempDir);
-    
-    if (!iso_->extractFile(entry, tempDir.toStdString())) {
-        QMessageBox::warning(this, tr("Error"), 
-            tr("Failed to extract file for viewing:\n%1\n\nPath: %2")
-            .arg(QString::fromStdString(entry.name))
-            .arg(QString::fromStdString(entry.path)));
+
+    const std::string path = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO)
+            .toString().toStdString();
+    GdfxFileEntry* entry = iso_->GetFileEntry(path);
+    if (entry == nullptr) {
+        QMessageBox::warning(this, tr("Error"), tr("The file could not be found in the image."));
         return;
     }
 
-    // Use full path since extractFile now preserves directory structure
-    QString tempFile = tempDir + "/" + QString::fromStdString(entry.path);
-    
-    // Verify file exists
-    if (!QFile::exists(tempFile)) {
-        QMessageBox::warning(this, tr("Error"), 
-            tr("Extracted file not found:\n%1").arg(tempFile));
-        return;
-    }
-    
-    // Handle image files with ImageDialog popup
-    if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg") || 
-        fileName.endsWith(".png") || fileName.endsWith(".bmp") || 
-        fileName.endsWith(".gif") || fileName.endsWith(".tga") ||
-        fileName.endsWith(".dds")) {
-        
-        // Try to load as standard image first
-        QImage image;
-        
-        // For JPG files, explicitly try JPEG format
-        if (fileName.endsWith(".jpg") || fileName.endsWith(".jpeg")) {
-            image.load(tempFile, "JPEG");
-        } else if (fileName.endsWith(".png")) {
-            image.load(tempFile, "PNG");
-        } else if (fileName.endsWith(".bmp")) {
-            image.load(tempFile, "BMP");
-        } else {
-            // Let Qt auto-detect
-            image.load(tempFile);
-        }
-        
-        if (!image.isNull()) {
-            ImageDialog *dlg = new ImageDialog(image, QString::fromStdString(entry.name), this);
-            dlg->setAttribute(Qt::WA_DeleteOnClose);
-            dlg->show();
-        } else {
-            // Read first few bytes to check if it's really a JPEG or Xbox texture format
-            QFile checkFile(tempFile);
-            if (checkFile.open(QIODevice::ReadOnly)) {
-                QByteArray header = checkFile.read(4);
-                checkFile.close();
-                
-                // Check for known image formats
-                bool isStandardFormat = false;
-                if (header.size() >= 3 && (unsigned char)header[0] == 0xFF && 
-                    (unsigned char)header[1] == 0xD8 && (unsigned char)header[2] == 0xFF) {
-                    isStandardFormat = true; // JPEG
-                } else if (header.size() >= 4 && header[0] == (char)0x89 && 
-                           header[1] == 'P' && header[2] == 'N' && header[3] == 'G') {
-                    isStandardFormat = true; // PNG
-                } else if (header.size() >= 4 && header[0] == 'D' && header[1] == 'D' && 
-                           header[2] == 'S' && header[3] == ' ') {
-                    isStandardFormat = true; // DDS
-                }
-                
-                if (!isStandardFormat) {
-                    // Xbox 360 proprietary texture format - offer to extract
-                    QMessageBox msgBox(this);
-                    msgBox.setWindowTitle(tr("Xbox 360 Texture Format"));
-                    msgBox.setText(tr("This file appears to be an Xbox 360 proprietary texture format, not a standard image.\n\n"
-                                     "File: %1\nSize: %2 bytes\n\n"
-                                     "Would you like to extract it to view with external tools?")
-                                   .arg(QString::fromStdString(entry.name))
-                                   .arg(entry.size));
-                    msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-                    msgBox.setDefaultButton(QMessageBox::Yes);
-                    
-                    if (msgBox.exec() == QMessageBox::Yes) {
-                        QString saveFile = QFileDialog::getSaveFileName(this, 
-                            tr("Save Xbox Texture"), 
-                            QString::fromStdString(entry.name),
-                            tr("All Files (*)"));
-                        
-                        if (!saveFile.isEmpty()) {
-                            if (QFile::copy(tempFile, saveFile)) {
-                                QMessageBox::information(this, tr("Success"), 
-                                    tr("File extracted to:\n%1").arg(saveFile));
-                            } else {
-                                QMessageBox::warning(this, tr("Error"), 
-                                    tr("Failed to save file"));
-                            }
-                        }
-                    }
-                } else {
-                    // Standard format but Qt couldn't load it
-                    QMessageBox::warning(this, tr("Error"), 
-                        tr("Failed to load image:\n%1\n\nFile appears to be a standard format but Qt failed to decode it.\n"
-                           "File size: %2 bytes")
-                        .arg(QString::fromStdString(entry.name))
-                        .arg(QFileInfo(tempFile).size()));
-                }
-            } else {
-                QMessageBox::warning(this, tr("Error"), 
-                    tr("Failed to load image:\n%1\n\nCould not read file.")
-                    .arg(QString::fromStdString(entry.name)));
-            }
-        }
-        QFile::remove(tempFile);
-        return;
-    }
-    
-    // Handle XML files with XmlDialog
-    if (fileName.endsWith(".xml") || fileName.endsWith(".xsd") || 
-        fileName.endsWith(".xsl") || fileName.endsWith(".xslt")) {
-        
-        QFile file(tempFile);
-        if (file.open(QIODevice::ReadOnly)) {
-            QByteArray data = file.readAll();
-            file.close();
-            
-            QString xmlContent;
-            // Check for BOM and decode accordingly (same logic as packageviewer)
-            if (data.startsWith("\xFF\xFE")) {
-                auto toUtf16LE = QStringDecoder(QStringDecoder::Utf16LE);
-                xmlContent = toUtf16LE(data.mid(2));
-            } else if (data.startsWith("\xFE\xFF")) {
-                auto toUtf16BE = QStringDecoder(QStringDecoder::Utf16BE);
-                xmlContent = toUtf16BE(data.mid(2));
-            } else if (data.startsWith("\xEF\xBB\xBF")) {
-                auto toUtf8 = QStringDecoder(QStringDecoder::Utf8);
-                xmlContent = toUtf8(data.mid(3));
-            } else {
-                auto toUtf8 = QStringDecoder(QStringDecoder::Utf8);
-                xmlContent = toUtf8(data);
-                
-                if (xmlContent.contains(QChar::ReplacementCharacter)) {
-                    auto toLatin1 = QStringDecoder(QStringDecoder::Latin1);
-                    xmlContent = toLatin1(data);
-                }
-            }
-            
-            XmlDialog *dlg = new XmlDialog(xmlContent, QString::fromStdString(entry.name), this);
-            dlg->setAttribute(Qt::WA_DeleteOnClose);
-            dlg->show();
-        } else {
-            QMessageBox::warning(this, tr("Error"), tr("Failed to read XML file"));
-        }
-        QFile::remove(tempFile);
-        return;
-    }
-    
-    // Handle text files with TextDialog
-    if (fileName.endsWith(".txt") || fileName.endsWith(".cfg") || 
-        fileName.endsWith(".ini") || fileName.endsWith(".json") || 
-        fileName.endsWith(".log") || fileName.endsWith(".lua") ||
-        fileName.endsWith(".h") || fileName.endsWith(".cpp") ||
-        fileName.endsWith(".c") || fileName.endsWith(".hlsl") ||
-        fileName.endsWith(".fx") || fileName.endsWith(".shader")) {
-        
-        QFile file(tempFile);
-        if (file.open(QIODevice::ReadOnly)) {
-            QByteArray data = file.readAll();
-            file.close();
-            
-            // Pass raw data to TextDialog - it will handle encoding detection and UI
-            TextDialog *dlg = new TextDialog(data, QString::fromStdString(entry.name), this);
-            dlg->setAttribute(Qt::WA_DeleteOnClose);
-            dlg->show();
-        } else {
-            QMessageBox::warning(this, tr("Error"), tr("Failed to read text file"));
-        }
-        QFile::remove(tempFile);
-        return;
-    }
-    
-    // For other files, show info including magic number for debugging
-    // Get the stored magic number from the tree item
-    u32 magic = 0;
-    QTreeWidgetItemIterator it(tree_);
-    while (*it) {
-        QString itemPath = (*it)->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
-        if (itemPath == QString::fromStdString(entry.path)) {
-            magic = (*it)->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
-            break;
-        }
-        ++it;
-    }
-    
-    QMessageBox::information(this, tr("File Info"), 
-        tr("File: %1\nSize: %2 bytes\nMagic: 0x%3\n\n(Binary file - no preview available)")
-        .arg(QString::fromStdString(entry.name))
-        .arg(entry.size)
-        .arg(magic, 8, 16, QChar('0')).toUpper());
-    QFile::remove(tempFile);
+    ContentOpener::Source source;
+    source.name = item->text(0);
+    source.size = entry->size;
+    source.openIO = [this, entry]() -> std::unique_ptr<BaseIO> {
+        std::unique_ptr<IsoIO> io = iso_->GetIO(entry);
+        if (!io)
+            throw std::string("The file could not be opened in the image.");
+        return io;
+    };
+    // The image is read-only and a copy would only cost time.
+    source.openInPlace = true;
+
+    ContentOpener::Context context;
+    context.parent = this;
+    context.statusBar = statusBar_;
+    ContentOpener::OpenContent(Content::FromKey(type), source, context);
 }
 
 void IsoDialog::onSearchTextChanged(const QString& text) {
@@ -950,9 +603,8 @@ void IsoDialog::showContextMenu(const QPoint& point) {
     if (tree_->selectedItems().size() == 1) {
         bool isDirectory = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool();
         if (!isDirectory) {
-            const QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
             QAction* playAction = nullptr;
-            if (VideoPlayback::IsVideoExtension(pathInISO))
+            if (item->data(1, Qt::UserRole).toString() == Content::Key(Content::ContentType::Video))
                 playAction = contextMenu.addAction(tr("Play"));
 
             QAction* extractAction = contextMenu.addAction(QIcon(":/Images/extract.png"), tr("Extract"));
@@ -961,14 +613,8 @@ void IsoDialog::showContextMenu(const QPoint& point) {
             QPoint globalPos = tree_->mapToGlobal(point);
             QAction* selectedAction = contextMenu.exec(globalPos);
 
-            if (selectedAction == playAction) {
-                for (const auto& entry : iso_->listEntries()) {
-                    if (QString::fromStdString(entry.path) == pathInISO &&
-                            entry.type == XboxInternals::Iso::IsoEntryType::File) {
-                        playVideoEntry(entry);
-                        break;
-                    }
-                }
+            if (playAction != nullptr && selectedAction == playAction) {
+                openEntry(item, Content::Key(Content::ContentType::Video));
             } else if (selectedAction == extractAction) {
                 // Extract single file
                 QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();

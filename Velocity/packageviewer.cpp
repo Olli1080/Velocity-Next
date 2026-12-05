@@ -1,22 +1,18 @@
+#include <QRegularExpression>
+#include <QSettings>
+#include <QFile>
 #include "packageviewer.h"
 #include "ui_packageviewer.h"
-#include "xexdialog.h"
 #include "multiprogressdialog.h"
+#include "contentopener.h"
 
-#include <XboxInternals/Disc/Asf.h>
 #include <XboxInternals/IO/StfsIO.h>
-
-#include "package/TextDecoding.h"
-#include "videoplayback.h"
 
 #include <QSet>
 #include <QTreeWidgetItemIterator>
-#include <QStorageInfo>
-#include <QTemporaryDir>
 
 #include <algorithm>
 #include <memory>
-#include <stdexcept>
 #include <string>
 
 using namespace PackageEditing;
@@ -26,29 +22,6 @@ namespace
     // Item data: the package path and whether the row is a folder.
     constexpr int kPathRole = Qt::UserRole;
     constexpr int kFolderRole = Qt::UserRole + 1;
-
-    QString MakeTempFile()
-    {
-        return QDir::tempPath() + "/velocity-" + QUuid::createUuid().toString(QUuid::Id128);
-    }
-
-    struct TempFileRemoval
-    {
-        QString path;
-        ~TempFileRemoval()
-        {
-            if (!path.isEmpty())
-                QFile::remove(path);
-        }
-    };
-
-    QByteArray ReadAll(const QString &path)
-    {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly))
-            throw std::string("The extracted copy could not be read.");
-        return file.readAll();
-    }
 }
 
 PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
@@ -129,10 +102,8 @@ PackageViewer::~PackageViewer()
     // Stop any extraction that still holds `package` before it is released.
     cancelProgressDialogs(this);
 
-    // Child XexDialogs own an StfsIO whose destructor flushes through `package`.
-    const auto xexDialogs = findChildren<XexDialog*>();
-    for (XexDialog *dialog : xexDialogs)
-        delete dialog;
+    // Viewers opened from here may still read through an StfsIO of `package`.
+    ContentOpener::CloseViewers(this);
 
     for (int i = 0; i < gpdActions.size(); i++)
         if (gpdActions.at(i)->property("package").isValid())
@@ -467,7 +438,7 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
     {
         if (choice == "Play")
         {
-            PlayVideo(ItemPath(single));
+            OpenItem(single, "Video");
         }
         else if (choice == "Extract Selected")
         {
@@ -564,224 +535,40 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
     }
 }
 
-bool PackageViewer::PlayVideo(const QString &pathInPackage)
-{
-    if (!VideoPlayback::IsAvailable())
-    {
-        VideoPlayback::Open(this, pathInPackage, pathInPackage, nullptr);
-        return false;
-    }
-
-    const StfsFileEntry entry = package->GetFileEntry(pathInPackage.toStdString());
-    if (entry.nameLen == 0)
-    {
-        QMessageBox::warning(this, "Video", "The file could not be found in the package.");
-        return false;
-    }
-
-    if (entry.fileSize > 0x80000000ull)
-    {
-        QMessageBox::warning(this, "Video",
-                "The video is larger than 2 GiB and cannot be copied to the temporary directory.");
-        return false;
-    }
-
-    const QStorageInfo storage(QDir::tempPath());
-    if (storage.isValid() && entry.fileSize > 0 &&
-            static_cast<quint64>(storage.bytesAvailable()) < entry.fileSize + (64ull << 20))
-    {
-        QMessageBox::warning(this, "Video",
-                "There is not enough free space in the temporary directory for this video.");
-        return false;
-    }
-
-    try
-    {
-        // Probe the package stream before extracting: DRM-protected files can
-        // only fail inside the media backend with an opaque format error.
-        std::unique_ptr<StfsIO> io(package->GetStfsIO(pathInPackage.toStdString()));
-        if (io && XboxInternals::Asf::IsDrmProtected(io.get()))
-        {
-            QMessageBox::warning(this, "Video",
-                    "This video is DRM-protected (Windows Media DRM / PlayReady) and "
-                    "cannot be played.");
-            return false;
-        }
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::warning(this, "Video", QString::fromStdString(error));
-        return false;
-    }
-    catch (const std::exception &error)
-    {
-        QMessageBox::warning(this, "Video", QString(error.what()));
-        return false;
-    }
-
-    auto tempDir = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/velocity-video-XXXXXX");
-    if (!tempDir->isValid())
-    {
-        QMessageBox::warning(this, "Video",
-                "Could not create a temporary directory for the video.");
-        return false;
-    }
-
-    const QString fileName = QFileInfo(pathInPackage).fileName();
-    const QString destination = tempDir->filePath(fileName);
-    package->ExtractFile(pathInPackage.toStdString(), destination.toStdString());
-
-    return VideoPlayback::Open(this, destination, fileName, std::move(tempDir));
-}
-
 void PackageViewer::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, int /*column*/)
 {
     if (item == nullptr || IsFolder(item))
         return;
 
-    const QString type = item->data(1, Qt::UserRole).toString();
-    try
-    {
-        OpenItem(item);
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::critical(this, "Error", "Failed to open the " + (type.isEmpty() ? "file" : type) +
-                ".\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &error)
-    {
-        QMessageBox::critical(this, "Error", "Failed to open the " + (type.isEmpty() ? "file" : type) +
-                ".\n\n" + QString::fromUtf8(error.what()));
-    }
+    OpenItem(item, item->data(1, Qt::UserRole).toString());
 }
 
-void PackageViewer::OpenItem(QTreeWidgetItem *item)
+void PackageViewer::OpenItem(QTreeWidgetItem *item, const QString &type)
 {
-    const QString type = item->data(1, Qt::UserRole).toString();
-    const QString packagePath = ItemPath(item);
-    const std::string path = packagePath.toStdString();
+    const std::string path = ItemPath(item).toStdString();
 
-    if (type == "Video")
+    ContentOpener::Source source;
+    source.name = item->text(0);
+    source.size = package->GetFileEntry(path).fileSize;
+    source.openIO = [this, path]() -> std::unique_ptr<BaseIO>
     {
-        PlayVideo(packagePath);
-        return;
-    }
-
-    if (type == "XEX")
-    {
-        std::unique_ptr<StfsIO> io(package->GetStfsIO(path));
+        std::unique_ptr<StfsIO> io = package->GetStfsIO(path);
         if (!io)
-            throw std::runtime_error("Failed to create streaming IO for XEX file.");
-
-        auto *xex = new Xex(io.get());
-        XexDialog *dialog = new XexDialog(xex, this, io.release());
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        dialog->show();
-        showStatus("XEX opened successfully");
-        return;
-    }
-
-    const bool known = type == "Xdbf" || type == "STRB" || type == "Image" || type == "XML" ||
-            type == "Text" || type == "Archive" || type == "PEC" || type == "STFS";
-    if (!known)
-        return;
-
-    // everything else is read from a temporary copy
-    TempFileRemoval temp{MakeTempFile()};
-    const std::string tempName = temp.path.toStdString();
-
-    if (type == "Xdbf")
+            throw std::string("The file could not be found in the package.");
+        return io;
+    };
+    source.writeBack = [this, path](const QString &editedCopy)
     {
-        if (package->GetFileMagic(path) != 0x58444246)
-        {
-            showStatus("Invalid Gpd");
-            return;
-        }
-
-        package->ExtractFile(path, tempName);
-        auto gpd = std::make_unique<GpdBase>(tempName);
-        showStatus("Gpd parsed successfully");
-
-        bool changed = false;
-        {
-            XdbfDialog dialog(statusBar, std::move(gpd), &changed, this);
-            dialog.exec();
-        }
-
-        if (changed)
-        {
-            package->ReplaceFile(tempName, path);
-            presenter->reload();
-        }
-    }
-    else if (type == "STRB")
-    {
-        if (package->GetFileMagic(path) != 0x53545242)
-            return;
-
-        package->ExtractFile(path, tempName);
-
-        // the dialog owns the asset and the file it keeps open
-        AvatarAsset *asset = new AvatarAsset(tempName);
-        showStatus("STRB file parsed successfully");
-
-        StrbDialog dialog(asset, this);
-        dialog.exec();
-    }
-    else if (type == "Image")
-    {
-        package->ExtractFile(path, tempName);
-
-        QImage image(temp.path);
-        if (image.isNull())
-            throw std::string("The file is not a supported image.");
-
-        ImageDialog *dialog = new ImageDialog(image, item->text(0), this);
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        dialog->show();
-    }
-    else if (type == "XML" || type == "Text")
-    {
-        package->ExtractFile(path, tempName);
-        const QString text = DecodeText(ReadAll(temp.path));
-
-        QDialog *dialog = type == "XML" ?
-                static_cast<QDialog *>(new XmlDialog(text, item->text(0), this)) :
-                static_cast<QDialog *>(new TextDialog(text, item->text(0), this));
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        dialog->show();
-    }
-    else if (type == "Archive")
-    {
-        package->ExtractFile(path, tempName);
-
-        // ArchiveViewer keeps no handle open; delete the temp copy when the
-        // non-modal viewer closes.
-        const QString tempPath = temp.path;
-        ArchiveViewer *dialog = new ArchiveViewer(tempPath, item->text(0), this);
-        dialog->setAttribute(Qt::WA_DeleteOnClose);
-        QObject::connect(dialog, &QObject::destroyed, dialog, [tempPath]() { QFile::remove(tempPath); });
-        temp.path.clear();
-        dialog->show();
-    }
-    else if (type == "PEC" || type == "STFS")
-    {
-        package->ExtractFile(path, tempName);
-
-        {
-            StfsPackage inner(tempName, type == "PEC" ? StfsPackagePEC : 0);
-            {
-                PackageViewer dialog(statusBar, &inner, gpdActions, gameActions, this, false);
-                dialog.exec();
-            }
-            inner.Close();
-        }
-
-        // put back what was changed inside
-        package->ReplaceFile(tempName, path);
+        package->ReplaceFile(editedCopy.toStdString(), path);
         presenter->reload();
-    }
+    };
+
+    ContentOpener::Context context;
+    context.parent = this;
+    context.statusBar = statusBar;
+    context.gpdActions = gpdActions;
+    context.gameActions = gameActions;
+    ContentOpener::OpenContent(Content::FromKey(type), source, context);
 }
 
 void PackageViewer::on_btnStfsTools_clicked()

@@ -10,60 +10,22 @@
 
 namespace
 {
-    // Largest in-memory read allowed for the image/text/XML viewers. FATX
-    // sizes are 32-bit and ReadBytes takes a u32 length.
-    constexpr u32 kMaxMemoryViewerSize = 64u * 1024u * 1024u;
-
-    QString MakeTempFile(const QString &suffix)
-    {
-        return QDir::tempPath() + "/velocity-" +
-                QUuid::createUuid().toString(QUuid::WithoutBraces) + suffix;
-    }
-
-    struct TempFileRemoval
-    {
-        QString path;
-        ~TempFileRemoval()
-        {
-            if (!path.isEmpty())
-                QFile::remove(path);
-        }
-    };
-
     QIcon CoverIcon(const QPixmap &pixmap)
     {
         return QIcon(pixmap.scaled(50, 50, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     }
 }
-#include <QRegularExpression>
 #include <QSettings>
-#include <QUuid>
 #include <QFile>
 #include <QFileInfo>
-#include <QImage>
-#include <QProgressDialog>
-#include <QStorageInfo>
-#include <QTemporaryDir>
 
 #include "device/ContentNames.h"
 #include "titlenameservice.h"
 
 #include <XboxInternals/AsciiCase.h>
-#include <XboxInternals/Disc/Asf.h>
-#include <XboxInternals/Stfs/StfsPackage.h>
 
 #include "streambasedevice.h"
-#include "videoplayback.h"
-
-#include "xdbfdialog.h"
-#include "strbdialog.h"
-#include "ytgrdialog.h"
-#include "xuizdialog.h"
-#include "imagedialog.h"
-#include "textdialog.h"
-#include "xmldialog.h"
-#include "archiveviewer.h"
-#include "isodialog.h"
+#include "contentopener.h"
 
 using namespace DeviceBrowsing;
 
@@ -754,11 +716,7 @@ FatxFileEntry* DeviceViewer::GetFatxFileEntry(QTreeWidgetItem *item)
 
 bool DeviceViewer::IsOpenableType(const QString &type)
 {
-    static const QSet<QString> types = {
-        "STFS", "SVOD", "PEC", "XEX", "XUIZ", "Xdbf", "STRB", "YTGR",
-        "Image", "Text", "XML", "Archive", "ISO", "Video"
-    };
-    return types.contains(type);
+    return Content::FromKey(type) != Content::ContentType::Unknown;
 }
 
 bool DeviceViewer::OpenFileEntry(QTreeWidgetItem *item)
@@ -806,309 +764,62 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
         }
     } resetOpening{this};
 
-    try
+    ContentOpener::Source source;
+    source.name = QString::fromStdString(entry->name);
+    source.size = entry->fileSize;
+    source.openIO = [drive, entry]() -> std::unique_ptr<BaseIO>
     {
-        if (type == "STFS" || type == "PEC")
-        {
-            FatxIO io = drive->GetFatxIO(entry);
-            StfsPackage package(&io, (type == "PEC") ? StfsPackagePEC : 0);
-
-            PackageViewer viewer(statusBar, &package, gpdActions, gameActions, this, false);
-            viewer.exec();
-
-            package.Close();
-            io.Close();
-            return true;
-        }
-
-        if (type == "SVOD")
-        {
-            const std::string rootFilePath = entry->path + entry->name;
-            SVOD *svod = new SVOD(rootFilePath, drive);
-
-            // the dialog takes ownership of the SVOD
-            SvodDialog dialog(svod, statusBar, this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "XEX")
-        {
-            // the dialog owns the Xex, the stack FatxIO stays alive for exec()
-            FatxIO io = drive->GetFatxIO(entry);
-            Xex *xex = new Xex(&io);
-
-            XexDialog dialog(xex, this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "XUIZ")
-        {
-            // the dialog owns the Xuiz; the stack FatxIO must outlive it
-            FatxIO io = drive->GetFatxIO(entry);
-            Xuiz *xuiz = new Xuiz(&io);
-
-            XuizDialog dialog(statusBar, xuiz, this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "Xdbf")
-        {
-            const QString tempPath = MakeTempFile(".gpd");
-            TempFileRemoval remover{tempPath};
-
-            FatxIO io = drive->GetFatxIO(entry);
-            io.SaveFile(tempPath.toStdString());
-            io.Close();
-
-            auto gpd = std::make_unique<GpdBase>(tempPath.toStdString());
-            bool changed = false;
-            {
-                XdbfDialog dialog(statusBar, std::move(gpd), &changed, this);
-                dialog.exec();
-            }
-
-            if (changed)
-            {
-                FatxIO replaceIo = drive->GetFatxIO(entry);
-                replaceIo.ReplaceFile(tempPath.toStdString());
-                replaceIo.Close();
-
-                entry->fileSize = static_cast<u32>(QFileInfo(tempPath).size());
-                item->setText(1, QString::fromStdString(ByteSizeToString(entry->fileSize)));
-                browser->forgetLabel(*entry);
-                RefreshTreeNames();
-            }
-            return true;
-        }
-
-        if (type == "STRB")
-        {
-            const QString tempPath = MakeTempFile(".strb");
-            TempFileRemoval remover{tempPath};
-
-            FatxIO io = drive->GetFatxIO(entry);
-            io.SaveFile(tempPath.toStdString());
-            io.Close();
-
-            // the dialog owns the asset and the file it keeps open
-            AvatarAsset *asset = new AvatarAsset(tempPath.toStdString());
-            StrbDialog dialog(asset, this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "YTGR")
-        {
-            const QString tempPath = MakeTempFile(".ytgr");
-            TempFileRemoval remover{tempPath};
-
-            FatxIO io = drive->GetFatxIO(entry);
-            io.SaveFile(tempPath.toStdString());
-            io.Close();
-
-            Ytgr *ytgr = new Ytgr(tempPath.toStdString());
-            YtgrDialog dialog(ytgr, statusBar, this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "Image" || type == "Text" || type == "XML" || type == "Archive")
-        {
-            if (type != "Archive")
-            {
-                if (entry->fileSize == 0)
-                    throw string("The file is empty.");
-                if (entry->fileSize > kMaxMemoryViewerSize)
-                    throw string("The file is too large to open in memory (limit 64 MiB).");
-            }
-
-            if (type == "Archive")
-            {
-                const QString tempPath = MakeTempFile(".archive");
-                TempFileRemoval remover{tempPath};
-
-                FatxIO io = drive->GetFatxIO(entry);
-                io.SaveFile(tempPath.toStdString());
-                io.Close();
-
-                // ArchiveViewer keeps no handle open, but delete the temp copy when
-                // the non-modal viewer closes.
-                ArchiveViewer *dialog = new ArchiveViewer(tempPath, item->text(0), this);
-                dialog->setAttribute(Qt::WA_DeleteOnClose);
-                QObject::connect(dialog, &QObject::destroyed, dialog,
-                        [tempPath]() { QFile::remove(tempPath); });
-                remover.path.clear();
-                dialog->show();
-                return true;
-            }
-
-            std::vector<u8> buffer(entry->fileSize);
-            FatxIO io = drive->GetFatxIO(entry);
-            io.SetPosition(0);
-            io.ReadBytes(buffer.data(), static_cast<u32>(buffer.size()));
-            io.Close();
-
-            if (type == "Image")
-            {
-                QImage image;
-                if (!image.loadFromData(buffer.data(), static_cast<int>(buffer.size())))
-                    throw string("The file is not a supported image.");
-
-                ImageDialog dialog(image, item->text(0), this);
-                dialog.exec();
-                return true;
-            }
-
-            if (type == "Text")
-            {
-                const QByteArray text(reinterpret_cast<const char *>(buffer.data()),
-                        static_cast<int>(buffer.size()));
-                TextDialog dialog(text, item->text(0), this);
-                dialog.exec();
-                return true;
-            }
-
-            const QString xml = QString::fromUtf8(
-                    reinterpret_cast<const char *>(buffer.data()), static_cast<int>(buffer.size()));
-            XmlDialog dialog(xml, item->text(0), this);
-            dialog.exec();
-            return true;
-        }
-
-        if (type == "Video")
-        {
-            if (entry->fileSize > 0x80000000ull)
-                throw string("The video is larger than 2 GiB and cannot be copied "
-                             "to the temporary directory.");
-
-            const QString tempRoot = QDir::tempPath();
-            const QStorageInfo storage(tempRoot);
-            if (storage.isValid() &&
-                    static_cast<quint64>(storage.bytesAvailable()) < entry->fileSize + (64ull << 20))
-                throw string("There is not enough free space in the temporary "
-                             "directory for this video.");
-
-            {
-                // ASF/PlayReady files would only fail inside the media backend
-                // with an opaque format error.
-                FatxIO probe = drive->GetFatxIO(entry);
-                const bool drm = XboxInternals::Asf::IsDrmProtected(&probe);
-                probe.Close();
-
-                if (drm)
-                    throw string("This video is DRM-protected (Windows Media DRM / "
-                                 "PlayReady) and cannot be played.");
-            }
-
-            // Prefer streaming straight from the drive when the helper gives
-            // us an independent positional reader.
-            const auto helperSource = helperSources.constFind(drive);
-            if (helperSource != helperSources.constEnd())
-            {
-                std::vector<FileExtent> extents;
-                if (drive->GetFileExtents(entry, extents))
-                {
-                    auto client = helperSource->client;
-                    const u32 handle = helperSource->handle.handle;
-
-                    auto stream = std::make_unique<StreamBaseDevice>(extents, entry->fileSize,
-                            [client, handle](u64 offset, u8 *data, u32 length) {
-                        const QByteArray chunk = client->readAt(handle, offset, length);
-                        if (static_cast<u32>(chunk.size()) != length)
-                            throw string("helper: short read while streaming video");
-                        std::memcpy(data, chunk.constData(), length);
-                    });
-
-                    if (!stream->open(QIODevice::ReadOnly))
-                        throw string("Could not open the video stream.");
-
-                    VideoPlayback::Open(this, std::move(stream),
-                            QString::fromStdString(entry->name),
-                            QString::fromStdString(entry->name));
-                    return true;
-                }
-            }
-
-            // No independent reader (direct drive): fall back to a temp copy.
-            auto tempDir = std::make_unique<QTemporaryDir>(tempRoot + "/velocity-video-XXXXXX");
-            if (!tempDir->isValid())
-                throw string("Could not create a temporary directory for the video.");
-
-            const QString fileName = QFileInfo(QString::fromStdString(entry->name)).fileName();
-            const QString destination = tempDir->filePath(fileName);
-
-            FatxIO io = drive->GetFatxIO(entry);
-            QProgressDialog progress(tr("Copying video..."), tr("Cancel"), 0, 100, this);
-            progress.setWindowModality(Qt::WindowModal);
-            progress.setMinimumDuration(0);
-
-            struct CopyContext
-            {
-                QProgressDialog *dialog;
-                bool cancelled;
-            } context{&progress, false};
-
-            auto copyProgress = [](void *arg, u32 current, u32 total)
-            {
-                auto *ctx = static_cast<CopyContext *>(arg);
-                if (ctx->dialog->wasCanceled())
-                {
-                    ctx->cancelled = true;
-                    throw string("Video copy cancelled.");
-                }
-
-                if (total > 0)
-                    ctx->dialog->setMaximum(static_cast<int>(total));
-                ctx->dialog->setValue(static_cast<int>(current));
-                QApplication::processEvents();
-            };
-
-            try
-            {
-                io.SaveFile(destination.toStdString(), copyProgress, &context);
-            }
-            catch (const std::string &error)
-            {
-                if (context.cancelled)
-                {
-                    statusBar->showMessage(tr("Video copy cancelled"), 3000);
-                    return true;
-                }
-
-                throw;
-            }
-
-            io.Close();
-            progress.close();
-
-            VideoPlayback::Open(this, destination, QString::fromStdString(entry->name),
-                    std::move(tempDir));
-            return true;
-        }
-
-        if (type == "ISO")
-        {
-            // The dialog takes ownership of the IO; the drive stays alive
-            // because exec() blocks until the viewer is closed.
-            auto imageIo = std::make_unique<FatxIO>(drive->GetFatxIO(entry));
-            IsoDialog dialog(statusBar, this);
-            if (dialog.loadIsoContents(std::move(imageIo), QString::fromStdString(entry->name)))
-                dialog.exec();
-            return true;
-        }
-    }
-    catch (const std::string &error)
+        return std::make_unique<FatxIO>(drive->GetFatxIO(entry));
+    };
+    // FatxIO writes and grows the file on the drive, so packages are edited
+    // in place; the drive is only safe to use while this call runs.
+    source.openInPlace = true;
+    source.readersEndWithCall = true;
+    source.openSvod = [drive, entry]() { return new SVOD(entry->path + entry->name, drive); };
+    source.writeBack = [this, drive, entry, item](const QString &editedCopy)
     {
-        QMessageBox::warning(this, "Problem Opening",
-                "The file could not be opened.\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &error)
+        FatxIO io = drive->GetFatxIO(entry);
+        io.ReplaceFile(editedCopy.toStdString());
+        io.Close();
+
+        entry->fileSize = static_cast<u32>(QFileInfo(editedCopy).size());
+        item->setText(1, QString::fromStdString(ByteSizeToString(entry->fileSize)));
+        browser->forgetLabel(*entry);
+        RefreshTreeNames();
+    };
+
+    // Stream videos straight from the drive when the helper gives an
+    // independent positional reader; a direct drive needs a temporary copy.
+    const auto helperSource = helperSources.constFind(drive);
+    if (helperSource != helperSources.constEnd())
     {
-        QtHelpers::ShowUnexpectedError(this, error);
+        auto client = helperSource->client;
+        const u32 handle = helperSource->handle.handle;
+        source.openVideoStream = [drive, entry, client, handle]() -> std::unique_ptr<QIODevice>
+        {
+            std::vector<FileExtent> extents;
+            if (!drive->GetFileExtents(entry, extents))
+                return nullptr;
+
+            auto stream = std::make_unique<StreamBaseDevice>(extents, entry->fileSize,
+                    [client, handle](u64 offset, u8 *data, u32 length) {
+                const QByteArray chunk = client->readAt(handle, offset, length);
+                if (static_cast<u32>(chunk.size()) != length)
+                    throw string("helper: short read while streaming video");
+                std::memcpy(data, chunk.constData(), length);
+            });
+            if (!stream->open(QIODevice::ReadOnly))
+                throw string("Could not open the video stream.");
+            return stream;
+        };
     }
+
+    ContentOpener::Context context;
+    context.parent = this;
+    context.statusBar = statusBar;
+    context.gpdActions = gpdActions;
+    context.gameActions = gameActions;
+    ContentOpener::OpenContent(Content::FromKey(type), source, context);
 
     // The type is routable, so never fall through to folder navigation.
     return true;

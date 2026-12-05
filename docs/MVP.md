@@ -116,8 +116,8 @@ amount of clicking through the dialog had pointed at.
    `FatxDrive` on a small dev-kit-layout image built in a temporary file
    (`tests/velocity/fatx_image`). Still in `DeviceViewer`: drive detection
    and the privileged helper, the transfer, property, backup/restore,
-   partition and security dialogs, drag and drop, "Open"/"Open As" and the
-   navigation tree's widgets.
+   partition and security dialogs, drag and drop and the navigation tree's
+   widgets. "Open"/"Open As" went to the content opener (below).
    **Package viewer (3b).** Done. `core/package/`: `PackageContent` (the
    listing as a tree with package paths, what to extract for a selection or
    the whole package, the title IDs of a profile's GPDs), `PackageSummary`
@@ -127,8 +127,8 @@ amount of clicking through the dialog had pointed at.
    removes and renames; after anything that changes the package the view
    asks it to reload, so the tree and the listing never go stale. The tests
    build real STFS packages (`tests/velocity/stfs_fixture`). Still in
-   `PackageViewer`: extract, inject and replace (progress dialogs), opening
-   files, the "Open In" menu and the metadata, properties and STFS tools
+   `PackageViewer`: extract, inject and replace (progress dialogs), the
+   "Open In" menu and the metadata, properties and STFS tools
    dialogs.
 4. **Game adder and metadata.** Done. `core/games/`: `GameCatalog` (the
    online listing without the games a profile has, GPD names, the tile
@@ -145,6 +145,17 @@ amount of clicking through the dialog had pointed at.
    from the model, with an "Unknown" entry for a value the lists don't know.
    Pure display dialogs (certificate, licensing data, …) are not worth
    migrating.
+5. **Opening files.** Done. `core/content/ContentType` decides a file's type
+   from its magic and name (`Content::Detect`, which `QtHelpers::GetFileIcon`
+   stores in the tree items) and holds the size limits of the in-memory
+   viewers and of video copies. `ContentOpener::OpenContent` (GUI) opens a
+   type in its viewer for the device viewer, the package viewer, the disc
+   image viewer and files dropped on the main window. Each of them only
+   describes where the bytes come from (`ContentOpener::Source`: a reader,
+   an optional write-back, whether the readers outlive the call); the four
+   copies of the type switch, with their own extension lists, size checks
+   and video code, are gone. The opener shows dialogs, so it stays outside
+   `velocity_core`; the tests cover the detection and the limits.
 
 Each step lands on its own and leaves the app working.
 

@@ -108,8 +108,7 @@ private:
     static bool IsFolder(const QTreeWidgetItem *item);
     QStringList SelectedPaths() const;
     void Extract(const std::vector<PackageEditing::ExtractItem> &files, const QString &destination);
-    void OpenItem(QTreeWidgetItem *item);
-    bool PlayVideo(const QString &pathInPackage);
+    void OpenItem(QTreeWidgetItem *item, const QString &type);
 
     StfsPackage *package;
     bool disposePackage;

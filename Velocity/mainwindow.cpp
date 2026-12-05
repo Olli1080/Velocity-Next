@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "contentopener.h"
 
 #include <QDesktopServices>
 #include <QJsonDocument>
@@ -619,58 +620,39 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
 
                     break;
                 }
-                case 0x58444246:    // Xdbf
-                {
-                    auto gpd = std::make_unique<GpdBase>(fileName);
-                    ui->statusBar->showMessage("Gpd parsed successfully", 3000);
-
-                    XdbfDialog *dialog = new XdbfDialog(ui->statusBar, std::move(gpd), nullptr, this);
-                    dialog->setAttribute(Qt::WA_DeleteOnClose);
-                    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
-                    dialog->show();
-
-                    break;
-                }
-                case 0x53545242:    // STRB
-                {
-                    AvatarAsset *asset = new AvatarAsset(fileName);
-
-                    StrbDialog *dialog = new StrbDialog(asset, this);
-                    dialog->setAttribute(Qt::WA_DeleteOnClose);
-                    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
-                    dialog->show();
-
-                    ui->statusBar->showMessage("STRB file parsed successfully", 3000);
-                    break;
-                }
-
-                case 0x59544752:    // Ytgr
-                {
-                    Ytgr *ytgr = new Ytgr(fileName);
-
-                    YtgrDialog *dialog = new YtgrDialog(ytgr, ui->statusBar, this);
-                    dialog->setAttribute(Qt::WA_DeleteOnClose);
-                    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
-                    dialog->show();
-
-                    break;
-                }
-                case 0x58455832:    // XEX2
-                {
-                    Xex *xex = new Xex(fileName);
-
-                    XexDialog *dialog = new XexDialog(xex, this);
-                    dialog->setAttribute(Qt::WA_DeleteOnClose);
-                    QtHelpers::AddSubWindow(ui->mdiArea, dialog);
-                    dialog->show();
-
-                    break;
-                }
                 default:
-                    QMessageBox::warning(this, "Unknown File Format",
-                            "The following file is an unknown format. Velocity can only read STFS, SVOD, ISO, Xdbf, XEX, Ytgr, and STRB files.\n\n"
-                            + QString::fromStdString(fileName));
+                {
+                    const QFileInfo info(qFileName);
+
+                    ContentOpener::Source source;
+                    source.name = info.fileName();
+                    source.size = static_cast<u64>(info.size());
+                    source.localPath = qFileName;
+                    source.openIO = [fileName]() -> std::unique_ptr<BaseIO>
+                    {
+                        return std::make_unique<FileIO>(fileName);
+                    };
+                    source.openSvod = [fileName]() { return new SVOD(fileName); };
+
+                    ContentOpener::Context context;
+                    context.parent = this;
+                    context.statusBar = ui->statusBar;
+                    context.gpdActions = gpdActions;
+                    context.gameActions = gameActions;
+                    context.show = [this](QWidget *viewer)
+                    {
+                        QtHelpers::AddSubWindow(ui->mdiArea, viewer);
+                        viewer->show();
+                    };
+
+                    if (!ContentOpener::OpenContent(Content::Detect(fileMagic, info.fileName()),
+                            source, context))
+                        QMessageBox::warning(this, "Unknown File Format",
+                                "The following file is an unknown format. Velocity can read STFS, SVOD, "
+                                "ISO, Xdbf, XEX, XUIZ, Ytgr and STRB files, images, text, XML, "
+                                "archives and videos.\n\n" + qFileName);
                     break;
+                }
             }
         }
         catch (string error)

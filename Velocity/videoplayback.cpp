@@ -1,5 +1,7 @@
 #include "videoplayback.h"
 
+#include "content/ContentType.h"
+
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QSet>
@@ -12,13 +14,6 @@
 
 namespace
 {
-    QSet<QString> videoExtensions()
-    {
-        return {
-            "wmv", "asf", "avi", "mp4", "m4v", "mov", "mkv", "webm", "bik"
-        };
-    }
-
 #ifdef VELOCITY_HAS_VIDEO
     QMediaFormat::FileFormat expectedFormat(const QString &suffix)
     {
@@ -50,7 +45,7 @@ bool VideoPlayback::IsAvailable()
 
 bool VideoPlayback::IsVideoExtension(const QString &fileName)
 {
-    return videoExtensions().contains(QFileInfo(fileName).suffix().toLower());
+    return Content::IsVideoFileName(fileName);
 }
 
 bool VideoPlayback::Open(QWidget *parent, std::unique_ptr<QIODevice> device,

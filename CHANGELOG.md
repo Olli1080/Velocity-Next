@@ -309,6 +309,41 @@
   runtime, and `BUILD.md` documents the option and the Linux runtime
   requirement.
 
+### 📂 Opening files
+
+- The device viewer, the package viewer, the disc image viewer and files
+  dropped on the main window open files through one `ContentOpener`, and
+  every file list takes the type from `Content::Detect` (`velocity_core`,
+  tested). There were four copies of the type switch, each with its own
+  extension lists, size checks and video code. What this changes:
+  - The disc image viewer opens every type the other viewers open (GPDs,
+    avatar assets and textures, XUIZ, archives, disc images inside the image);
+    before, it only opened packages and XEX files by magic and everything
+    else by its own extension list. Editing a GPD there says that the changes
+    were discarded, since the image is read-only. Nothing opens while an
+    extraction is running, which only videos checked before: the extraction
+    reads the image on another thread.
+  - The package viewer also opens XUIZ files, avatar textures (YTGR) and disc
+    images, and its text viewer detects the encoding like the device
+    viewer's (Shift-JIS, GBK, Big5, EUC-KR), instead of reading only UTF-8 or
+    Latin-1.
+  - Dropped files also open as XEX1, XUIZ, image, text, XML, archive and
+    video.
+  - JPEG and GIF files are recognised by their magic, BMP and GIF files by
+    their extension. `.tga` and `.dds` files are no longer offered to the
+    image viewer, which can't read them; "Extract" still saves them.
+  - On a device, image, text, XML, avatar and archive viewers no longer
+    block the device viewer: they work on a copy. A video streamed through
+    the device helper is no longer refused for being larger than 2 GiB or
+    for the free space in the temporary directory, which only matter for a
+    copy.
+  - Temporary copies keep the file's name in a `velocity-open-*` directory
+    of their own and are removed when the viewer closes, and copying shows a
+    progress dialog that can be cancelled when it takes a while. The disc
+    image viewer's previews no longer collect in `velocity_iso_preview`.
+  - A file that can't be opened shows one "Problem Opening" message with its
+    name, in every viewer.
+
 ### 📦 Package Viewer
 
 - The header, the file tree, rehash and resign, remove and rename run in

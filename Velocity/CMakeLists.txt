@@ -48,6 +48,7 @@ set(SOURCES
   profileeditor.cpp
   propertiesdialog.cpp
   qthelpers.cpp
+  contentopener.cpp
   renamedialog.cpp
   securitysectordialog.cpp
   singleprogressdialog.cpp
@@ -141,6 +142,7 @@ set(UI_FORMS
 # widgets, so tests/velocity can exercise them without a display.
 add_library(velocity_core STATIC
   core/TempDirectory.cpp
+  core/content/ContentType.cpp
   core/device/ContentLabels.cpp
   core/device/ContentNames.cpp
   core/device/DeviceBrowserPresenter.cpp

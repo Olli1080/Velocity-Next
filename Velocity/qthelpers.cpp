@@ -4,7 +4,7 @@
 
 #include <XboxInternals/Stfs/XContentHeader.h>
 
-#include "videoplayback.h"
+#include "content/ContentType.h"
 
 QString QtHelpers::ByteArrayToString(u8 *buffer, u32 len, bool spacesBetween)
 {
@@ -364,104 +364,36 @@ void QtHelpers::CollapseAllChildren(QTreeWidgetItem *item)
 void QtHelpers::GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidgetItem &item,
                             FileSystem fileSystem)
 {
-    item.setData(1, Qt::UserRole, "");
+    using Content::ContentType;
 
-    switch (magic)
+    const ContentType type = Content::Detect(magic, fileName, fileSystem);
+    item.setData(1, Qt::UserRole, Content::Key(type));
+
+    switch (type)
     {
-        case CON:
-        case LIVE:
-        case PIRS:
+        case ContentType::Stfs:
+        case ContentType::Svod:
             icon = QIcon(":/Images/PackageFileIcon.png");
-            // STFS and SVOD share the header magic; only the file system differs.
-            item.setData(1, Qt::UserRole, fileSystem == FileSystemSVOD ? "SVOD" : "STFS");
             break;
-        case 0x58444246:    // Xdbf
+        case ContentType::Pec:
+            icon = QIcon(":/Images/PecFileIcon.png");
+            break;
+        case ContentType::Xdbf:
             icon = QIcon(":/Images/GpdFileIcon.png");
-            item.setData(1, Qt::UserRole, "Xdbf");
             break;
-        case 0x53545242:    // STRB
+        case ContentType::Strb:
             icon = QIcon(":/Images/StrbFileIcon.png");
-            item.setData(1, Qt::UserRole, "STRB");
             break;
-        case 0x58455831:    // XEX1
-        case 0x58455832:    // XEX2
+        case ContentType::Xex:
             icon = QIcon(":/Images/XEXFileIcon.png");
-            item.setData(1, Qt::UserRole, "XEX");
             break;
-        case 0x3026B275:    // ASF (WMV/WMA)
-        case 0x1A45DFA3:    // EBML (Matroska/WebM)
-            icon = QIcon(":/Images/DefaultFileIcon.png");
-            item.setData(1, Qt::UserRole, "Video");
-            break;
-        case 0x5855495A:    // XUIZ
-            icon = QIcon(":/Images/DefaultFileIcon.png");
-            item.setData(1, Qt::UserRole, "XUIZ");
-            break;
-        case 0x59544752:    // YTGR
-            icon = QIcon(":/Images/DefaultFileIcon.png");
-            item.setData(1, Qt::UserRole, "YTGR");
-            break;
-        case 0x89504E47:    // PNG
+        case ContentType::Image:
             icon = QIcon(":/Images/ImageFileIcon.png");
-            item.setData(1, Qt::UserRole, "Image");
-            break;
-        case 0x504B0304:    // ZIP (PK..)
-        case 0x504B0506:    // ZIP (empty archive)
-        case 0x504B0708:    // ZIP (spanned archive)
-        case 0x377ABCAF:    // 7z ("7z¼¯'")
-        case 0x52617221:    // RAR ("Rar!")
-            icon = QIcon(":/Images/DefaultFileIcon.png");
-            item.setData(1, Qt::UserRole, "Archive");
             break;
         default:
-            // Bink 1: "BIK" plus a revision letter as the fourth byte.
-            if ((magic & 0xFFFFFF00u) == 0x42494B00u)
-            {
-                icon = QIcon(":/Images/DefaultFileIcon.png");
-                item.setData(1, Qt::UserRole, "Video");
-                break;
-            }
-
-            int index = fileName.lastIndexOf(".");
-            QString extension = "";
-            if (index != -1)
-                extension = fileName.mid(index).toLower();
-
-            if (fileName == "Account")
-                icon = QIcon(":/Images/AccountFileIcon.png");
-            else if (fileName == "PEC")
-            {
-                icon = QIcon(":/Images/PecFileIcon.png");
-                item.setData(1, Qt::UserRole, "PEC");
-            }
-            else if (extension == ".jpg" || extension == ".jpeg")
-            {
-                icon = QIcon(":/Images/ImageFileIcon.png");
-                item.setData(1, Qt::UserRole, "Image");
-            }
-            else if (VideoPlayback::IsVideoExtension(fileName))
-            {
-                icon = QIcon(":/Images/DefaultFileIcon.png");
-                item.setData(1, Qt::UserRole, "Video");
-            }
-            else if (extension == ".iso")
-            {
-                icon = QIcon(":/Images/DefaultFileIcon.png");
-                item.setData(1, Qt::UserRole, "ISO");
-            }
-            else if (extension == ".xml")
-            {
-                icon = QIcon(":/Images/DefaultFileIcon.png");
-                item.setData(1, Qt::UserRole, "XML");
-            }
-            else if (extension == ".txt" || extension == ".ini" || extension == ".cfg" || 
-                     extension == ".json" || extension == ".log" || extension == ".toc")
-            {
-                icon = QIcon(":/Images/DefaultFileIcon.png");
-                item.setData(1, Qt::UserRole, "Text");
-            }
-            else
-                icon = QIcon(":/Images/DefaultFileIcon.png");
+            icon = QIcon(fileName == "Account" ? ":/Images/AccountFileIcon.png"
+                                               : ":/Images/DefaultFileIcon.png");
+            break;
     }
 }
 
