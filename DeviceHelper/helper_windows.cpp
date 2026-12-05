@@ -2,6 +2,17 @@
 // The whole file is Windows only; helper_posix.cpp is its counterpart.
 #if defined(_WIN32)
 
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0601
+#endif
+#include <windows.h>
+
 #include "helper_platform.h"
 #include "device_validation.h"
 
@@ -358,10 +369,10 @@ namespace
 
     void close_device(Device &device)
     {
-        if (device.handle != INVALID_HANDLE_VALUE)
+        if (device.handle != nullptr)
         {
             CloseHandle(device.handle);
-            device.handle = INVALID_HANDLE_VALUE;
+            device.handle = nullptr;
         }
     }
 

@@ -7,10 +7,6 @@
 #include <ctype.h>
 #include <iomanip>
 
-#ifndef _WIN32
-    #include <sys/stat.h>
-#endif
-
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 #include <XboxInternals/IO/FatxIO.h>

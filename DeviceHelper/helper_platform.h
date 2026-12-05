@@ -10,19 +10,6 @@
 #include <cstdint>
 #include <string>
 
-#if defined(_WIN32)
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef _WIN32_WINNT
-#define _WIN32_WINNT 0x0601
-#endif
-#include <windows.h>
-#endif
-
 namespace velocity::helper::server
 {
     namespace vh = velocity::helper;
@@ -36,7 +23,7 @@ namespace velocity::helper::server
         uint64_t size = 0;
         bool writable = false;
 #if defined(_WIN32)
-        HANDLE handle = INVALID_HANDLE_VALUE;
+        void *handle = nullptr; // Win32 HANDLE, opened and closed by helper_windows.cpp
         uint32_t sectorSize = kSectorFallback;
 #else
         int fd = -1;

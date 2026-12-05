@@ -33,10 +33,6 @@
 #include <XboxInternals/Stfs/StfsConstants.h>
 #include <ctype.h>
 
-#ifdef _WIN32
-#include <direct.h>
-#endif
-
 enum VelocityDropAction
 {
     OpenInPackageViewer,

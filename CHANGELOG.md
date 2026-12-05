@@ -147,6 +147,12 @@
   `header_usings` test (`tools/check_header_usings.py`) fails on any
   `using namespace` or `using X::name` in a header unless `X` is one of the
   project's own namespaces.
+- Headers no longer include platform headers under `#ifdef` that only their
+  sources need: `<windows.h>` moves from the device helper's
+  `helper_platform.h` into `helper_windows.cpp` (the device handle is a
+  `void *` there, as `protocol.h` already does), and the unused `<direct.h>`
+  (`qthelpers.h`), `<unistd.h>` (`Account.h`) and `<sys/stat.h>`
+  (`XContentDevice.h`) are gone.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
