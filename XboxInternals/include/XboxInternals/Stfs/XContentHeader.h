@@ -110,80 +110,82 @@ public:
     bool VerifyPackageSignature();
     ~XContentHeader();
 
+    // Every field starts out zero: a package that is being created
+    // (MetadataSkipRead) writes them before anything reads them.
     Magic magic = Unknown;
 
     // only console signed
-    Certificate certificate;
+    Certificate certificate{};
 
     // only strong signed
-    u8 packageSignature[0x100];
+    u8 packageSignature[0x100]{};
 
-    LicenseEntry licenseData[0x10];
-    u8 headerHash[0x14];
-    u32 headerSize;
-    ContentType contentType;
-    u32 metaDataVersion;
-    u64 contentSize;
-    u32 mediaID;
-    u32 version;
-    u32 baseVersion;
-    u32 titleID;
-    u8 platform;
-    u8 executableType;
-    u8 discNumber;
-    u8 discInSet;
-    u32 savegameID;
-    u8 consoleID[5];
-    u8 profileID[8];
+    LicenseEntry licenseData[0x10]{};
+    u8 headerHash[0x14]{};
+    u32 headerSize{};
+    ContentType contentType{};
+    u32 metaDataVersion{};
+    u64 contentSize{};
+    u32 mediaID{};
+    u32 version{};
+    u32 baseVersion{};
+    u32 titleID{};
+    u8 platform{};
+    u8 executableType{};
+    u8 discNumber{};
+    u8 discInSet{};
+    u32 savegameID{};
+    u8 consoleID[5]{};
+    u8 profileID[8]{};
 
-    StfsVolumeDescriptor stfsVolumeDescriptor;
-    SvodVolumeDescriptor svodVolumeDescriptor;
-    FileSystem fileSystem;
+    StfsVolumeDescriptor stfsVolumeDescriptor{};
+    SvodVolumeDescriptor svodVolumeDescriptor{};
+    FileSystem fileSystem{};
 
     // only in PEC, and im not sure exactly what this byte is but it needs to always be set to 1
-    bool enabled = false;   // not read for a package that is being created
+    bool enabled{};
 
     // metadata v1
-    u32 dataFileCount;
-    u64 dataFileCombinedSize;
-    u8 deviceID[0x14];
-    wstring displayName;
-    wstring displayDescription;
-    wstring publisherName;
-    wstring titleName;
-    u8 transferFlags;
-    u32 thumbnailImageSize;
-    u32 titleThumbnailImageSize;
+    u32 dataFileCount{};
+    u64 dataFileCombinedSize{};
+    u8 deviceID[0x14]{};
+    wstring displayName{};
+    wstring displayDescription{};
+    wstring publisherName{};
+    wstring titleName{};
+    u8 transferFlags{};
+    u32 thumbnailImageSize{};
+    u32 titleThumbnailImageSize{};
 
     // credit to Eaton for all the extra metadata stuff
-    InstallerType installerType;
+    InstallerType installerType{};
 
     // Avatar Asset
-    AssetSubcategory subCategory;
-    u32 colorizable;
-    u8 guid[0x10];
-    SkeletonVersion skeletonVersion;
+    AssetSubcategory subCategory{};
+    u32 colorizable{};
+    u8 guid[0x10]{};
+    SkeletonVersion skeletonVersion{};
 
     // media
-    u8 seriesID[0x10];
-    u8 seasonID[0x10];
-    u16 seasonNumber;
-    u16 episodeNumber;
+    u8 seriesID[0x10]{};
+    u8 seasonID[0x10]{};
+    u16 seasonNumber{};
+    u16 episodeNumber{};
 
     // installer progress cache data
-    OnlineContentResumeState resumeState;
-    u32 currentFileIndex;
-    u64 currentFileOffset;
-    u64 bytesProcessed;
-    time_t lastModified;
-    u8 cabResumeData[5584];
+    OnlineContentResumeState resumeState{};
+    u32 currentFileIndex{};
+    u64 currentFileOffset{};
+    u64 bytesProcessed{};
+    time_t lastModified{};
+    u8 cabResumeData[5584]{};
 
     // installer update data
-    Version installerBaseVersion;
-    Version installerVersion;
+    Version installerBaseVersion{};
+    Version installerVersion{};
 
-    std::vector<u8> thumbnailImage;
-    std::vector<u8> titleThumbnailImage;
+    std::vector<u8> thumbnailImage{};
+    std::vector<u8> titleThumbnailImage{};
 
 private:
     BaseIO *io;
