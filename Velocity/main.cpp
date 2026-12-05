@@ -45,7 +45,6 @@ int main(int argc, char *argv[]) {
     qRegisterMetaType<TitleEntry>("TitleEntry");
     qRegisterMetaType<StfsPackage*>("StfsPackage*");
     qRegisterMetaType<StfsFileEntry*>("StfsFileEntry*");
-    qRegisterMetaType<AvatarAwardData*>("AvatarAwardData*");
 
     // Initialize theme manager (supports Auto/Dark/Light modes)
     ThemeManager::instance().initialize();

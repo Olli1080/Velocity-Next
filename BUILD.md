@@ -221,7 +221,7 @@ cmake -S . -B build/sanitize -G Ninja \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   -DSANITIZERS=address,undefined
 cmake --build build/sanitize -j \
-  --target xbi_tests discextractplan_tests device_policy_test velocity-device-helper
+  --target xbi_tests velocity_tests discextractplan_tests device_policy_test velocity-device-helper
 ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
   ctest --test-dir build/sanitize --output-on-failure
 
@@ -241,8 +241,9 @@ cmake --build build/fuzz --target lzx_fuzz xex_fuzz -j
 the optional-header, section and rating tables. `lzx_fuzz` feeds the LZX decoder.
 
 `tests/` in this repository contains only what CI can run on a bare runner: the
-GoogleTest suites (`xbi_tests`, built from `tests/xbi/` with one file per area,
-`discextractplan_tests` and `device_policy_test`),
+GoogleTest suites (`xbi_tests`, built from `tests/xbi/` with one file per area;
+`velocity_tests`, the GUI's models and presenters from `tests/velocity/`, see
+`docs/MVP.md`; `discextractplan_tests` and `device_policy_test`),
 the helper argument checks and the fuzz targets. ctest lists every GoogleTest
 case as its own test (`Lzx.Garbage`, `Stfs.CounterRepair`, ...), so
 `ctest -R <name>` runs a single case. The corpus, differential and mutation harness

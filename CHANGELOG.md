@@ -34,6 +34,10 @@
   XEX/LZX, STFS, SVOD/ASF, FATX, XDBF, garbage input) and its target is renamed
   from `xbi_smoke` to `xbi_tests`.
 - The unused `Velocity/json.{h,cpp}` (not part of any target) is removed.
+- New static library `velocity_core` (Qt Core and XboxInternals, no widgets)
+  for the GUI's models and presenters, tested by `velocity_tests`
+  (`tests/velocity/`) with fake views and real GPD files. `docs/MVP.md`
+  describes the split and the order in which the dialogs move over.
 
 ### 🗜️ Archive viewer
 
@@ -65,6 +69,29 @@
   value, so the profile editor showed them empty and saved none of the edits.
   `SettingEntryType` had gained its `Unknown` sentinel as the first
   enumerator, which moved every type off the byte stored in the file.
+
+### 🏅 Profile editor
+
+- The achievement and avatar award tabs run on presenters in
+  `velocity_core`; the counter arithmetic is tested against real GPD files.
+- Switching an achievement between "Unlocked Online" and "Unlocked Offline"
+  now adjusts the game's online count in both directions.
+- "Unlock All" and "Unlock Everything" add the newly unlocked achievements to
+  the gamercard's achievement count, not only to its gamerscore. "Unlock
+  Everything" shows the gamercard's gamerscore afterwards instead of the sum
+  of every game's total.
+- "Create Achievement" opens the game GPD for writing first (it wrote to a
+  closed file), and a failed creation leaves the list and the game's totals
+  unchanged.
+- A failed write no longer leaves a game GPD open or the counters half
+  updated, and counters that are already inconsistent stop at zero instead of
+  wrapping around.
+- The "x out of y unlocked" lines follow every state change, locking
+  included, and "Unlock All" updates the state box of the open achievement
+  or award.
+- A downloaded award image is stored under the title and image ID it was
+  requested for, and a late download no longer replaces the image of the
+  award now on screen.
 
 ### ⌨️ xbstore-cli
 

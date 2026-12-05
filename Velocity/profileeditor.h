@@ -32,6 +32,12 @@
 #include "achievementcreationwizard.h"
 #include "AvatarAssetDownloader.h"
 
+#include "UserPrompt.h"
+#include "profile/AchievementsPresenter.h"
+#include "profile/AvatarAwardsPresenter.h"
+
+#include <memory>
+
 using namespace std;
 
 namespace Ui
@@ -158,35 +164,13 @@ const RegionStr regions[] =
     { "Zimbabwe", 110 }
 };
 
-struct GameEntry
-{
-    GameGpd *gpd;
-    TitleEntry *titleEntry;
-    bool updated;
-    string tempFileName;
-    string gpdName;
-};
-
-struct AvatarAwardGameEntry
-{
-    GameGpd *gameGpd;
-    TitleEntry *titleEntry;
-    AvatarAwardGpd *gpd;
-    bool updated;
-    string tempFileName;
-    string gpdName;
-};
-
-enum State
-{
-    StateLocked,
-    StateUnlockedOffline,
-    StateUnlockedOnline
-};
-
-Q_DECLARE_METATYPE( AvatarAwardData* )
-
-class ProfileEditor : public QDialog
+// The achievement and avatar award tabs are views for AchievementsPresenter and
+// AvatarAwardsPresenter (Velocity/core/profile, see docs/MVP.md); loading,
+// the gamercard page and saving still live here.
+class ProfileEditor : public QDialog,
+    private IUserPrompt,
+    private ProfileEditing::IAchievementsView,
+    private ProfileEditing::IAvatarAwardsView
 {
     Q_OBJECT
 
@@ -274,8 +258,10 @@ private:
     AvatarAssetDownloader *downloader;
 
     vector<string> tempFiles;
-    vector<GameEntry> games;
-    vector<AvatarAwardGameEntry> aaGames;
+    ProfileEditing::ProfileTitles titles;
+    std::unique_ptr<ProfileEditing::AchievementsPresenter> achievements;
+    std::unique_ptr<ProfileEditing::AvatarAwardsPresenter> avatarAwards;
+    QString pendingAwardImageUrl;
 
     string pecTempPath;
     string dashGpdTempPath;
@@ -291,26 +277,35 @@ private:
     QString v1TempPath, v2TempPath;
     QString assetSavePath;
 
-    GameEntry *gameEntry(int index);
-    const GameEntry *gameEntry(int index) const;
-    AvatarAwardGameEntry *avatarAwardEntry(int index);
-    const AvatarAwardGameEntry *avatarAwardEntry(int index) const;
-
     void addToDashGpd(SettingEntry *entry, SettingEntryType type, u64 id);
-    void updateAvatarAward(TitleEntry *entry, AvatarAwardGpd *gpd, AvatarAwardData *award,
-            State toSet);
-    void updateAchievement(TitleEntry *entry, AchievementEntry *chiev, State toSet, GameGpd *gpd);
-    State getStateFromFlags(u32 flags);
     void saveAll();
-    void loadGameInfo(int index);
-    void loadAchievementInfo(int gameIndex, unsigned int chievIndex);
-    void loadAwardGameInfo(int index);
-    void loadAvatarAwardInfo(int gameIndex, unsigned int awardIndex);
     void showAllGames();
     void showAllAwardGames();
     void saveImage(QPoint p, QLabel *imgLabel);
-    void unlockAllAchievements(int index);
-    void unlockAllAwards(int index);
+
+    // IUserPrompt
+    void showStatus(const QString &message) override;
+    void showError(const QString &title, const QString &message) override;
+    bool confirm(const QString &title, const QString &question) override;
+
+    // IAchievementsView
+    void showAchievements(const QList<ProfileEditing::AchievementRow> &rows) override;
+    void appendAchievement(const ProfileEditing::AchievementRow &row) override;
+    void setAchievementState(int row, ProfileEditing::UnlockState state) override;
+    void showGameSummary(const ProfileEditing::GameSummary &summary) override;
+    void requestGameBoxArt(const QString &url) override;
+    void showAchievementDetails(const ProfileEditing::AchievementDetails &details) override;
+    void showAchievementUnlockTime(const QDateTime &time, bool editable) override;
+    void showGamerscore(u32 gamerscore) override;
+
+    // IAvatarAwardsView
+    void showAwards(const QList<ProfileEditing::AwardRow> &rows) override;
+    void setAwardState(int row, ProfileEditing::UnlockState state) override;
+    void showAwardGameSummary(const ProfileEditing::AwardGameSummary &summary) override;
+    void requestAwardGameBoxArt(const QString &url) override;
+    void showAwardDetails(const ProfileEditing::AwardDetails &details) override;
+    void showAwardUnlockTime(const QDateTime &time, bool editable) override;
+    void requestAwardImage(const QString &url, u32 titleId, u32 imageId) override;
 };
 
 #endif // PROFILEEDITOR_H

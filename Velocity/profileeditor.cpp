@@ -348,15 +348,14 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         // if there aren't any achievements for it, then don't add it to the game list
         if (dashGpd->gamesPlayed.at(i).achievementCount != 0)
         {
-            GameEntry g = { gpd, &dashGpd->gamesPlayed.at(i), false, tempPath, gpdName.toStdString() };
-            games.push_back(g);
+            titles.games.push_back({ gpd, &dashGpd->gamesPlayed.at(i), false, tempPath,
+                                     gpdName.toStdString() });
         }
 
         // if there are avatar awards then add it to the vector
         if (dashGpd->gamesPlayed.at(i).avatarAwardCount != 0)
         {
-            AvatarAwardGameEntry a = { gpd, &dashGpd->gamesPlayed.at(i), nullptr, false, string(""), string("") };
-            aaGames.push_back(a);
+            titles.awardGames.push_back({ gpd, &dashGpd->gamesPlayed.at(i), nullptr, false, "", "" });
         }
 
         // create the tree widget item
@@ -384,19 +383,18 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
         QApplication::processEvents();
     }
 
-    if (ui->gamesList->topLevelItemCount() >= 1)
+    titles.dashboard = dashGpd;
+    achievements = std::make_unique<ProfileEditing::AchievementsPresenter>(titles,
+            static_cast<ProfileEditing::IAchievementsView &>(*this), static_cast<IUserPrompt &>(*this));
+
+    if (QTreeWidgetItem *firstGame = ui->gamesList->topLevelItem(0))
     {
-        if (QTreeWidgetItem *firstGame = ui->gamesList->topLevelItem(0))
         {
+            const QSignalBlocker blocker(ui->gamesList);
             ui->gamesList->setCurrentItem(firstGame);
             firstGame->setSelected(true);
         }
-
-        if (QTreeWidgetItem *firstAchievement = ui->achievementsList->topLevelItem(0))
-        {
-            ui->achievementsList->setCurrentItem(firstAchievement);
-            firstAchievement->setSelected(true);
-        }
+        achievements->selectGame(0);
     }
     else
         ui->tabAchievements->setEnabled(false);
@@ -407,7 +405,7 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
 
     // make sure the PEC file exists
     bool pecExists = profile->FileExists("PEC");
-    if (!pecExists && aaGames.size() != 0)
+    if (!pecExists && !titles.awardGames.empty())
     {
         ok = false;
         QMessageBox::critical(this, "File Not Found",
@@ -453,9 +451,9 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
     }
 
     // extract and parse all of the Gpds in the PEC
-    for (u32 i = 0; i < aaGames.size(); i++)
+    for (ProfileEditing::AwardTitle &awardGame : titles.awardGames)
     {
-        QString titleIDStr = QString::number(aaGames.at(i).titleEntry->titleID, 16).toUpper();
+        QString titleIDStr = QString::number(awardGame.title->titleID, 16).toUpper();
 
         // get the name of the Gpd in the PEC
         QString gpdName = titleIDStr + ".gpd";
@@ -503,26 +501,24 @@ ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool d
                     "Error loading the Avatar Award Gpd '" + gpdName + "'.\n\n" + QString::fromStdString(error));
             return;
         }
-        aaGames.at(i).gpd = gpd;
-        aaGames.at(i).tempFileName = tempGpdName;
-        aaGames.at(i).gpdName = gpdName.toStdString();
+        awardGame.gpd = gpd;
+        awardGame.tempPath = tempGpdName;
+        awardGame.gpdName = gpdName.toStdString();
 
         QApplication::processEvents();
     }
 
-    if (aaGames.size() >= 1)
+    avatarAwards = std::make_unique<ProfileEditing::AvatarAwardsPresenter>(titles,
+            static_cast<ProfileEditing::IAvatarAwardsView &>(*this), static_cast<IUserPrompt &>(*this));
+
+    if (QTreeWidgetItem *firstAwardGame = ui->aaGamelist->topLevelItem(0))
     {
-        if (QTreeWidgetItem *firstAwardGame = ui->aaGamelist->topLevelItem(0))
         {
+            const QSignalBlocker blocker(ui->aaGamelist);
             ui->aaGamelist->setCurrentItem(firstAwardGame);
             firstAwardGame->setSelected(true);
         }
-
-        if (QTreeWidgetItem *firstAward = ui->avatarAwardsList->topLevelItem(0))
-        {
-            ui->avatarAwardsList->setCurrentItem(firstAward);
-            firstAward->setSelected(true);
-        }
+        avatarAwards->selectGame(0);
     }
     else
         ui->tabAvatarAwards->setEnabled(false);
@@ -568,12 +564,12 @@ void ProfileEditor::showAvatarContextMenu(QPoint point)
 
         int gameRow = ui->aaGamelist->currentIndex().row();
         int awardRow = ui->avatarAwardsList->currentIndex().row();
-        AvatarAwardGameEntry *entry = avatarAwardEntry(gameRow);
+        ProfileEditing::AwardTitle *entry = titles.awardGame(gameRow);
         if (entry == nullptr || entry->gpd == nullptr || awardRow < 0 ||
                 static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
             return;
 
-        QString titleID = QString::number(entry->titleEntry->titleID, 16);
+        QString titleID = QString::number(entry->title->titleID, 16);
         QString guid = QString::fromStdString(AvatarAwardGpd::GetGUID(&entry->gpd->avatarAwards.at(
                 static_cast<size_t>(awardRow))));
 
@@ -599,7 +595,7 @@ void ProfileEditor::onAssetsDoneDownloading()
     {
         int gameRow = ui->aaGamelist->currentIndex().row();
         int awardRow = ui->avatarAwardsList->currentIndex().row();
-        AvatarAwardGameEntry *entry = avatarAwardEntry(gameRow);
+        ProfileEditing::AwardTitle *entry = titles.awardGame(gameRow);
         if (entry == nullptr || entry->gpd == nullptr || awardRow < 0 ||
                 static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
             throw string("Avatar award selection is invalid.");
@@ -763,16 +759,21 @@ ProfileEditor::~ProfileEditor()
     if (awardThumbnailManager)
         awardThumbnailManager->clearAccessCache();
 
-    // free all the game gpd memory
-    for (u32 i = 0; i < games.size(); i++)
-        delete games.at(i).gpd;
+    // The presenters only point into the GPDs freed below.
+    achievements.reset();
+    avatarAwards.reset();
 
-    // free all of the avatar award gpds
-    for (u32 i = 0; i < aaGames.size(); i++)
+    // free all the game gpd memory
+    for (const ProfileEditing::GameTitle &game : titles.games)
+        delete game.gpd;
+
+    // free all of the avatar award gpds; a game without achievements owns its
+    // game GPD here, since it is not in titles.games
+    for (const ProfileEditing::AwardTitle &awardGame : titles.awardGames)
     {
-        if (aaGames.at(i).titleEntry->achievementCount == 0)
-            delete aaGames.at(i).gameGpd;
-        delete aaGames.at(i).gpd;
+        if (awardGame.title->achievementCount == 0)
+            delete awardGame.gameGpd;
+        delete awardGame.gpd;
     }
 
     if (dashGpd != nullptr)
@@ -810,54 +811,6 @@ ProfileEditor::~ProfileEditor()
     delete ui;
 }
 
-GameEntry *ProfileEditor::gameEntry(int index)
-{
-    if (index < 0)
-        return nullptr;
-
-    const size_t idx = static_cast<size_t>(index);
-    if (idx >= games.size())
-        return nullptr;
-
-    return &games[idx];
-}
-
-const GameEntry *ProfileEditor::gameEntry(int index) const
-{
-    if (index < 0)
-        return nullptr;
-
-    const size_t idx = static_cast<size_t>(index);
-    if (idx >= games.size())
-        return nullptr;
-
-    return &games[idx];
-}
-
-AvatarAwardGameEntry *ProfileEditor::avatarAwardEntry(int index)
-{
-    if (index < 0)
-        return nullptr;
-
-    const size_t idx = static_cast<size_t>(index);
-    if (idx >= aaGames.size())
-        return nullptr;
-
-    return &aaGames[idx];
-}
-
-const AvatarAwardGameEntry *ProfileEditor::avatarAwardEntry(int index) const
-{
-    if (index < 0)
-        return nullptr;
-
-    const size_t idx = static_cast<size_t>(index);
-    if (idx >= aaGames.size())
-        return nullptr;
-
-    return &aaGames[idx];
-}
-
 void ProfileEditor::onSaveAchievementThumbnail(QPoint p)
 {
     saveImage(p, ui->imgAch);
@@ -866,73 +819,6 @@ void ProfileEditor::onSaveAchievementThumbnail(QPoint p)
 void ProfileEditor::onSaveAvatarAwardThumbnail(QPoint p)
 {
     saveImage(p, ui->imgAw);
-}
-
-void ProfileEditor::on_gamesList_itemSelectionChanged()
-{
-    try
-    {
-        loadGameInfo(ui->gamesList->currentIndex().row());
-        loadAchievementInfo(ui->gamesList->currentIndex().row(), 0);
-    }
-    catch (std::string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "An error occurred while loading a game.\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &exception)
-    {
-        QtHelpers::ShowUnexpectedError(this, exception);
-    }
-}
-
-void ProfileEditor::loadGameInfo(int index)
-{
-    GameEntry *entry = gameEntry(index);
-    if (entry == nullptr || entry->gpd == nullptr)
-        return;
-
-    GameGpd *curGpd = entry->gpd;
-    ui->achievementsList->clear();
-
-    // load all the achievements
-    for (u32 i = 0; i < curGpd->achievements.size(); i++)
-    {
-        QTreeWidgetItem *item = new QTreeWidgetItem(ui->achievementsList);
-        item->setText(0, QString::fromStdWString(curGpd->achievements.at(i).name).replace("\n", ""));
-        item->setText(1, QString::fromStdString(XdbfHelpers::GetAchievementState(&curGpd->achievements.at(
-                    i))));
-        item->setText(2, QString::number(curGpd->achievements.at(i).gamerscore));
-
-        ui->achievementsList->insertTopLevelItem(ui->achievementsList->topLevelItemCount(), item);
-    }
-
-    if (ui->achievementsList->topLevelItemCount() > 0)
-    {
-        ui->achievementsList->setCurrentItem(ui->achievementsList->topLevelItem(0));
-        ui->achievementsList->topLevelItem(0)->setSelected(true);
-    }
-
-    TitleEntry *title = entry->titleEntry;
-
-    ui->lblGameName->setText("<span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                title->gameName) + "</span>");
-    ui->lblGameTitleID->setText("<span style=\"color:#4f4f4f;\">" + QString::number(title->titleID,
-            16).toUpper() + "</span>");
-    if (title->lastPlayed == 0)
-        ui->lblGameLastPlayed->setText("<span style=\"color:#4f4f4f;\">N/A</span>");
-    else
-        ui->lblGameLastPlayed->setText("<span style=\"color:#4f4f4f;\">" + QDateTime::fromSecsSinceEpoch(
-                    title->lastPlayed).toString(QLocale::system().dateFormat(QLocale::ShortFormat)) + "</span>");
-    ui->lblGameAchvs->setText("<span style=\"color:#4f4f4f;\">" + QString::number(
-                title->achievementsUnlocked) + " out of " + QString::number(title->achievementCount) + " unlocked" +
-            "</span>");
-    ui->lblGameGamerscore->setText("<span style=\"color:#4f4f4f;\">" + QString::number(
-                title->gamerscoreUnlocked) + " out of " + QString::number(title->totalGamerscore) + " unlocked" +
-            "</span>");
-
-    string tmp = DashboardGpd::GetSmallBoxArtURL(title);
-    gameBoxArtManager->get(QNetworkRequest(QUrl(QString::fromStdString(tmp))));
 }
 
 void ProfileEditor::saveImage(QPoint p, QLabel *imgLabel)
@@ -970,127 +856,6 @@ void ProfileEditor::replyFinishedBoxArt(QNetworkReply *aReply)
         ui->imgBoxArt->setText("<i>Unable to download image.</i>");
 }
 
-void ProfileEditor::on_achievementsList_itemSelectionChanged()
-{
-    loadAchievementInfo(ui->gamesList->currentIndex().row(),
-            ui->achievementsList->currentIndex().row());
-}
-
-void ProfileEditor::loadAchievementInfo(int gameIndex, unsigned int chievIndex)
-{
-    GameEntry *game = gameEntry(gameIndex);
-    if (game == nullptr || game->gpd == nullptr)
-        return;
-
-    GameGpd *gpd = game->gpd;
-    if (chievIndex >= gpd->achievements.size())
-        return;
-
-    AchievementEntry entry = gpd->achievements.at(chievIndex);
-    ui->lblAchName->setText(QString::fromStdWString(entry.name).trimmed());
-    ui->lblAchLockDesc->setText("Locked: <span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                entry.lockedDescription) + "</span>");
-    ui->lblAchUnlDesc->setText("Unlocked: <span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                entry.unlockedDescription) + "</span>");
-    ui->lblAchType->setText("Type: <span style=\"color:#4f4f4f;\">" + QString::fromStdString(
-                GameGpd::GetAchievementType(&entry)) + "</span>");
-    ui->lblAchGamescore->setText(QString::number(entry.gamerscore));
-
-    if (entry.flags & UnlockedOnline)
-    {
-        ui->cmbxAchState->setCurrentIndex(2);
-        ui->dteAchTimestamp->setEnabled(true);
-    }
-    else if (entry.flags & Unlocked)
-    {
-        ui->cmbxAchState->setCurrentIndex(1);
-        ui->dteAchTimestamp->setEnabled(false);
-    }
-    else
-    {
-        ui->cmbxAchState->setCurrentIndex(0);
-        ui->dteAchTimestamp->setEnabled(false);
-    }
-
-    {
-        const QSignalBlocker blocker(ui->dteAchTimestamp);
-        ui->dteAchTimestamp->setDateTime(
-                QDateTime::fromSecsSinceEpoch(entry.unlockTime).addMSecs(entry.unlockTimeMilliseconds));
-    }
-
-    // set the thumbnail
-    ImageEntry img;
-    if (gpd->GetAchievementThumbnail(&entry, &img) && !img.image.empty())
-    {
-        QByteArray imageBuff(reinterpret_cast<const char*>(img.image.data()),
-                static_cast<int>(img.image.size()));
-        ui->imgAch->setPixmap(QPixmap::fromImage(QImage::fromData(imageBuff)));
-    }
-    else
-    {
-        ui->imgAch->setPixmap(QPixmap::fromImage(QImage(":/Images/HiddenAchievement.png")));
-    }
-}
-
-void ProfileEditor::on_aaGamelist_itemSelectionChanged()
-{
-    loadAwardGameInfo(ui->aaGamelist->currentIndex().row());
-    loadAvatarAwardInfo(ui->aaGamelist->currentIndex().row(), 0);
-}
-
-void ProfileEditor::loadAwardGameInfo(int index)
-{
-    AvatarAwardGameEntry *entry = avatarAwardEntry(index);
-    if (entry == nullptr || entry->gpd == nullptr)
-        return;
-
-    ui->avatarAwardsList->clear();
-    AvatarAwardGpd *gpd = entry->gpd;
-
-    // load all the avatar awards for the game
-    for (u32 i = 0; i < gpd->avatarAwards.size(); i++)
-    {
-        QTreeWidgetItem *item = new QTreeWidgetItem(ui->avatarAwardsList);
-        item->setText(0, QString::fromStdWString(gpd->avatarAwards.at(i).name).replace("\n", ""));
-        item->setText(1, QString::fromStdString(XdbfHelpers::AssetGenderToString(gpd->GetAssetGender(
-                    &gpd->avatarAwards.at(i)))));
-
-        if (gpd->avatarAwards.at(i).flags & UnlockedOnline)
-            item->setText(2, "Unlocked Online");
-        else if (gpd->avatarAwards.at(i).flags & Unlocked)
-            item->setText(2, "Unlocked Offline");
-        else
-            item->setText(2, "Locked");
-
-        ui->avatarAwardsList->insertTopLevelItem(ui->avatarAwardsList->topLevelItemCount(), item);
-    }
-
-    if (ui->avatarAwardsList->topLevelItemCount() > 0)
-    {
-        ui->avatarAwardsList->setCurrentItem(ui->avatarAwardsList->topLevelItem(0));
-        ui->avatarAwardsList->topLevelItem(0)->setSelected(true);
-    }
-
-    // set the title information
-    TitleEntry *title = entry->titleEntry;
-    ui->lblAwGameName->setText("<span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                title->gameName) + "</span>");
-    ui->lblAwGameTitleID->setText("<span style=\"color:#4f4f4f;\">" + QString::number(title->titleID,
-            16).toUpper() + "</span>");
-    if (title->lastPlayed == 0x67D6Ca80)
-        ui->lblAwGameLastPlayed->setText("<span style=\"color:#4f4f4f;\">N/A</span>");
-    else
-        ui->lblAwGameLastPlayed->setText("<span style=\"color:#4f4f4f;\">" + QDateTime::fromSecsSinceEpoch(
-                    title->lastPlayed).toString(QLocale::system().dateFormat(QLocale::ShortFormat)) + "</span>");
-    ui->lblAwGameAwards->setText("<span style=\"color:#4f4f4f;\">" + QString::number(
-                title->avatarAwardsEarned) + " out of " + QString::number(title->avatarAwardCount) + " unlocked" +
-            "</span>");
-
-    // download the box art image
-    string tmp = DashboardGpd::GetSmallBoxArtURL(title);
-    awardBoxArtManager->get(QNetworkRequest(QUrl(QString::fromStdString(tmp))));
-}
-
 void ProfileEditor::replyFinishedAwBoxArt(QNetworkReply *aReply)
 {
     QByteArray boxArt = aReply->readAll();
@@ -1103,178 +868,13 @@ void ProfileEditor::replyFinishedAwBoxArt(QNetworkReply *aReply)
         ui->imgAwBoxArt->setText("<i>Unable to download image.</i>");
 }
 
-void ProfileEditor::on_avatarAwardsList_itemSelectionChanged()
-{
-    loadAvatarAwardInfo(ui->aaGamelist->currentIndex().row(),
-            ui->avatarAwardsList->currentIndex().row());
-}
-
-void ProfileEditor::loadAvatarAwardInfo(int gameIndex, unsigned int awardIndex)
-{
-    AvatarAwardGameEntry *entry = avatarAwardEntry(gameIndex);
-    if (entry == nullptr || entry->gpd == nullptr)
-        return;
-
-    AvatarAwardGpd *gpd = entry->gpd;
-    if (awardIndex >= gpd->avatarAwards.size())
-        return;
-
-    // get the current award
-    AvatarAwardData *award = &gpd->avatarAwards.at(awardIndex);
-
-    // update the ui
-    ui->lblAwName->setText(QString::fromStdWString(award->name));
-    ui->lblAwLockDesc->setText("Locked: <span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                award->lockedDescription) + "</span>");
-    ui->lblAwUnlDesc->setText("Unlocked: <span style=\"color:#4f4f4f;\">" + QString::fromStdWString(
-                award->unlockedDescription) + "</span>");
-
-    try
-    {
-        ui->lblAwType->setText("Type: <span style=\"color:#4f4f4f;\">" + QString::fromStdString(
-                    XdbfHelpers::AssetSubcategoryToString(award->subcategory)) + "</span>");
-    }
-    catch (...)
-    {
-        ui->lblAwType->setText("Type: <span style=\"color:#4f4f4f;\"><i>Unknown</i></span>");
-    }
-
-    ui->lblAwGender->setText("Gender: <span style=\"color:#4f4f4f;\">" + QString::fromStdString(
-                XdbfHelpers::AssetGenderToString(gpd->GetAssetGender(award))) + "</span>");
-    ui->lblAwSecret->setText(QString("Secret: <span style=\"color:#4f4f4f;\">") + ((
-                award->flags & 0xFFFF) ? "No" : "Yes") + "</span>");
-
-    if (award->flags & UnlockedOnline)
-    {
-        ui->cmbxAwState->setCurrentIndex(2);
-        ui->dteAwTimestamp->setEnabled(true);
-    }
-    else if (award->flags & Unlocked)
-    {
-        ui->cmbxAwState->setCurrentIndex(1);
-        ui->dteAwTimestamp->setEnabled(false);
-    }
-    else
-    {
-        ui->cmbxAwState->setCurrentIndex(0);
-        ui->dteAwTimestamp->setEnabled(false);
-    }
-
-    {
-        const QSignalBlocker blocker(ui->dteAwTimestamp);
-        ui->dteAwTimestamp->setDateTime(
-                QDateTime::fromSecsSinceEpoch(award->unlockTime).addMSecs(award->unlockTimeMilliseconds));
-    }
-
-    // download the thumbnail
-    string tmp = AvatarAwardGpd::GetLargeAwardImageURL(award);
-    QNetworkRequest request(QUrl(QString::fromStdString(tmp)));
-    request.setAttribute((QNetworkRequest::Attribute)1001, QVariant::fromValue(award));
-    awardThumbnailManager->get(request);
-}
-
-void ProfileEditor::replyFinishedAwImg(QNetworkReply *aReply)
-{
-    QByteArray img = aReply->readAll();
-    if(img.size() != 0 && !img.contains("File not found."))
-    {
-        ui->imgAw->clear();
-        ui->imgAw->setPixmap(QPixmap::fromImage(QImage::fromData(img)));
-
-        AvatarAwardData *award = aReply->request().attribute((QNetworkRequest::Attribute)
-                1001).value<AvatarAwardData*>();
-
-        // add the avatar image to the gpd if it isn't already there
-        if (ok && !ui->imgAw->pixmap().isNull())
-        {
-            for (size_t i = 0; i < games.size(); i++)
-            {
-                if (games.at(i).titleEntry->titleID == award->titleID)
-                {
-                    GameGpd *gpd = games.at(i).gpd;
-                    size_t x = 0;
-                    for (; x < gpd->images.size(); x++)
-                        if (gpd->images.at(x).entry.id == award->imageID)
-                            break;
-                    if (x == gpd->images.size())
-                    {
-                        ImageEntry image;
-                        QByteArray ba;
-            QBuffer buffer(&ba);
-            buffer.open(QIODevice::WriteOnly);
-
-            ui->imgAw->pixmap().scaled(64, 64).save(&buffer, "PNG");
-            image.image.assign(reinterpret_cast<const u8*>(ba.constData()),
-                reinterpret_cast<const u8*>(ba.constData()) + ba.size());
-            image.length = static_cast<u32>(image.image.size());
-            image.initialLength = image.length;
-
-                        try
-                        {
-                            gpd->StartWriting();
-                            gpd->CreateImageEntry(&image, award->imageID);
-                            gpd->StopWriting();
-                            games.at(i).updated = true;
-                            break;
-                        }
-                        catch (string error)
-                        {
-                            QMessageBox::warning(this, "Save Error",
-                                    "An error occurred while adding the avatar image to your profile.\n\n" + QString::fromStdString(
-                                        error));
-                            return;
-                        }
-                    }
-                    else
-                        break;
-                }
-            }
-        }
-    }
-    else
-        ui->imgAw->setText("<i>Unable to download image.</i>");
-}
-
-void ProfileEditor::on_btnUnlockAllAchvs_clicked()
-{
-    int index = ui->gamesList->currentIndex().row();
-    GameEntry *entry = gameEntry(index);
-    if (entry == nullptr)
-        return;
-
-    int btn = QMessageBox::question(this, "Are you sure?",
-              "Are you sure that you want to unlock all of the achievements for " +
-              QString::fromStdWString(entry->titleEntry->gameName) + " offline?", QMessageBox::Yes,
-              QMessageBox::No);
-
-    if (btn != QMessageBox::Yes)
-        return;
-
-    // update the ui
-    for (int i = 0; i < ui->achievementsList->topLevelItemCount(); i++)
-    {
-        QTreeWidgetItem *item = ui->achievementsList->topLevelItem(i);
-        if (item->text(1) != "Unlocked Online")
-            item->setText(1, "Unlocked Offline");
-    }
-
-    unlockAllAchievements(index);
-
-    ui->lblGameAchvs->setText("<span style=\"color:#4f4f4f;\">" + QString::number(entry->titleEntry->achievementsUnlocked) +
-        " out of " + QString::number(entry->titleEntry->achievementCount) + " unlocked</span>");
-    ui->lblGameGamerscore->setText("<span style=\"color:#4f4f4f;\">" + QString::number(entry->titleEntry->gamerscoreUnlocked) +
-        " out of " + QString::number(entry->titleEntry->totalGamerscore) + " unlocked</span>");
-    ui->lblGamerscore->setText(QString::number(dashGpd->gamerscoreUnlocked.int32) + "G");
-}
-
 void ProfileEditor::on_btnExtractGPD_clicked()
 {
-    int index = ui->gamesList->currentIndex().row();
-    GameEntry *entry = gameEntry(index);
-    if (entry == nullptr)
+    const ProfileEditing::GameTitle *game = titles.game(ui->gamesList->currentIndex().row());
+    if (game == nullptr)
         return;
 
-    QString gpdName = QString::number(entry->titleEntry->titleID, 16).toUpper() + ".gpd";
+    QString gpdName = QString::number(game->title->titleID, 16).toUpper() + ".gpd";
     QString filePath = QFileDialog::getSaveFileName(this, "Choose a place to save the Gpd",
             QtHelpers::DefaultLocation() + "/" + gpdName, "Gpd File (*.gpd *.fit);;All Files (*.*)");
 
@@ -1297,12 +897,11 @@ void ProfileEditor::on_btnExtractGPD_clicked()
 
 void ProfileEditor::on_btnExtractGPD_2_clicked()
 {
-    int index = ui->aaGamelist->currentIndex().row();
-    AvatarAwardGameEntry *entry = avatarAwardEntry(index);
-    if (entry == nullptr)
+    const ProfileEditing::AwardTitle *awardGame = titles.awardGame(ui->aaGamelist->currentIndex().row());
+    if (awardGame == nullptr)
         return;
 
-    QString gpdName = QString::number(entry->titleEntry->titleID, 16).toUpper() + ".gpd";
+    QString gpdName = QString::number(awardGame->title->titleID, 16).toUpper() + ".gpd";
     QString filePath = QFileDialog::getSaveFileName(this, "Choose a place to save the Gpd",
             QtHelpers::DefaultLocation() + "/" + gpdName, "Gpd File (*.gpd *.fit);;All Files (*.*)");
 
@@ -1320,201 +919,6 @@ void ProfileEditor::on_btnExtractGPD_2_clicked()
     {
         QMessageBox::critical(this, "Error",
                 "Failed to extract " + gpdName + ".\n\n" + QString::fromStdString(error));
-    }
-}
-
-void ProfileEditor::on_btnUnlockAllAwards_clicked()
-{
-    int index = ui->aaGamelist->currentIndex().row();
-    AvatarAwardGameEntry *entry = avatarAwardEntry(index);
-    if (entry == nullptr)
-        return;
-
-    int btn = QMessageBox::question(this, "Are you sure?",
-              "Are you sure that you want to unlock all of the avatar awards for " +
-              QString::fromStdWString(entry->titleEntry->gameName) + " offline?", QMessageBox::Yes,
-              QMessageBox::No);
-
-    if (btn != QMessageBox::Yes)
-        return;
-
-    unlockAllAwards(index);
-
-    // update the ui
-    for (int i = 0; i < ui->avatarAwardsList->topLevelItemCount(); i++)
-    {
-        QTreeWidgetItem *item = ui->avatarAwardsList->topLevelItem(i);
-        if (item->text(2) != "Unlocked Online")
-            item->setText(2, "Unlocked Offline");
-    }
-
-    ui->lblAwGameAwards->setText("<span style=\"color:#4f4f4f;\">" + QString::number(entry->titleEntry->avatarAwardsEarned) +
-        " out of " + QString::number(entry->titleEntry->avatarAwardCount) + " unlocked</span>");
-    statusBar->showMessage("All awards unlocked for " + QString::fromStdWString(entry->titleEntry->gameName), 3000);
-}
-
-void ProfileEditor::updateAvatarAward(TitleEntry *entry, AvatarAwardGpd *gpd,
-        AvatarAwardData *award, State toSet)
-{
-    AssetGender g = AvatarAwardGpd::GetAssetGender(award);
-    State current = getStateFromFlags(award->flags);
-
-    // update title entry
-    if (current == StateLocked)
-    {
-        entry->avatarAwardsEarned++;
-
-        if (g == Male)
-            entry->maleAvatarAwardsEarned++;
-        else if (g == Female)
-            entry->femaleAvatarAwardsEarned++;
-    }
-    else if (toSet == StateLocked)
-    {
-        entry->avatarAwardsEarned--;
-
-        if (g == Male)
-            entry->maleAvatarAwardsEarned--;
-        else if (g == Female)
-            entry->femaleAvatarAwardsEarned--;
-
-        award->flags &= 0xFFFCFFFF;
-    }
-
-    if (toSet == StateUnlockedOffline)
-    {
-        award->flags &= 0xFFFCFFFF;
-        award->flags |= (Unlocked | 0x100000);
-
-        if (award->subcategory == 0)
-            award->subcategory = (AssetSubcategory)0xFFFFFFFF;
-        award->colorizable = 0;
-    }
-    else if (toSet == StateUnlockedOnline)
-    {
-        award->flags |= (Unlocked | UnlockedOnline | 0x100000);
-        if (award->subcategory == 0)
-            award->subcategory = (AssetSubcategory)0xFFFFFFFF;
-        award->colorizable = 0;
-        entry->lastPlayed = QDateTime::currentDateTime().currentSecsSinceEpoch();
-    }
-
-    // Write the entry back to the gpd
-    gpd->WriteAvatarAward(award);
-
-    entry->flags |= (DownloadAvatarAward | SyncAvatarAward);
-
-    // update the dash gpd
-    dashGpd->WriteTitleEntry(entry);
-
-    statusBar->showMessage("Updated " + QString::fromStdWString(award->name), 3000);
-}
-
-void ProfileEditor::updateAchievement(TitleEntry *entry, AchievementEntry *chiev, State toSet,
-        GameGpd *gpd)
-{
-    try
-    {
-        gpd->StartWriting();
-
-        // make sure that the settings exist
-        SettingEntry settingGamerscore, settingAchievements;
-        settingGamerscore.int32 = settingAchievements.int32 = 0xFFFFFFFF;
-        for (u32 i = 0; i < gpd->settings.size(); i++)
-            if (gpd->settings.at(i).entry.id == GamercardTitleAchievementsEarned)
-                settingAchievements = gpd->settings.at(i);
-            else if (gpd->settings.at(i).entry.id == GamercardTitleCredEarned)
-                settingGamerscore = gpd->settings.at(i);
-
-        // if the settings don't exist, then create them
-        if (settingGamerscore.int32 == 0xFFFFFFFF)
-        {
-            settingGamerscore.type = Int32;
-            settingGamerscore.int32 = 0;
-            gpd->CreateSettingEntry(&settingGamerscore, GamercardTitleCredEarned);
-        }
-        if (settingAchievements.int32 == 0xFFFFFFFF)
-        {
-            settingAchievements.type = Int32;
-            settingAchievements.int32 = 0;
-            gpd->CreateSettingEntry(&settingAchievements, GamercardTitleAchievementsEarned);
-        }
-
-        State current = getStateFromFlags(chiev->flags);
-
-        if (current == StateLocked)
-        {
-            if (toSet == StateUnlockedOnline)
-                entry->achievementsUnlockedOnline++;
-
-            // update title entry
-            entry->achievementsUnlocked++;
-            entry->gamerscoreUnlocked += chiev->gamerscore;
-
-            // update dash gpd, overall values
-            dashGpd->achievementsUnlocked.int32++;
-            dashGpd->gamerscoreUnlocked.int32 += chiev->gamerscore;
-
-            dashGpd->WriteSettingEntry(dashGpd->achievementsUnlocked);
-            dashGpd->WriteSettingEntry(dashGpd->gamerscoreUnlocked);
-
-            // update game gpd
-            settingAchievements.int32++;
-            settingGamerscore.int32 += chiev->gamerscore;
-
-            gpd->WriteSettingEntry(settingAchievements);
-            gpd->WriteSettingEntry(settingGamerscore);
-        }
-        else if (toSet == StateLocked)
-        {
-            entry->achievementsUnlocked--;
-            if (current == StateUnlockedOnline)
-                entry->achievementsUnlockedOnline--;
-
-            entry->gamerscoreUnlocked -= chiev->gamerscore;
-
-            dashGpd->achievementsUnlocked.int32--;
-            dashGpd->gamerscoreUnlocked.int32 -= chiev->gamerscore;
-
-            dashGpd->WriteSettingEntry(dashGpd->achievementsUnlocked);
-            dashGpd->WriteSettingEntry(dashGpd->gamerscoreUnlocked);
-
-            settingAchievements.int32--;
-            settingGamerscore.int32 -= chiev->gamerscore;
-
-            gpd->WriteSettingEntry(settingAchievements);
-            gpd->WriteSettingEntry(settingGamerscore);
-
-            chiev->flags &= 0xFFFCFFFF;
-        }
-
-        if (toSet == StateUnlockedOffline)
-        {
-            chiev->flags &= 0xFFFCFFFF;
-            chiev->flags |= (Unlocked | 0x100000);
-        }
-        else if (toSet == StateUnlockedOnline)
-        {
-            chiev->flags |= (Unlocked | UnlockedOnline | 0x100000);
-            entry->lastPlayed = QDateTime::currentDateTime().currentSecsSinceEpoch();
-        }
-
-        entry->flags |= (SyncAchievement | DownloadAchievementImage);
-
-        gpd->WriteAchievementEntry(chiev);
-
-        dashGpd->WriteTitleEntry(entry);
-
-        ui->lblGamerscore->setText(QString::number(dashGpd->gamerscoreUnlocked.int32) + "G");
-
-        statusBar->showMessage("Updated " + QString::fromStdWString(chiev->name), 3000);
-
-        gpd->StopWriting();
-    }
-    catch (string error)
-    {
-        QMessageBox::critical(this, "Error",
-                "An error occurred while updating the achievement.\n\n" + QString::fromStdString(error));
     }
 }
 
@@ -1541,9 +945,9 @@ void ProfileEditor::saveAll()
     if (PEC != nullptr)
     {
         // put all the avatar award gpds back in the PEC
-        for (u32 i = 0; i < aaGames.size(); i++)
-            if (aaGames.at(i).updated)
-                PEC->ReplaceFile(aaGames.at(i).tempFileName, aaGames.at(i).gpdName);
+        for (const ProfileEditing::AwardTitle &awardGame : titles.awardGames)
+            if (awardGame.modified)
+                PEC->ReplaceFile(awardGame.tempPath, awardGame.gpdName);
 
         PEC->metaData->WriteMetaData();
 
@@ -1576,9 +980,9 @@ void ProfileEditor::saveAll()
     }
 
     // save the achievements
-    for (u32 i = 0; i < games.size(); i++)
-        if (games.at(i).updated)
-            profile->ReplaceFile(games.at(i).tempFileName, games.at(i).gpdName);
+    for (const ProfileEditing::GameTitle &game : titles.games)
+        if (game.modified)
+            profile->ReplaceFile(game.tempPath, game.gpdName);
 
 
     // save all of the stuff on the front page
@@ -1666,199 +1070,6 @@ void ProfileEditor::saveAll()
     }
 }
 
-State ProfileEditor::getStateFromFlags(u32 flags)
-{
-    if (flags & UnlockedOnline)
-        return StateUnlockedOnline;
-    else if (flags & Unlocked)
-        return StateUnlockedOffline;
-    else
-        return StateLocked;
-}
-
-void ProfileEditor::on_btnCreateAch_clicked()
-{
-    int row = ui->gamesList->currentIndex().row();
-    GameEntry *gameEntryPtr = gameEntry(row);
-    if (gameEntryPtr == nullptr || gameEntryPtr->gpd == nullptr)
-        return;
-
-    AchievementEntry entry;
-    QImage thumbnail;
-    AchievementCreationWizard wiz(gameEntryPtr->gpd->gameName.ws, &thumbnail, &entry, this);
-    wiz.exec();
-
-    // make sure the user didn't exit out of the wizard early
-    if (entry.structSize == 0x1C)
-    {
-        GameGpd *game = gameEntryPtr->gpd;
-        gameEntryPtr->updated = true;
-
-        // convert the image data to PNG and get a pointer to the data
-        QByteArray ba;
-        QBuffer buffer(&ba);
-        buffer.open(QIODevice::WriteOnly);
-        QPixmap::fromImage(thumbnail).save(&buffer, "PNG");
-
-        // get the next available image id
-        u32 max = 0;
-        for (size_t i = 0; i < game->achievements.size(); i++)
-            if (max < game->achievements.at(i).imageID)
-                max = game->achievements.at(i).imageID;
-        entry.imageID = max + 1;
-
-        // add the achievement to the game
-        try
-        {
-            game->CreateAchievement(&entry, (u8*)ba.data(), ba.length());
-        }
-        catch (string error)
-        {
-            QMessageBox::critical(this, "Creation Error",
-                    "An error occurred while creating an achievement.\n\n" + QString::fromStdString(error));
-        }
-
-        // add the achievement to the UI
-        QTreeWidgetItem *item = new QTreeWidgetItem(ui->achievementsList);
-        item->setText(0, QString::fromStdWString(entry.name));
-        item->setText(1, "Locked");
-        item->setText(2, QString::number(entry.gamerscore));
-        ui->achievementsList->insertTopLevelItem(ui->achievementsList->topLevelItemCount(), item);
-
-        // update the title entry
-        TitleEntry *title = gameEntryPtr->titleEntry;
-        title->achievementCount++;
-        title->totalGamerscore += entry.gamerscore;
-        dashGpd->WriteTitleEntry(title);
-    }
-}
-
-void ProfileEditor::on_cmbxAchState_currentIndexChanged(int index)
-{
-    int gameIndex = ui->gamesList->currentIndex().row();
-    int chievIndex = ui->achievementsList->currentIndex().row();
-
-    GameEntry *game = gameEntry(gameIndex);
-    if (game == nullptr || game->gpd == nullptr || chievIndex < 0)
-        return;
-
-    GameGpd *gpd = game->gpd;
-    if (static_cast<size_t>(chievIndex) >= gpd->achievements.size())
-        return;
-
-    // make sure that the user changed the value, and they didn't just select another achievement
-    if (index == getStateFromFlags(gpd->achievements.at(chievIndex).flags))
-        return;
-
-    // update the achievement entry
-    if (index == 0)
-    {
-        // update the list text
-        ui->achievementsList->topLevelItem(chievIndex)->setText(1, "Locked");
-
-        // update the title entry
-        updateAchievement(game->titleEntry, &gpd->achievements.at(chievIndex), StateLocked, gpd);
-
-        ui->dteAchTimestamp->setEnabled(false);
-    }
-    else if (index == 1)
-    {
-        // update the list text
-        ui->achievementsList->topLevelItem(chievIndex)->setText(1, "Unlocked Offline");
-
-        // update the title entry
-        updateAchievement(game->titleEntry, &gpd->achievements.at(chievIndex), StateUnlockedOffline, gpd);
-
-    ui->lblGameAchvs->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Achievements: %1 out of %2 unlocked</span>")
-        .arg(game->titleEntry->achievementsUnlocked)
-        .arg(game->titleEntry->achievementCount));
-    ui->lblGameGamerscore->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Gamerscore: %1 out of %2 unlocked</span>")
-        .arg(game->titleEntry->gamerscoreUnlocked)
-        .arg(game->titleEntry->totalGamerscore));
-
-        ui->dteAchTimestamp->setEnabled(false);
-    }
-    else
-    {
-        // update the list text
-        ui->achievementsList->topLevelItem(chievIndex)->setText(1, "Unlocked Online");
-
-        // update the title entry
-        updateAchievement(game->titleEntry, &gpd->achievements.at(chievIndex), StateUnlockedOnline, gpd);
-
-    ui->lblGameAchvs->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Achievements: %1 out of %2 unlocked</span>")
-        .arg(game->titleEntry->achievementsUnlocked)
-        .arg(game->titleEntry->achievementCount));
-    ui->lblGameGamerscore->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Gamerscore: %1 out of %2 unlocked</span>")
-        .arg(game->titleEntry->gamerscoreUnlocked)
-        .arg(game->titleEntry->totalGamerscore));
-
-        ui->dteAchTimestamp->setEnabled(true);
-        ui->dteAchTimestamp->setDateTime(QDateTime::currentDateTime());
-    }
-
-    game->updated = true;
-}
-
-void ProfileEditor::on_cmbxAwState_currentIndexChanged(int index)
-{
-    int gameIndex = ui->aaGamelist->currentIndex().row();
-    int awardIndex = ui->avatarAwardsList->currentIndex().row();
-
-    AvatarAwardGameEntry *entry = avatarAwardEntry(gameIndex);
-    if (entry == nullptr || entry->gpd == nullptr || awardIndex < 0)
-        return;
-
-    AvatarAwardGpd *gpd = entry->gpd;
-    if (static_cast<size_t>(awardIndex) >= gpd->avatarAwards.size())
-        return;
-
-    // make sure that the user changed the value, and they didn't just select another achievement
-    if (index == getStateFromFlags(gpd->avatarAwards.at(awardIndex).flags))
-        return;
-
-    // update the award entry
-    if (index == 0)
-    {
-        // update the list text
-        ui->avatarAwardsList->topLevelItem(awardIndex)->setText(2, "Locked");
-
-        // update the title entry
-        updateAvatarAward(entry->titleEntry, gpd, &gpd->avatarAwards.at(awardIndex), StateLocked);
-        ui->dteAwTimestamp->setEnabled(false);
-    }
-    else if (index == 1)
-    {
-        // update the list text
-        ui->avatarAwardsList->topLevelItem(awardIndex)->setText(2, "Unlocked Offline");
-
-        // update the title entry
-        updateAvatarAward(entry->titleEntry, gpd, &gpd->avatarAwards.at(awardIndex), StateUnlockedOffline);
-        ui->dteAwTimestamp->setEnabled(false);
-
-    ui->lblAwGameAwards->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Awards: %1 out of %2 unlocked</span>")
-        .arg(entry->titleEntry->avatarAwardsEarned)
-        .arg(entry->titleEntry->avatarAwardCount));
-    }
-    else
-    {
-        // update the list text
-        ui->avatarAwardsList->topLevelItem(awardIndex)->setText(2, "Unlocked Online");
-
-        // update the title entry
-        updateAvatarAward(entry->titleEntry, gpd, &gpd->avatarAwards.at(awardIndex), StateUnlockedOnline);
-
-    ui->lblAwGameAwards->setText(QStringLiteral("<span style=\"color:#4f4f4f;\">Awards: %1 out of %2 unlocked</span>")
-        .arg(entry->titleEntry->avatarAwardsEarned)
-        .arg(entry->titleEntry->avatarAwardCount));
-
-        ui->dteAwTimestamp->setEnabled(true);
-        ui->dteAwTimestamp->setDateTime(QDateTime::currentDateTime());
-    }
-
-    entry->updated = true;
-}
-
 void ProfileEditor::on_btnShowAll_clicked()
 {
     ui->txtGameSearch->setText("");
@@ -1912,67 +1123,6 @@ void ProfileEditor::on_chxLIVE_stateChanged(int arg1)
     ui->lblXUID->setText(QString::number(account->GetXUID(), 16).toUpper());
 }
 
-void ProfileEditor::on_dteAchTimestamp_dateTimeChanged(const QDateTime &date)
-{
-    int gameRow = ui->gamesList->currentIndex().row();
-    int achRow = ui->achievementsList->currentIndex().row();
-    GameEntry *entry = gameEntry(gameRow);
-    if (entry == nullptr || entry->gpd == nullptr || achRow < 0)
-        return;
-
-    if (static_cast<size_t>(achRow) >= entry->gpd->achievements.size())
-        return;
-
-    AchievementEntry *achievement = &entry->gpd->achievements.at(static_cast<size_t>(achRow));
-
-    // make sure the user changed the time
-    const qint64 secs = date.toSecsSinceEpoch();
-    if (secs == achievement->unlockTime &&
-            static_cast<unsigned int>(date.time().msec()) == achievement->unlockTimeMilliseconds)
-        return;
-
-    entry->gpd->StartWriting();
-
-    achievement->unlockTime = static_cast<unsigned int>(secs);
-    achievement->unlockTimeMilliseconds = static_cast<unsigned int>(date.time().msec());
-
-    ui->dteAchTimestamp->setDateTime(QDateTime::fromSecsSinceEpoch(achievement->unlockTime).addMSecs(
-            achievement->unlockTimeMilliseconds));
-    entry->gpd->WriteAchievementEntry(achievement);
-    entry->updated = true;
-
-    entry->gpd->StopWriting();
-
-    statusBar->showMessage("Updated " + QString::fromStdWString(achievement->name), 3000);
-}
-
-void ProfileEditor::on_dteAwTimestamp_dateTimeChanged(const QDateTime &date)
-{
-    int gameRow = ui->aaGamelist->currentIndex().row();
-    int awardRow = ui->avatarAwardsList->currentIndex().row();
-    AvatarAwardGameEntry *entry = avatarAwardEntry(gameRow);
-    if (entry == nullptr || entry->gpd == nullptr || awardRow < 0)
-        return;
-
-    if (static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
-        return;
-
-    AvatarAwardData *award = &entry->gpd->avatarAwards.at(static_cast<size_t>(awardRow));
-
-    // make sure the user changed the time
-    const qint64 secs = date.toSecsSinceEpoch();
-    if (secs == award->unlockTime &&
-            static_cast<unsigned int>(date.time().msec()) == award->unlockTimeMilliseconds)
-        return;
-
-    award->unlockTime = static_cast<unsigned int>(secs);
-    award->unlockTimeMilliseconds = static_cast<unsigned int>(date.time().msec());
-    entry->gpd->WriteAvatarAward(award);
-    entry->updated = true;
-
-    statusBar->showMessage("Updated " + QString::fromStdWString(award->name), 3000);
-}
-
 void ProfileEditor::on_txtGameSearch_textChanged(const QString & /*arg1*/)
 {
     QList<QTreeWidgetItem*> itemsMatched = ui->gamesList->findItems(ui->txtGameSearch->text(),
@@ -2022,139 +1172,6 @@ void ProfileEditor::on_tabWidget_currentChanged(int index)
             (ui->aaGamelist->topLevelItemCount() != 0)));
 }
 
-void ProfileEditor::onUnlockEverything()
-{
-    QMessageBox::StandardButton btn = (QMessageBox::StandardButton)QMessageBox::question(this,
-            "Continue?", "Are you sure that you want to unlock all achievements and avatar awards offline?",
-            QMessageBox::Yes, QMessageBox::No);
-    if (btn != QMessageBox::Yes)
-        return;
-
-    QString max =  QString::number(ui->gamesList->topLevelItemCount() +
-            ui->aaGamelist->topLevelItemCount());
-    statusBar->showMessage("Unlocking... 0/" + max);
-    ui->tabWidget->setEnabled(false);
-
-    u32 totalGamerscore = 0;
-
-    // unlock all achievements
-    for (int i = 0; i < ui->gamesList->topLevelItemCount(); i++)
-    {
-        unlockAllAchievements(i);
-        totalGamerscore += games.at(i).titleEntry->totalGamerscore;
-
-        statusBar->showMessage("Unlocking... " + QString::number(i + 1) + "/" + max);
-        QApplication::processEvents();
-    }
-    if (ui->gamesList->topLevelItemCount() != 0)
-    {
-        ui->gamesList->setCurrentItem(ui->gamesList->topLevelItem(0));
-        ui->gamesList->topLevelItem(0)->setSelected(true);
-        loadGameInfo(ui->gamesList->currentIndex().row());
-        loadAchievementInfo(ui->gamesList->currentIndex().row(), 0);
-    }
-
-    // update the ui
-    ui->lblGamerscore->setText(QString::number(totalGamerscore) + "G");
-
-    // unlock all awards
-    for (int i = 0; i < ui->aaGamelist->topLevelItemCount(); i++)
-    {
-        unlockAllAwards(i);
-
-        statusBar->showMessage("Unlocking... " + QString::number(i + ui->gamesList->topLevelItemCount() + 1)
-                + "/" + max);
-        QApplication::processEvents();
-    }
-    if (ui->aaGamelist->topLevelItemCount() != 0)
-    {
-        ui->aaGamelist->setCurrentItem(ui->aaGamelist->topLevelItem(0));
-        ui->aaGamelist->topLevelItem(0)->setSelected(true);
-        loadAwardGameInfo(ui->aaGamelist->currentIndex().row());
-        loadAvatarAwardInfo(ui->aaGamelist->currentIndex().row(), 0);
-    }
-
-    statusBar->showMessage("Successfully unlocked everything", 3000);
-    ui->tabWidget->setEnabled(true);
-}
-
-void ProfileEditor::unlockAllAchievements(int index)
-{
-    GameEntry *entry = gameEntry(index);
-    if (entry == nullptr || entry->gpd == nullptr)
-        return;
-
-    GameGpd *gpd = entry->gpd;
-    u32 gamerscoreToAdd = 0;
-    for (u32 i = 0; i < gpd->achievements.size(); i++)
-        if ((gpd->achievements.at(i).flags & Unlocked) == 0)
-            gamerscoreToAdd += gpd->achievements.at(i).gamerscore;
-
-    gpd->StartWriting();
-    gpd->UnlockAllAchievementsOffline();
-    entry->updated = true;
-
-    // make sure that the settings exist
-    SettingEntry settingGamerscore, settingAchievements;
-    settingGamerscore.int32 = settingAchievements.int32 = 0xFFFFFFFF;
-    for (u32 i = 0; i < gpd->settings.size(); i++)
-        if (gpd->settings.at(i).entry.id == GamercardTitleAchievementsEarned)
-            settingAchievements = gpd->settings.at(i);
-        else if (gpd->settings.at(i).entry.id == GamercardTitleCredEarned)
-            settingGamerscore = gpd->settings.at(i);
-
-    // if the settings don't exist, then create them
-    if (settingGamerscore.int32 == 0xFFFFFFFF)
-    {
-        settingGamerscore.type = Int32;
-        settingGamerscore.int32 = 0;
-    gpd->CreateSettingEntry(&settingGamerscore, GamercardTitleCredEarned);
-    }
-    if (settingAchievements.int32 == 0xFFFFFFFF)
-    {
-        settingAchievements.type = Int32;
-        settingAchievements.int32 = 0;
-    gpd->CreateSettingEntry(&settingAchievements, GamercardTitleAchievementsEarned);
-    }
-
-    // set the settings to the max amounts
-    settingGamerscore.int32 = entry->titleEntry->totalGamerscore;
-    settingAchievements.int32 = entry->titleEntry->achievementCount;
-
-    // Write the settings
-    gpd->WriteSettingEntry(settingGamerscore);
-    gpd->WriteSettingEntry(settingAchievements);
-
-    entry->titleEntry->achievementsUnlocked = entry->titleEntry->achievementCount;
-    entry->titleEntry->gamerscoreUnlocked = entry->titleEntry->totalGamerscore;
-    entry->titleEntry->flags |= (SyncAchievement | DownloadAchievementImage);
-
-    gpd->StopWriting();
-
-    dashGpd->WriteTitleEntry(entry->titleEntry);
-
-    dashGpd->gamerscoreUnlocked.int32 += gamerscoreToAdd;
-    dashGpd->WriteSettingEntry(dashGpd->gamerscoreUnlocked);
-}
-
-void ProfileEditor::unlockAllAwards(int index)
-{
-    AvatarAwardGameEntry *entry = avatarAwardEntry(index);
-    if (entry == nullptr || entry->gpd == nullptr)
-        return;
-
-    entry->gpd->UnlockAllAwards();
-    entry->updated = true;
-
-    // update the title entry
-    entry->titleEntry->avatarAwardsEarned = entry->titleEntry->avatarAwardCount;
-    entry->titleEntry->maleAvatarAwardsEarned = entry->titleEntry->maleAvatarAwardCount;
-    entry->titleEntry->femaleAvatarAwardsEarned = entry->titleEntry->femaleAvatarAwardCount;
-    entry->titleEntry->flags |= (DownloadAvatarAward | SyncAvatarAward);
-
-    dashGpd->WriteTitleEntry(entry->titleEntry);
-}
-
 void ProfileEditor::on_cmbxConsoleType_currentIndexChanged(int index)
 {
     if (index == 0)
@@ -2181,4 +1198,346 @@ bool ProfileEditor::isOk()
     return ok;
 }
 
+///////////////////////////////////////////////////////////////////////////////
+// Achievements and avatar awards: events go to the presenters, which call back
+// through the view methods below (docs/MVP.md).
+///////////////////////////////////////////////////////////////////////////////
 
+using ProfileEditing::UnlockState;
+
+namespace
+{
+    QString Grey(const QString &text)
+    {
+        return "<span style=\"color:#4f4f4f;\">" + text + "</span>";
+    }
+
+    QString LastPlayedText(const QDateTime &lastPlayed)
+    {
+        if (!lastPlayed.isValid())
+            return "N/A";
+        return lastPlayed.toString(QLocale::system().dateFormat(QLocale::ShortFormat));
+    }
+
+    QString UnlockedText(u32 unlocked, u32 total)
+    {
+        return QString("%1 out of %2 unlocked").arg(unlocked).arg(total);
+    }
+
+    bool StateFromIndex(int index, UnlockState *state)
+    {
+        if (index < 0 || index > static_cast<int>(UnlockState::UnlockedOnline))
+            return false;
+        *state = static_cast<UnlockState>(index);
+        return true;
+    }
+
+    // Items for the achievement and award lists; selecting the first one must
+    // not report back to the presenter, which selects it itself.
+    void SelectFirst(QTreeWidget *list)
+    {
+        if (QTreeWidgetItem *first = list->topLevelItem(0))
+        {
+            list->setCurrentItem(first);
+            first->setSelected(true);
+        }
+    }
+}
+
+void ProfileEditor::showStatus(const QString &message)
+{
+    statusBar->showMessage(message, 3000);
+}
+
+void ProfileEditor::showError(const QString &title, const QString &message)
+{
+    QMessageBox::critical(this, title, message);
+}
+
+bool ProfileEditor::confirm(const QString &title, const QString &question)
+{
+    return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
+            QMessageBox::Yes;
+}
+
+void ProfileEditor::on_gamesList_itemSelectionChanged()
+{
+    if (achievements)
+        achievements->selectGame(ui->gamesList->currentIndex().row());
+}
+
+void ProfileEditor::on_achievementsList_itemSelectionChanged()
+{
+    if (achievements)
+        achievements->selectAchievement(ui->achievementsList->currentIndex().row());
+}
+
+void ProfileEditor::on_cmbxAchState_currentIndexChanged(int index)
+{
+    UnlockState state;
+    if (achievements && StateFromIndex(index, &state))
+        achievements->changeState(state);
+}
+
+void ProfileEditor::on_dteAchTimestamp_dateTimeChanged(const QDateTime &date)
+{
+    if (achievements)
+        achievements->changeUnlockTime(date);
+}
+
+void ProfileEditor::on_btnUnlockAllAchvs_clicked()
+{
+    if (achievements)
+        achievements->unlockAllInGame();
+}
+
+void ProfileEditor::on_btnCreateAch_clicked()
+{
+    const ProfileEditing::GameTitle *game = titles.game(ui->gamesList->currentIndex().row());
+    if (!achievements || game == nullptr || game->gpd == nullptr)
+        return;
+
+    AchievementEntry entry{};
+    QImage thumbnail;
+    AchievementCreationWizard wizard(game->gpd->gameName.ws, &thumbnail, &entry, this);
+    wizard.exec();
+
+    // The wizard fills in the entry only when it was finished.
+    if (entry.structSize != 0x1C)
+        return;
+
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    QPixmap::fromImage(thumbnail).save(&buffer, "PNG");
+
+    achievements->addAchievement(entry, png);
+}
+
+void ProfileEditor::on_aaGamelist_itemSelectionChanged()
+{
+    if (avatarAwards)
+        avatarAwards->selectGame(ui->aaGamelist->currentIndex().row());
+}
+
+void ProfileEditor::on_avatarAwardsList_itemSelectionChanged()
+{
+    if (avatarAwards)
+        avatarAwards->selectAward(ui->avatarAwardsList->currentIndex().row());
+}
+
+void ProfileEditor::on_cmbxAwState_currentIndexChanged(int index)
+{
+    UnlockState state;
+    if (avatarAwards && StateFromIndex(index, &state))
+        avatarAwards->changeState(state);
+}
+
+void ProfileEditor::on_dteAwTimestamp_dateTimeChanged(const QDateTime &date)
+{
+    if (avatarAwards)
+        avatarAwards->changeUnlockTime(date);
+}
+
+void ProfileEditor::on_btnUnlockAllAwards_clicked()
+{
+    if (avatarAwards)
+        avatarAwards->unlockAllInGame();
+}
+
+void ProfileEditor::onUnlockEverything()
+{
+    if (!confirm("Continue?",
+            "Are you sure that you want to unlock all achievements and avatar awards offline?"))
+        return;
+
+    const int achievementGames = static_cast<int>(titles.games.size());
+    const QString total = QString::number(achievementGames + static_cast<int>(titles.awardGames.size()));
+    auto progress = [&](int done) {
+        statusBar->showMessage("Unlocking... " + QString::number(done) + "/" + total);
+        QApplication::processEvents();
+    };
+
+    progress(0);
+    ui->tabWidget->setEnabled(false);
+    if (achievements)
+        achievements->unlockAllGames(progress);
+    if (avatarAwards)
+        avatarAwards->unlockAllGames([&](int done) { progress(achievementGames + done); });
+    ui->tabWidget->setEnabled(true);
+
+    // Both presenters end on their first game; the lists follow.
+    for (QTreeWidget *list : { ui->gamesList, ui->aaGamelist })
+    {
+        const QSignalBlocker blocker(list);
+        SelectFirst(list);
+    }
+
+    statusBar->showMessage("Successfully unlocked everything", 3000);
+}
+
+void ProfileEditor::showAchievements(const QList<ProfileEditing::AchievementRow> &rows)
+{
+    const QSignalBlocker blocker(ui->achievementsList);
+    ui->achievementsList->clear();
+    for (const ProfileEditing::AchievementRow &row : rows)
+        appendAchievement(row);
+    SelectFirst(ui->achievementsList);
+}
+
+void ProfileEditor::appendAchievement(const ProfileEditing::AchievementRow &row)
+{
+    QTreeWidgetItem *item = new QTreeWidgetItem(ui->achievementsList);
+    item->setText(0, row.name);
+    item->setText(1, ProfileEditing::StateName(row.state));
+    item->setText(2, QString::number(row.gamerscore));
+}
+
+void ProfileEditor::setAchievementState(int row, UnlockState state)
+{
+    if (QTreeWidgetItem *item = ui->achievementsList->topLevelItem(row))
+        item->setText(1, ProfileEditing::StateName(state));
+}
+
+void ProfileEditor::showGameSummary(const ProfileEditing::GameSummary &summary)
+{
+    ui->lblGameName->setText(Grey(summary.name));
+    ui->lblGameTitleID->setText(Grey(summary.titleId));
+    ui->lblGameLastPlayed->setText(Grey(LastPlayedText(summary.lastPlayed)));
+    ui->lblGameAchvs->setText(Grey(UnlockedText(summary.achievementsUnlocked, summary.achievementCount)));
+    ui->lblGameGamerscore->setText(Grey(UnlockedText(summary.gamerscoreUnlocked, summary.totalGamerscore)));
+}
+
+void ProfileEditor::requestGameBoxArt(const QString &url)
+{
+    gameBoxArtManager->get(QNetworkRequest(QUrl(url)));
+}
+
+void ProfileEditor::showAchievementDetails(const ProfileEditing::AchievementDetails &details)
+{
+    ui->lblAchName->setText(details.name);
+    ui->lblAchLockDesc->setText("Locked: " + Grey(details.lockedDescription));
+    ui->lblAchUnlDesc->setText("Unlocked: " + Grey(details.unlockedDescription));
+    ui->lblAchType->setText("Type: " + Grey(details.type));
+    ui->lblAchGamescore->setText(QString::number(details.gamerscore));
+
+    {
+        const QSignalBlocker blocker(ui->cmbxAchState);
+        ui->cmbxAchState->setCurrentIndex(static_cast<int>(details.state));
+    }
+
+    if (!details.thumbnail.isEmpty())
+        ui->imgAch->setPixmap(QPixmap::fromImage(QImage::fromData(details.thumbnail)));
+    else
+        ui->imgAch->setPixmap(QPixmap::fromImage(QImage(":/Images/HiddenAchievement.png")));
+}
+
+void ProfileEditor::showAchievementUnlockTime(const QDateTime &time, bool editable)
+{
+    const QSignalBlocker blocker(ui->dteAchTimestamp);
+    ui->dteAchTimestamp->setDateTime(time);
+    ui->dteAchTimestamp->setEnabled(editable);
+}
+
+void ProfileEditor::showGamerscore(u32 gamerscore)
+{
+    ui->lblGamerscore->setText(QString::number(gamerscore) + "G");
+}
+
+void ProfileEditor::showAwards(const QList<ProfileEditing::AwardRow> &rows)
+{
+    const QSignalBlocker blocker(ui->avatarAwardsList);
+    ui->avatarAwardsList->clear();
+    for (const ProfileEditing::AwardRow &row : rows)
+    {
+        QTreeWidgetItem *item = new QTreeWidgetItem(ui->avatarAwardsList);
+        item->setText(0, row.name);
+        item->setText(1, row.gender);
+        item->setText(2, ProfileEditing::StateName(row.state));
+    }
+    SelectFirst(ui->avatarAwardsList);
+}
+
+void ProfileEditor::setAwardState(int row, UnlockState state)
+{
+    if (QTreeWidgetItem *item = ui->avatarAwardsList->topLevelItem(row))
+        item->setText(2, ProfileEditing::StateName(state));
+}
+
+void ProfileEditor::showAwardGameSummary(const ProfileEditing::AwardGameSummary &summary)
+{
+    ui->lblAwGameName->setText(Grey(summary.name));
+    ui->lblAwGameTitleID->setText(Grey(summary.titleId));
+    ui->lblAwGameLastPlayed->setText(Grey(LastPlayedText(summary.lastPlayed)));
+    ui->lblAwGameAwards->setText(Grey(UnlockedText(summary.awardsEarned, summary.awardCount)));
+}
+
+void ProfileEditor::requestAwardGameBoxArt(const QString &url)
+{
+    awardBoxArtManager->get(QNetworkRequest(QUrl(url)));
+}
+
+void ProfileEditor::showAwardDetails(const ProfileEditing::AwardDetails &details)
+{
+    ui->lblAwName->setText(details.name);
+    ui->lblAwLockDesc->setText("Locked: " + Grey(details.lockedDescription));
+    ui->lblAwUnlDesc->setText("Unlocked: " + Grey(details.unlockedDescription));
+    ui->lblAwType->setText("Type: " + Grey(details.type.isEmpty() ? "<i>Unknown</i>" : details.type));
+    ui->lblAwGender->setText("Gender: " + Grey(details.gender));
+    ui->lblAwSecret->setText("Secret: " + Grey(details.secret ? "Yes" : "No"));
+
+    const QSignalBlocker blocker(ui->cmbxAwState);
+    ui->cmbxAwState->setCurrentIndex(static_cast<int>(details.state));
+}
+
+void ProfileEditor::showAwardUnlockTime(const QDateTime &time, bool editable)
+{
+    const QSignalBlocker blocker(ui->dteAwTimestamp);
+    ui->dteAwTimestamp->setDateTime(time);
+    ui->dteAwTimestamp->setEnabled(editable);
+}
+
+namespace
+{
+    // Where requestAwardImage() keeps the award's IDs on the network request.
+    const auto kAwardTitleIdAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 1);
+    const auto kAwardImageIdAttribute = static_cast<QNetworkRequest::Attribute>(QNetworkRequest::User + 2);
+}
+
+void ProfileEditor::requestAwardImage(const QString &url, u32 titleId, u32 imageId)
+{
+    QNetworkRequest request{QUrl(url)};
+    request.setAttribute(kAwardTitleIdAttribute, titleId);
+    request.setAttribute(kAwardImageIdAttribute, imageId);
+    pendingAwardImageUrl = url;
+    awardThumbnailManager->get(request);
+}
+
+void ProfileEditor::replyFinishedAwImg(QNetworkReply *aReply)
+{
+    const QByteArray data = aReply->readAll();
+    const QImage image = (data.isEmpty() || data.contains("File not found.")) ? QImage() :
+            QImage::fromData(data);
+
+    // Only the award still on screen gets to show its image.
+    if (aReply->request().url().toString() == pendingAwardImageUrl)
+    {
+        ui->imgAw->clear();
+        if (image.isNull())
+            ui->imgAw->setText("<i>Unable to download image.</i>");
+        else
+            ui->imgAw->setPixmap(QPixmap::fromImage(image));
+    }
+
+    if (image.isNull() || !ok || !avatarAwards)
+        return;
+
+    // The game GPD keeps a 64x64 copy so the dashboard can show the award.
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    QPixmap::fromImage(image).scaled(64, 64).save(&buffer, "PNG");
+
+    avatarAwards->awardImageLoaded(aReply->request().attribute(kAwardTitleIdAttribute).toUInt(),
+            aReply->request().attribute(kAwardImageIdAttribute).toUInt(), png);
+}

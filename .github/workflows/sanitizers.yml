@@ -60,7 +60,7 @@ jobs:
 
       # Every executable ctest runs must be listed here, or the test is "Not Run".
       - name: Build tests
-        run: cmake --build build/sanitize --target xbi_tests discextractplan_tests device_policy_test velocity-device-helper -j"$(nproc)"
+        run: cmake --build build/sanitize --target xbi_tests velocity_tests discextractplan_tests device_policy_test velocity-device-helper -j"$(nproc)"
 
       - name: Run tests
         env:

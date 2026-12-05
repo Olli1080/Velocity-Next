@@ -138,6 +138,26 @@ set(UI_FORMS
   xeniasaveexportwizard.ui
 )
 
+# Models and presenters (docs/MVP.md): Qt Core and XboxInternals only, no
+# widgets, so tests/velocity can exercise them without a display.
+add_library(velocity_core STATIC
+  core/profile/Achievements.cpp
+  core/profile/AchievementsPresenter.cpp
+  core/profile/AvatarAwards.cpp
+  core/profile/AvatarAwardsPresenter.cpp
+  core/profile/GpdCounters.cpp
+  core/profile/ProfileTitles.cpp
+)
+target_include_directories(velocity_core PUBLIC ${CMAKE_CURRENT_LIST_DIR}/core)
+target_link_libraries(velocity_core
+  PUBLIC
+    Qt6::Core
+    XboxInternals::XboxInternals
+  PRIVATE
+    velocity_compiler_flags
+)
+set_target_properties(velocity_core PROPERTIES FOLDER "Libraries")
+
 # Platform-specific executable properties
 if(APPLE)
     # macOS bundle configuration
@@ -211,6 +231,7 @@ target_link_libraries(VelocityNext
     Qt6::Network
     Qt6::Concurrent
     XboxInternals::XboxInternals  # Use namespaced target (modern CMake); Botan stays private to it
+    velocity_core  # Models and presenters (docs/MVP.md)
     LibArchive::LibArchive  # Archive viewer (ZIP, 7z, RAR, tar)
     device_helper_protocol  # Portable helper IPC framing
     velocity_compiler_flags  # Inherit common compile options

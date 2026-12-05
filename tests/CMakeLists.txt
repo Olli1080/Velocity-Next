@@ -76,6 +76,25 @@ gtest_discover_tests(xbi_tests
   DISCOVERY_MODE PRE_TEST
   PROPERTIES TIMEOUT 120)
 
+# Models and presenters of the GUI (docs/MVP.md): velocity_core with fake views,
+# so no QApplication and no display.
+add_executable(velocity_tests
+  velocity/gpd_fixture.cpp
+  velocity/achievements_test.cpp
+  velocity/avatar_awards_test.cpp
+  velocity/achievements_presenter_test.cpp
+  velocity/avatar_awards_presenter_test.cpp)
+target_link_libraries(velocity_tests PRIVATE velocity_core GTest::gtest_main velocity_compiler_flags)
+if(WIN32)
+    # Qt Core and XboxInternals are DLLs on Windows; see xbi_tests above.
+    add_custom_command(TARGET velocity_tests POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:velocity_tests> $<TARGET_FILE_DIR:velocity_tests>
+        COMMAND_EXPAND_LISTS)
+endif()
+gtest_discover_tests(velocity_tests
+  DISCOVERY_MODE PRE_TEST
+  PROPERTIES TIMEOUT 60)
+
 add_executable(device_policy_test device_policy_test.cpp)
 target_link_libraries(device_policy_test PRIVATE device_validation GTest::gtest_main velocity_compiler_flags)
 gtest_discover_tests(device_policy_test
