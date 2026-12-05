@@ -73,6 +73,13 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     target_compile_options(velocity_compiler_flags INTERFACE -Wall -Wextra)
 endif()
 
+# Sources are UTF-8. GCC and Clang assume that already; MSVC (and clang-cl)
+# would read them in the system code page (e.g. CP1252) and mangle non-ASCII
+# literals, so tell it, for every target including xbstore-cli.
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 # All Velocity targets (XboxInternals, Velocity) must link against velocity_compiler_flags
 # so the common compile options apply uniformly to GCC, Clang and MinGW.
 # Example: target_link_libraries(MyTarget PRIVATE velocity_compiler_flags)

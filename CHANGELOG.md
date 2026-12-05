@@ -138,6 +138,8 @@
   every one- and two-byte input and 80,000 random buffers decode the same
   as before. The module now lives in `velocity_core` (`core/text`), with
   tests in `velocity_tests`.
+- MSVC compiles with `/utf-8`, so non-ASCII literals in the sources are read
+  as UTF-8 instead of the system code page, as GCC and Clang already do.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
