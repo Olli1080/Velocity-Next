@@ -79,8 +79,8 @@ TEST(Io, BigEndianLayout)
     MemoryIO io(raw, sizeof(raw));
     io.Write(static_cast<u16>(0x1122));
     io.WriteInt24(0x334455);
-    io.Write(0x66778899u);
-    io.Write(0x0102030405060708ull);
+    io.Write(static_cast<u32>(0x66778899));
+    io.Write(static_cast<u64>(0x0102030405060708ull));
 
     const u8 expected[17] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99,
             0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
