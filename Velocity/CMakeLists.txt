@@ -140,13 +140,19 @@ set(UI_FORMS
 # Models and presenters (docs/MVP.md): Qt Core and XboxInternals only, no
 # widgets, so tests/velocity can exercise them without a display.
 add_library(velocity_core STATIC
+  core/TempDirectory.cpp
   core/device/ContentLabels.cpp
   core/device/ContentNames.cpp
   core/device/DeviceBrowserPresenter.cpp
   core/device/DriveContent.cpp
   core/device/FatxPaths.cpp
   core/device/FolderHistory.cpp
+  core/games/GameAdderPresenter.cpp
+  core/games/GameAdderSession.cpp
+  core/games/GameCatalog.cpp
   core/package/PackageContent.cpp
+  core/package/MetadataForm.cpp
+  core/package/MetadataPresenter.cpp
   core/package/PackagePresenter.cpp
   core/package/PackageSummary.cpp
   core/package/TextDecoding.cpp

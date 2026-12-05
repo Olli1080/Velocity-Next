@@ -1,7 +1,7 @@
 # Model-View-Presenter for the Velocity GUI
 
-Status: steps 1 to 3 (the profile editor, the device viewer and the package
-viewer) are done; step 4 is next.
+Status: steps 1 to 4 (the profile editor, the device viewer, the package
+viewer, the game adder and the metadata dialog) are done.
 
 ## Why
 
@@ -130,8 +130,21 @@ amount of clicking through the dialog had pointed at.
    `PackageViewer`: extract, inject and replace (progress dialogs), opening
    files, the "Open In" menu and the metadata, properties and STFS tools
    dialogs.
-4. Game adder and metadata, where real logic lives. Pure display dialogs
-   (certificate, licensing data, …) are not worth migrating.
+4. **Game adder and metadata.** Done. `core/games/`: `GameCatalog` (the
+   online listing without the games a profile has, GPD names, the tile
+   address), `GameAdderSession` (no Qt widgets; adds downloaded games to the
+   profile, the PEC and the dashboard GPD, which it works on as copies in a
+   `TempDirectory` of its own, and finally writes them back, rehashes and
+   resigns) and `GameAdderPresenter` (listing, filters, queue, the questions
+   before replacing a game, progress, and adding the games once every
+   download has reported). The view downloads the listing, the tiles and the
+   GPDs (`GpdDownloader`) and hands the results to the presenter
+   (`gameDownloaded`, `downloadFailed`). `core/package/MetadataForm` turns a header
+   into text fields and back, checking all of them before it sets any;
+   `MetadataPresenter` writes the header. The combo boxes get their entries
+   from the model, with an "Unknown" entry for a value the lists don't know.
+   Pure display dialogs (certificate, licensing data, …) are not worth
+   migrating.
 
 Each step lands on its own and leaves the app working.
 

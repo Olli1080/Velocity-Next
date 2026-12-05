@@ -855,12 +855,22 @@ void MainWindow::on_actionGame_Adder_triggered()
     if (fileName.isEmpty())
         return;
 
-    auto package = std::make_unique<StfsPackage>(fileName.toStdString());
+    std::unique_ptr<StfsPackage> package;
+    try
+    {
+        package = std::make_unique<StfsPackage>(fileName.toStdString());
+    }
+    catch (const std::string &error)
+    {
+        QMessageBox::critical(this, "Error", "Failed to open the package.\n\n" + QString::fromStdString(error));
+        return;
+    }
 
-    bool ok;
-    GameAdderDialog dialog(package.get(), this, false, &ok);
-    if (ok)
-        dialog.exec();
+    {
+        GameAdderDialog dialog(package.get(), this);
+        if (dialog.isOk())
+            dialog.exec();
+    }
 
     try {
         package->Close();

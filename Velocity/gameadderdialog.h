@@ -2,122 +2,97 @@
 #define GAMEADDERDIALOG_H
 
 #include <QDialog>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonArray>
-#include <QJsonValue>
-#include <QNetworkRequest>
+#include <QMap>
 #include <QNetworkAccessManager>
-#include <QNetworkInformation>
 #include <QNetworkReply>
-#include <QTreeWidgetItem>
-#include <QDateTime>
-#include <QMenu>
-#include <QMessageBox>
-#include <QStringList>
 #include <QPointer>
+#include <QTreeWidget>
+
 #include <memory>
-#include <QJsonDocument>
-#include <QJsonObject>
-#include <QJsonArray>
-#include <QTimer>
 
-// Other includes
-#include <XboxInternals/Gpd/DashboardGpd.h>
+#include "UserPrompt.h"
+#include "games/GameAdderPresenter.h"
 #include "gpddownloader.h"
-#include <XboxInternals/Stfs/StfsPackage.h>
-#include "qthelpers.h"
-
-Q_DECLARE_METATYPE(TitleEntry)
 
 namespace Ui {
 class GameAdderDialog;
 }
 
-class GameAdderDialog : public QDialog {
+// Adds games from the online listing to a profile. GameAdderPresenter decides
+// what happens; the dialog shows it and does the networking.
+class GameAdderDialog : public QDialog, private IUserPrompt, private GameAdding::IGameAdderView {
     Q_OBJECT
 
 signals:
-    void operationsComplete();  // Emitted after Rehash/Resign, before closing
+    void operationsComplete();  // games were written; the package changed
 
 public:
-    explicit GameAdderDialog(StfsPackage* package, QWidget* parent = nullptr, bool dispose = true, bool* ok = nullptr);
+    // `package` is the profile and must outlive the dialog.
+    explicit GameAdderDialog(StfsPackage *package, QWidget *parent = nullptr);
     ~GameAdderDialog();
+
+    // false: the profile can't be read or there is no network; don't show it
+    bool isOk() const { return ok; }
 
     void reject() override;
 
-protected:
-    void closeEvent(QCloseEvent *event) override;
-
 private slots:
-    void on_treeWidgetAllGames_currentItemChanged(QTreeWidgetItem* current, QTreeWidgetItem* previous);
+    void on_treeWidgetAllGames_itemSelectionChanged();
     void on_treeWidgetAllGames_itemDoubleClicked(QTreeWidgetItem* item, int column);
-    void gameReplyFinished(QNetworkReply* reply);
     void showRemoveContextMenu_QueuedGames(QPoint point);
     void showRemoveContextMenu_AllGames(QPoint point);
-    void finishedDownloadingGpd(QString gamePath, QString awardPath, TitleEntry entry, bool error, DownloadError errorDetails = DownloadError());
-    void thumbnailReplyFinished(QNetworkReply* reply);
-    void gpdThumbnailDownloadFinished(QNetworkReply* reply);
     void on_pushButton_2_clicked();
     void on_pushButton_clicked();
     void on_btnShowAll_clicked();
-    void on_txtSearch_textChanged(const QString& arg1);
+    void on_txtSearch_textChanged(const QString& text);
     void on_btnShowAll_2_clicked(bool checked);
     void on_btnAddToQueue_clicked();
     void on_btnRemoveFromQueue_clicked();
 
 private:
-    bool initializePecPackage();
-    void finalizeInjection();
-    void showAllItems();
-    void getListing();
+    // IUserPrompt
+    void showStatus(const QString &message) override;
+    void showError(const QString &title, const QString &message) override;
+    void showWarning(const QString &title, const QString &message) override;
+    void showInformation(const QString &title, const QString &message) override;
+    bool confirm(const QString &title, const QString &question) override;
+
+    // IGameAdderView
+    void showGames(const QList<GameAdding::GameRow> &available, const QList<GameAdding::GameRow> &queue) override;
+    void showSearchFailed(bool failed) override;
+    void showDetails(const std::optional<TitleEntry> &game) override;
+    void setListingEnabled(bool enabled) override;
+    GameAdding::ReplaceAnswer askReplace(const QString &gameName) override;
+    QString keyVaultPath(ConsoleType type) override;
+    void startDownloads(const std::vector<TitleEntry> &games) override;
+    void cancelDownloads() override;
+    void setBusy(bool busy) override;
+    void showProgress(int percent) override;
+    void finish(bool changed) override;
+
+    void requestListing();
+    void listingFinished(QNetworkReply *reply);
+    void tileFinished(QNetworkReply *reply);
+    void gpdDownloaded(QString gamePath, QString awardPath, TitleEntry entry, bool error, DownloadError details);
+    void gameTileFinished(QNetworkReply *reply);
+    void addSelectedToQueue();
+    static QList<u32> SelectedIds(QTreeWidget *tree);
+
+    struct PendingTile
+    {
+        u32 titleId;
+        QString gamePath;
+        QString awardPath;
+    };
 
     std::unique_ptr<Ui::GameAdderDialog> ui;
-    std::unique_ptr<QNetworkAccessManager> manager;
-    std::unique_ptr<QNetworkAccessManager> imageManager;
-    std::unique_ptr<QNetworkAccessManager> thumbnailInjectionManager;
-    std::unique_ptr<DashboardGpd> dashGpd;
-    std::unique_ptr<StfsPackage> pecPackage;
-
-    QString dashGpdTempPath;
-    QString pecTempPath;
-
-    std::string kvPath;
-    QStringList injectionErrors;
-    bool finalizing = false;
-    
-    struct PendingGpdInjection {
-        QString gpdPath;
-        QString awardPath;
-        TitleEntry entry;
-        int treeIndex;
-    };
-    QMap<QNetworkReply*, PendingGpdInjection> pendingInjections;
-
-    void removeStagedFiles(const PendingGpdInjection &pending);
-    void discardStaged();
-    void commitStagedGame(PendingGpdInjection pending);
-    void cancelOperation();
-
+    std::unique_ptr<GameAdding::GameAdderPresenter> presenter;
+    QNetworkAccessManager *network;
+    QPointer<QNetworkReply> tileReply;              // the tile of the selected game
+    QMap<QNetworkReply *, PendingTile> gameTiles;   // the tiles of downloaded games
     QList<QPointer<GpdDownloader>> downloaders;
-    QList<PendingGpdInjection> staged;
-    bool cancelled = false;
-    
-    struct FailedDownload {
-        QString gameName;
-        DownloadError error;
-    };
-    QList<FailedDownload> failedDownloads;
-
-    StfsPackage* package;
-    bool allowInjection = false;
-    bool dispose = true;
-
-    int totalDownloadCount = 0;
-    int downloadedCount = 0;
-    TitleEntry entry;
+    bool listingTimedOut = false;
+    bool ok = false;
 };
 
 #endif // GAMEADDERDIALOG_H
-
-

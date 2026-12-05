@@ -352,9 +352,8 @@ void PackageViewer::onOpenInSelected(QAction *action)
 
     if (action == gameAdder)
     {
-        bool ok;
-        GameAdderDialog *dialog = new GameAdderDialog(package, this, false, &ok);
-        if (!ok)
+        GameAdderDialog *dialog = new GameAdderDialog(package, this);
+        if (!dialog->isOk())
         {
             delete dialog;
             return;

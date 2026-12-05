@@ -23,6 +23,7 @@ struct DownloadError {
 
 // Register DownloadError with Qt's meta-object system for use in signals/slots
 Q_DECLARE_METATYPE(DownloadError)
+Q_DECLARE_METATYPE(TitleEntry)
 
 class GpdDownloader : public QObject {
     Q_OBJECT

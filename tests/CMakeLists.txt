@@ -103,7 +103,9 @@ add_executable(velocity_tests
   velocity/device_browser_presenter_test.cpp
   velocity/stfs_fixture.cpp
   velocity/package_models_test.cpp
-  velocity/package_presenter_test.cpp)
+  velocity/package_presenter_test.cpp
+  velocity/game_adder_test.cpp
+  velocity/metadata_test.cpp)
 target_link_libraries(velocity_tests PRIVATE velocity_core GTest::gtest_main velocity_compiler_flags)
 copy_runtime_dlls(velocity_tests)
 gtest_discover_tests(velocity_tests

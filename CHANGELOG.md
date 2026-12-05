@@ -290,6 +290,41 @@
     Since that refusal the button only showed an error.
   - The magic is shown as "CON" instead of "CON " and the profile and device
     IDs only take hex digits ("0x" was read as a zero byte).
+- The metadata dialog's fields are read, checked and written by
+  `MetadataPresenter` (`MetadataForm`), and nothing is changed unless every
+  field is valid. Fixed on the way:
+  - "Last Modified" of a progress cache is saved as chosen; it always stored
+    the current time.
+  - An avatar item's subcategory or skeleton version and a resume state that
+    the lists don't know show as "Unknown (0x...)" and are kept on saving.
+    They were shown as another entry and written back as that.
+  - A video's series and season IDs have to be 32 hex digits. Any length was
+    accepted, and the hex parser's exception then ended the app.
+  - Numbers are checked against the size of their field (a platform of 300
+    was stored as 44) and hex numbers take up to 8 digits.
+  - The dialog stays open when writing fails, and the GUID's message asks for
+    32 digits instead of 16.
+
+### 🎮 Game Adder
+
+- The listing, the queue, the downloads and adding the games run in
+  `GameAdderPresenter` and `GameAdderSession` (`velocity_core`), tested against
+  real profile packages; the dialog keeps the networking. Fixed on the way:
+  - Every downloaded game was counted twice, so with two or more games the
+    profile was written and resigned when half of them had arrived, and the
+    rest were left out.
+  - The dialog read an uninitialised `ok` flag, so it could open although the
+    dashboard GPD couldn't be read, and a missing network information backend
+    (`QNetworkInformation::instance()` is null) ended the app. Only a network
+    that is known to be down stops the dialog now.
+  - A title listed twice is offered once, entries without a title ID are
+    left out, and the search and the avatar award filter work together.
+  - The "Remove from Queue" button puts the games back into the list, as the
+    context menu does; it dropped them.
+  - A game's tile isn't added a second time when its GPD has one already.
+  - A listing that times out shows one message instead of two.
+  - Choosing a file that isn't a package for the Game Adder in the main window
+    shows an error instead of ending the app.
 
 ### 🗂️ Device Viewer
 
