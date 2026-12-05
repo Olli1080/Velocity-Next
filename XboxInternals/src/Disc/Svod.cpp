@@ -58,7 +58,7 @@ std::vector<std::string> SVOD::GetDataFilePaths(const std::string &rootDescripto
 
     std::string dataFileDirectoryPath = rootDescriptorPath + ".data/";
     // use std::filesystem for cross-platform existence checks
-    std::filesystem::path p(dataFileDirectoryPath);
+    const std::filesystem::path p = Utils::Utf8ToPath(dataFileDirectoryPath);
     bool dataFileDirectoryExists = std::filesystem::exists(p) && std::filesystem::is_directory(p);
 
     std::vector<std::string> dataFiles;

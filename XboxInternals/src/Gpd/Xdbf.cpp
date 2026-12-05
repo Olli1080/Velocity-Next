@@ -1,4 +1,5 @@
 #include <XboxInternals/Gpd/Xdbf.h>
+#include <XboxInternals/Utils.h>
 #include <stdio.h>
 #include <filesystem>
 #include <random>
@@ -24,7 +25,7 @@ void Xdbf::Clean()
     // directory can be a different filesystem (/tmp on tmpfs), and renaming
     // across filesystems fails with EXDEV after the original was already
     // deleted, losing the file.
-    const std::filesystem::path targetPath(originalPath);
+    const std::filesystem::path targetPath = Utils::Utf8ToPath(originalPath);
     const std::filesystem::path targetDir = targetPath.parent_path();
 
     // Generate a unique filename next to the target
@@ -33,9 +34,9 @@ void Xdbf::Clean()
     std::uniform_int_distribution<> dis(100000, 999999);
     const std::string suffix = ".xdbf-" + std::to_string(dis(gen)) + ".tmp";
 
-    const std::filesystem::path tempFilePath =
-        targetDir / (targetPath.filename().string() + suffix);
-    const std::string tempFileName = tempFilePath.string();
+    const std::string fileName = Utils::PathToUtf8(targetPath.filename());
+    const std::filesystem::path tempFilePath = targetDir / Utils::Utf8ToPath(fileName + suffix);
+    const std::string tempFileName = Utils::PathToUtf8(tempFilePath);
 
     FileIO tempFile(tempFileName.c_str(), true);
 
@@ -93,7 +94,7 @@ void Xdbf::Clean()
     if (renameError)
     {
         const std::filesystem::path backupPath =
-            targetDir / (targetPath.filename().string() + suffix + ".bak");
+            targetDir / Utils::Utf8ToPath(fileName + suffix + ".bak");
 
         std::error_code backupError;
         std::filesystem::rename(targetPath, backupPath, backupError);

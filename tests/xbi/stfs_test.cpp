@@ -224,7 +224,7 @@ TEST(Stfs, BlockChainTerminator)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "data.bin");
         package.InjectData(data.data(), 0, "empty.bin");
 
@@ -274,7 +274,7 @@ TEST(Stfs, BlockChainTerminator)
 
         // StfsIO writes the entry straight to disk; StfsPackage's cached
         // listing is not updated, so verify through a fresh package.
-        StfsPackage reopened(path.string());
+        StfsPackage reopened(Utils::PathToUtf8(path));
         StfsFileEntry grownEntry = reopened.GetFileEntry("grow.bin");
         CHECK(grownEntry.fileSize == 0x1001, "StfsIO growth persists the file size");
         CHECK(grownEntry.blocksForFile == 2, "StfsIO growth allocates ceil(size/0x1000) blocks");
@@ -298,7 +298,7 @@ TEST(Stfs, BlockChainTerminator)
 
         // A zero-byte entry has no start block to validate.
         const fs::path emptyOut = TempPath("empty.out");
-        package.ExtractFile("empty.bin", emptyOut.string());
+        package.ExtractFile("empty.bin", Utils::PathToUtf8(emptyOut));
         CHECK(fs::exists(emptyOut) && fs::file_size(emptyOut) == 0,
               "STFS extracts a zero-byte file");
         fs::remove(emptyOut, ignored);
@@ -311,7 +311,7 @@ TEST(Stfs, BlockChainTerminator)
                     static_cast<std::streamsize>(payload.size()));
         }
         StfsFileEntry repl = package.GetFileEntry("empty.bin");
-        package.ReplaceFile(replPath.string(), &repl, "empty.bin");
+        package.ReplaceFile(Utils::PathToUtf8(replPath), &repl, "empty.bin");
         CHECK(package.GetFileEntry("empty.bin").fileSize == 0x1234,
               "STFS replaces a zero-byte file");
         fs::remove(replPath, ignored);
@@ -363,7 +363,7 @@ TEST(Stfs, UnalignedIo)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "big.bin");
 
         std::vector<u8> neighbour(0x1000, 0xC7);
@@ -455,7 +455,7 @@ TEST(Stfs, CountersAndResize)
     try
     {
         // Appending grows the total; it never consumes a free block.
-        StfsPackage package(growPath.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(growPath), StfsPackageCreate);
         std::vector<u8> first(0x1000, 0x11);
         package.InjectData(first.data(), static_cast<u32>(first.size()), "grow.bin");
 
@@ -504,7 +504,7 @@ TEST(Stfs, CountersAndResize)
     completed = false;
     try
     {
-        StfsPackage package(shrinkPath.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(shrinkPath), StfsPackageCreate);
         std::vector<u8> a(0x2000, 0x5A);
         std::vector<u8> filler(0x1000, 0xC3);
         package.InjectData(a.data(), static_cast<u32>(a.size()), "a.bin");
@@ -564,7 +564,7 @@ TEST(Stfs, CorruptChain)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         std::vector<u8> data(0x1000, 0x99);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "ok.bin");
 
@@ -619,7 +619,7 @@ TEST(Stfs, CachedListing)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         std::vector<u8> seed(1, 0x11);
         std::vector<u8> tail(0x1000, 0x22);
         package.InjectData(seed.data(), 1, "a.bin");
@@ -685,7 +685,7 @@ TEST(Stfs, ReplaceFreesBlocks)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         std::vector<u8> big(0x3000, 0x11);
         std::vector<u8> filler(0x1000, 0x22);
         package.InjectData(big.data(), static_cast<u32>(big.size()), "a.bin");
@@ -702,7 +702,7 @@ TEST(Stfs, ReplaceFreesBlocks)
         }
 
         StfsFileEntry a = package.GetFileEntry("a.bin");
-        package.ReplaceFile(src.string(), &a, "a.bin");
+        package.ReplaceFile(Utils::PathToUtf8(src), &a, "a.bin");
         CHECK(package.metaData->stfsVolumeDescriptor.unallocatedBlockCount == freeBefore + 2,
               "ReplaceFile frees the blocks it stops using");
         CHECK(package.metaData->stfsVolumeDescriptor.allocatedBlockCount == allocatedBefore,
@@ -725,7 +725,7 @@ TEST(Stfs, ReplaceFreesBlocks)
             std::ofstream out(src, std::ios::binary | std::ios::trunc);
         }
         a = package.GetFileEntry("a.bin");
-        package.ReplaceFile(src.string(), &a, "a.bin");
+        package.ReplaceFile(Utils::PathToUtf8(src), &a, "a.bin");
         StfsFileEntry empty = package.GetFileEntry("a.bin");
         CHECK(empty.fileSize == 0 && empty.blocksForFile == 0,
               "an empty replacement has no blocks");
@@ -760,7 +760,7 @@ TEST(Stfs, ZeroBlockResize)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         std::vector<u8> data(0x2000, 0x66);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "a.bin");
 
@@ -788,7 +788,7 @@ TEST(Stfs, ZeroBlockResize)
         CHECK(back == regrown, "the regrown file reads back");
         io.reset();
 
-        StfsPackage reopened(path.string());
+        StfsPackage reopened(Utils::PathToUtf8(path));
         StfsFileEntry grown = reopened.GetFileEntry("a.bin");
         CHECK(grown.fileSize == 0x1234, "reopen sees the regrown size");
         CHECK(grown.blocksForFile == 2, "reopen sees both blocks");
@@ -833,7 +833,7 @@ TEST(Stfs, CounterRepair)
     try
     {
         {
-            StfsPackage package(path.string(), StfsPackageCreate);
+            StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
             std::vector<u8> data(0x1000, 0x42);
             package.InjectData(data.data(), static_cast<u32>(data.size()), "a.bin");
             package.metaData->stfsVolumeDescriptor.unallocatedBlockCount = 0xFFFFFFFF;
@@ -844,7 +844,7 @@ TEST(Stfs, CounterRepair)
         const u64 hashBefore = fnv(path);
 
         {
-            StfsPackage reopened(path.string());
+            StfsPackage reopened(Utils::PathToUtf8(path));
             CHECK(reopened.metaData->stfsVolumeDescriptor.unallocatedBlockCount == 0,
                   "a wrapped free count is rebuilt from the hash tree");
         }
@@ -854,12 +854,12 @@ TEST(Stfs, CounterRepair)
 
         // The repaired value is persisted by the next edit.
         {
-            StfsPackage edited(path.string());
+            StfsPackage edited(Utils::PathToUtf8(path));
             std::vector<u8> more(0x1000, 0x43);
             edited.InjectData(more.data(), static_cast<u32>(more.size()), "b.bin");
         }
 
-        StfsPackage reopened(path.string());
+        StfsPackage reopened(Utils::PathToUtf8(path));
         CHECK(reopened.metaData->stfsVolumeDescriptor.unallocatedBlockCount == 0,
               "the repaired free count is persisted by the next edit");
         completed = true;
@@ -888,7 +888,7 @@ TEST(Stfs, NameCollisions)
     bool completed = false;
     try
     {
-        StfsPackage package(path.string(), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
         std::vector<u8> a(0x1000, 0x11);
         std::vector<u8> b(0x2000, 0x22);
         package.InjectData(a.data(), static_cast<u32>(a.size()), "a.bin");
@@ -944,7 +944,7 @@ TEST(Stfs, InstallerDataRoundTrip)
 
     {
         // only the larger header has room for the installer data
-        StfsPackage package(path.string(), StfsPackageCreate | StfsPackageFemale);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate | StfsPackageFemale);
         package.metaData->contentType = Installer;
         package.metaData->titleThumbnailImage = std::vector<u8>(0x20, 0xAB);
         package.metaData->titleThumbnailImageSize = 0x20;
@@ -955,7 +955,7 @@ TEST(Stfs, InstallerDataRoundTrip)
     }
 
     {
-        StfsPackage package(path.string());
+        StfsPackage package(Utils::PathToUtf8(path));
         EXPECT_EQ(package.metaData->installerType, TitleUpdate);
         EXPECT_EQ(package.metaData->installerBaseVersion.build, 1234);
         EXPECT_EQ(package.metaData->installerVersion.build, 5678);

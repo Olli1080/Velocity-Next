@@ -477,19 +477,6 @@ std::vector<IsoEntry> IsoImage::listEntries() const {
     return legacyEntries;
 }
 
-// Description: build a path from a std::string that holds UTF-8 (as produced by
-// QString::toStdString); on Windows the narrow fs::path constructor would decode it in the
-// ANSI code page and mangle e.g. umlauts
-static fs::path Utf8ToPath(const std::string& utf8) {
-#ifdef _WIN32
-    try {
-        return fs::path(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
-    } catch (const std::exception&) {
-        // not valid UTF-8 - fall back to the narrow-path behavior
-    }
-#endif
-    return fs::path(utf8);
-}
 
 bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& outputDir,
                            void(*progress)(void*, uint32_t, uint32_t), void *arg) {
@@ -506,9 +493,9 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
 
     if (!Utils::IsSafeRelativePath(fullPathStr))
         return false;
-    fs::path relativePath = Utf8ToPath(fullPathStr);
+    fs::path relativePath = Utils::Utf8ToPath(fullPathStr);
 
-    fs::path fullPath = Utf8ToPath(outputDir) / relativePath;
+    fs::path fullPath = Utils::Utf8ToPath(outputDir) / relativePath;
     fs::path dir = fullPath.parent_path();
     
     std::error_code ec;
@@ -631,7 +618,7 @@ void IsoImage::ExtractAllHelper(std::string outDirectory, std::vector<GdfxFileEn
         
         if (entry.attributes & GdfxDirectory) {
             std::string dirPath = outDirectory + "/" + entry.filePath + entry.name;
-            fs::create_directories(dirPath);
+            fs::create_directories(Utils::Utf8ToPath(dirPath));
             ExtractAllHelper(outDirectory, &entry.files, progress, arg, curProgress, totalProgress);
         }
         else {
@@ -647,7 +634,7 @@ void IsoImage::ExtractFileHelper(std::string outDirectory, const GdfxFileEntry *
     constexpr u32 ISO_COPY_BUFFER_SIZE = ISO_SECTOR_SIZE * 1000;
     std::vector<u8> copyBuffer(ISO_COPY_BUFFER_SIZE);
     
-    fs::create_directories(outDirectory);
+    fs::create_directories(Utils::Utf8ToPath(outDirectory));
     
     std::string outFilePath = outDirectory + "/" + toExtract->name;
     FileIO extractedFile(outFilePath, true);

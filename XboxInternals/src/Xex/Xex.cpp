@@ -1,4 +1,5 @@
 #include <XboxInternals/Xex/Xex.h>
+#include <XboxInternals/Utils.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 #include <XboxInternals/IO/XexZeroBasedCompressionIO.h>
 #include <XboxInternals/IO/XexAesIO.h>
@@ -1263,7 +1264,7 @@ BaseIO *Xex::GetRawDataIO()
 
         // create a temporary file with the cleaned data
         auto tempPath = fs::temp_directory_path() / ("xex_" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count()) + ".tmp");
-        rawDataPath = tempPath.string();
+        rawDataPath = Utils::PathToUtf8(tempPath);
         try
         {
             ExtractData(rawDataPath);

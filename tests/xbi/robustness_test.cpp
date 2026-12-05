@@ -49,14 +49,14 @@ TEST(Robustness, GarbageImages)
 
     {
         XboxInternals::Iso::IsoImage image;
-        CHECK(!image.open(path.string()), "garbage ISO is rejected");
+        CHECK(!image.open(Utils::PathToUtf8(path)), "garbage ISO is rejected");
     }
 
     {
         // StfsPackage takes a path and parses in its constructor; either it
         // rejects the header or it throws. Both are fine, a crash is not.
         (void)throws([&] {
-            StfsPackage package(path.string());
+            StfsPackage package(Utils::PathToUtf8(path));
             (void)package;
         });
     }

@@ -29,8 +29,5 @@ private:
     int nextName = 0;
 };
 
-// FileIO and StfsPackage take UTF-8 paths.
-std::string Utf8Path(const std::filesystem::path &path);
-std::filesystem::path PathFromUtf8(const std::string &path);
 
 #endif // VELOCITY_CORE_TEMPDIRECTORY_H

@@ -5,7 +5,10 @@
 #include <XboxInternals/Export.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
 
+#include <filesystem>
 #include <string>
+#include <stdexcept>
+#include <string_view>
 #include <sstream>
 #include <iostream>
 #include <iomanip>
@@ -13,6 +16,16 @@
 
 namespace Utils
 {
+    // Paths held in a std::string are UTF-8 everywhere in XboxInternals (the
+    // GUI passes QString::toStdString). These convert to and from
+    // std::filesystem::path without the Windows ANSI code page, which would
+    // garble or reject anything outside it; on POSIX the bytes pass unchanged.
+    // Utf8ToPath throws std::invalid_argument if the text is not UTF-8 (only
+    // on Windows; POSIX paths are bytes), PathToUtf8 std::runtime_error if a
+    // Windows name is not valid UTF-16.
+    std::filesystem::path XBOXINTERNALS_EXPORT Utf8ToPath(std::string_view utf8);
+    std::string XBOXINTERNALS_EXPORT PathToUtf8(const std::filesystem::path &path);
+
     std::string XBOXINTERNALS_EXPORT NormalizeFilePath(std::string path, char cur_separater='/', char replacement_separator='\\');
 
     std::string XBOXINTERNALS_EXPORT ConvertToHexString(u8 *buffer, u32 len, std::ios_base&(letterCase)(std::ios_base&) = std::uppercase);

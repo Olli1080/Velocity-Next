@@ -12,6 +12,33 @@
 namespace fs = std::filesystem;
 
 
+fs::path Utils::Utf8ToPath(std::string_view utf8)
+{
+    try
+    {
+        return fs::path(std::u8string(reinterpret_cast<const char8_t *>(utf8.data()), utf8.size()));
+    }
+    catch (const std::exception &)
+    {
+        throw std::invalid_argument("The path is not valid UTF-8: " + std::string(utf8));
+    }
+}
+
+
+std::string Utils::PathToUtf8(const fs::path &path)
+{
+    try
+    {
+        const std::u8string utf8 = path.u8string();
+        return std::string(reinterpret_cast<const char *>(utf8.data()), utf8.size());
+    }
+    catch (const std::exception &)
+    {
+        throw std::runtime_error("The path cannot be converted to UTF-8.");
+    }
+}
+
+
 std::string Utils::NormalizeFilePath(std::string path, char cur_separater, char replacement_separator)
 {
     for (u32 i = 0; i < path.length(); i++)
@@ -58,10 +85,11 @@ std::vector<std::string> Utils::FilesInDirectory(std::string directoryPath)
     std::vector<std::string> toReturn;
 
     try {
-        if (fs::exists(directoryPath) && fs::is_directory(directoryPath)) {
-            for (const auto& entry : fs::directory_iterator(directoryPath)) {
+        const fs::path directory = Utf8ToPath(directoryPath);
+        if (fs::exists(directory) && fs::is_directory(directory)) {
+            for (const auto& entry : fs::directory_iterator(directory)) {
                 if (entry.is_regular_file()) {
-                    toReturn.push_back(entry.path().string());
+                    toReturn.push_back(PathToUtf8(entry.path()));
                 }
             }
         } else {
@@ -84,7 +112,7 @@ u64 Utils::RoundToNearestHex1000(u64 num)
 bool Utils::CreateLocalDirectory(std::string filePath)
 {
     try {
-        return fs::create_directories(filePath);
+        return fs::create_directories(Utf8ToPath(filePath));
     } catch (const fs::filesystem_error&) {
         return false;
     }
@@ -104,14 +132,14 @@ std::string Utils::GetTemporaryFileName()
         if (!fs::exists(tempPath))
             break;
     }
-    return tempPath.string();
+    return PathToUtf8(tempPath);
 }
 
 
 bool Utils::DeleteLocalFile(std::string path)
 {
     try {
-        return fs::remove(path);
+        return fs::remove(Utf8ToPath(path));
     } catch (const fs::filesystem_error&) {
         return false;
     }
@@ -126,13 +154,21 @@ bool Utils::IsSafeRelativePath(const std::string &relative)
     if (normalized.empty() || normalized.front() == '/')
         return false;
 
-    std::filesystem::path candidate(normalized);
+    fs::path candidate;
+    try
+    {
+        candidate = Utf8ToPath(normalized);
+    }
+    catch (const std::exception &)
+    {
+        return false;
+    }
     if (candidate.is_absolute())
         return false;
 
     for (const auto &part : candidate)
     {
-        const std::string name = part.string();
+        const std::string name = PathToUtf8(part);
         if (name.empty() || name == "." || name == "..")
             return false;
         if (name.find(':') != std::string::npos ||
@@ -148,6 +184,13 @@ bool Utils::SafeJoin(const std::string &root, const std::string &relative, std::
     if (!IsSafeRelativePath(relative))
         return false;
 
-    out = (std::filesystem::path(root) / std::filesystem::path(relative)).string();
+    try
+    {
+        out = PathToUtf8(Utf8ToPath(root) / Utf8ToPath(relative));
+    }
+    catch (const std::exception &)
+    {
+        return false;
+    }
     return true;
 }

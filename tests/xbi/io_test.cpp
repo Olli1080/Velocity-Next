@@ -1,5 +1,6 @@
 // MemoryIO, FileIO and the multi-file IO used for split images.
 
+#include <XboxInternals/Utils.h>
 #include <XboxInternals/ByteOrder.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/IO/LocalIndexableMultiFileIO.h>
@@ -102,7 +103,7 @@ TEST(Io, FileIOReadWritePosition)
     fs::remove(path, ignored);
 
     {
-        FileIO io(path.string(), true);
+        FileIO io(Utils::PathToUtf8(path), true);
         CHECK(io.GetPosition() == 0, "FileIO starts at position 0");
 
         io.WriteBytes(reinterpret_cast<u8*>(const_cast<char*>("abcdefgh")), 8);
@@ -153,6 +154,70 @@ TEST(Io, FileIOReadWritePosition)
     fs::remove(path, ignored);
 }
 
+namespace
+{
+// "Ordner äöü/日本語.bin" as UTF-8 bytes: Latin-1 and CJK, so on Windows it
+// needs more than any single ANSI code page.
+const std::u8string kNonAnsiName = u8"Ordner äöü/日本語.bin";
+
+std::string AsString(const std::u8string &text)
+{
+    return std::string(reinterpret_cast<const char *>(text.data()), text.size());
+}
+}
+
+TEST(Io, Utf8PathsRoundTrip)
+{
+    const std::string utf8 = AsString(kNonAnsiName);
+    const std::filesystem::path path = Utils::Utf8ToPath(utf8);
+
+    CHECK(path.u8string() == kNonAnsiName, "Utf8ToPath reads the bytes as UTF-8");
+    CHECK(Utils::PathToUtf8(path) == utf8, "PathToUtf8 gives the same bytes back");
+    CHECK(Utils::PathToUtf8(path.filename()) == AsString(u8"日本語.bin"),
+          "the file name survives on its own");
+}
+
+TEST(Io, FileIOOpensANonAnsiPath)
+{
+    namespace fs = std::filesystem;
+
+    const fs::path dir = TempPath(AsString(u8"utf8_ä日"));
+    std::error_code ignored;
+    fs::remove_all(dir, ignored);
+    fs::create_directories(dir);
+    const fs::path path = dir / u8"日本語 ü.bin";
+
+    {
+        FileIO io(Utils::PathToUtf8(path), true);
+        io.WriteBytes(reinterpret_cast<u8*>(const_cast<char*>("data")), 4);
+    }
+    CHECK(fs::file_size(path) == 4, "FileIO created the file under its real name");
+
+    std::string joined;
+    CHECK(Utils::SafeJoin(Utils::PathToUtf8(dir), AsString(u8"日本語 ü.bin"), joined),
+          "SafeJoin accepts a non-ANSI name");
+    {
+        FileIO io(joined);
+        u8 buf[4] = {};
+        io.ReadBytes(buf, 4);
+        CHECK(std::memcmp(buf, "data", 4) == 0, "FileIO reads it back through the joined path");
+    }
+
+    fs::remove_all(dir, ignored);
+}
+
+TEST(Io, Utf8ToPathRejectsInvalidUtf8OnWindows)
+{
+    const std::string notUtf8("caf\xE9.bin");    // Latin-1 é
+#ifdef _WIN32
+    CHECK(throws([&] { Utils::Utf8ToPath(notUtf8); }),
+          "Windows has no byte path, so invalid UTF-8 is an error");
+#else
+    CHECK(Utils::PathToUtf8(Utils::Utf8ToPath(notUtf8)) == notUtf8,
+          "POSIX paths are bytes and pass through unchanged");
+#endif
+}
+
 TEST(Io, IndexableMultiFileIO)
 {
     namespace fs = std::filesystem;
@@ -170,7 +235,7 @@ TEST(Io, IndexableMultiFileIO)
     }
 
     {
-        LocalIndexableMultiFileIO io(dir.string());
+        LocalIndexableMultiFileIO io(Utils::PathToUtf8(dir));
 
         // Writing 12 bytes from position 4 ends exactly at the last part.
         std::vector<u8> payload(12, 'Z');

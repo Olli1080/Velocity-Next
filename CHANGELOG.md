@@ -153,6 +153,18 @@
   `void *` there, as `protocol.h` already does), and the unused `<direct.h>`
   (`qthelpers.h`), `<unistd.h>` (`Account.h`) and `<sys/stat.h>`
   (`XContentDevice.h`) are gone.
+- Paths held in a `std::string` are UTF-8 throughout XboxInternals:
+  `Utils::Utf8ToPath` and `Utils::PathToUtf8` convert to and from
+  `std::filesystem::path`, and replace the copies in `ISO.cpp`, the device
+  detection and Velocity's `TempDirectory`. Ten places turned paths into
+  strings with `path.string()`, which on Windows gives the ANSI code page and
+  throws on anything outside it, so a temporary directory or a folder name
+  with, say, Japanese characters on a German Windows failed (temporary files,
+  directory listings, SVOD data folders, GPD rewrites, XEX temp data). They
+  now give UTF-8, and `FileIO` opens every path as UTF-8 without a platform
+  branch or an ANSI fallback. On Windows a path that is not UTF-8 is now an
+  error instead of being guessed at; ISO entries whose names are not UTF-8
+  are not extracted.
 - `BigFileIO` is gone. It came from the 2016 ISO viewer of the original
   Velocity, as a Win32 `CreateFileA` detour for files over 4 GB that the
   MinGW `fstream` of the time could not seek in; the ISO code has used

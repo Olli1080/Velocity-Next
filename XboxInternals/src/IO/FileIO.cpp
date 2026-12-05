@@ -1,4 +1,5 @@
 #include <XboxInternals/IO/FileIO.h>
+#include <XboxInternals/Utils.h>
 #include <vector>
 #include <filesystem>
 
@@ -9,23 +10,10 @@ FileIO::FileIO(std::string path, bool truncate) :
     if (truncate)
         mode |= std::fstream::trunc;
 
-#ifdef _WIN32
-    // Callers hand us UTF-8 (QString::toStdString); the narrow fstream constructor would
-    // decode it in the ANSI code page and fail on paths containing e.g. umlauts.
-    std::filesystem::path nativePath;
-    try
-    {
-        nativePath = std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size()));
-    }
-    catch (const std::exception&)
-    {
-        // not valid UTF-8 - fall back to the previous narrow-path behavior
-        nativePath = std::filesystem::path(path);
-    }
+    // The path is UTF-8 (Utils::Utf8ToPath); the narrow fstream constructor
+    // would read it in the Windows ANSI code page.
+    const std::filesystem::path nativePath = Utils::Utf8ToPath(path);
     fstr = std::make_unique<std::fstream>(nativePath, mode);
-#else
-    fstr = std::make_unique<std::fstream>(path.c_str(), mode);
-#endif
 
     // A read-only file (a mounted ISO, a package on read-only media) can still
     // be read. Only writers need the read-write handle.

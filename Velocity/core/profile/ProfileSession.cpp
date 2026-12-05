@@ -3,6 +3,7 @@
 #include "profile/Gamercard.h"
 
 #include <XboxInternals/Hex.h>
+#include <XboxInternals/Utils.h>
 
 #include <algorithm>
 #include <exception>
@@ -105,7 +106,7 @@ std::string ProfileSession::keepCopy(const std::string &path)
 
     const std::string copy = path + "_C";
     std::error_code error;
-    fs::copy_file(PathFromUtf8(path), PathFromUtf8(copy),
+    fs::copy_file(Utils::Utf8ToPath(path), Utils::Utf8ToPath(copy),
                   fs::copy_options::overwrite_existing, error);
     return error ? std::string() : copy;
 }

@@ -1,4 +1,5 @@
 #include <XboxInternals/IO/SvodMultiFileIO.h>
+#include <XboxInternals/Utils.h>
 
 #include <filesystem>
 #include <memory>
@@ -29,7 +30,7 @@ void SvodMultiFileIO::loadDirectories(std::string path)
     files.clear();
     
     // Modern C++20 cross-platform directory iteration
-    std::filesystem::path dirPath(path);
+    const std::filesystem::path dirPath = Utils::Utf8ToPath(path);
     
     if (!std::filesystem::exists(dirPath) || !std::filesystem::is_directory(dirPath))
     {
@@ -42,7 +43,7 @@ void SvodMultiFileIO::loadDirectories(std::string path)
         {
             if (entry.is_regular_file())
             {
-                files.push_back(entry.path().string());
+                files.push_back(Utils::PathToUtf8(entry.path()));
             }
         }
     }

@@ -21,7 +21,7 @@ TempDirectory::TempDirectory(const fs::path &root, const std::string &prefix)
             return;
         }
     }
-    throw std::string("Couldn't create a temporary directory in \"" + Utf8Path(base) + "\".");
+    throw std::string("Couldn't create a temporary directory in \"" + Utils::PathToUtf8(base) + "\".");
 }
 
 TempDirectory::~TempDirectory()
@@ -32,16 +32,5 @@ TempDirectory::~TempDirectory()
 
 std::string TempDirectory::newFile()
 {
-    return Utf8Path(directory / std::to_string(nextName++));
-}
-
-std::string Utf8Path(const fs::path &path)
-{
-    const std::u8string text = path.u8string();
-    return std::string(text.begin(), text.end());
-}
-
-fs::path PathFromUtf8(const std::string &path)
-{
-    return fs::path(std::u8string(path.begin(), path.end()));
+    return Utils::PathToUtf8(directory / std::to_string(nextName++));
 }

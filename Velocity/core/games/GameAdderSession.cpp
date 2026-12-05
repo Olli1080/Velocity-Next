@@ -3,6 +3,7 @@
 #include "games/GameCatalog.h"
 
 #include <XboxInternals/Gpd/GameGpd.h>
+#include <XboxInternals/Utils.h>
 
 #include <algorithm>
 #include <cstring>
@@ -50,7 +51,7 @@ namespace
         if (path.empty())
             return;
         std::error_code error;
-        fs::remove(PathFromUtf8(path), error);
+        fs::remove(Utils::Utf8ToPath(path), error);
     }
 
     void Store(StfsPackage &package, const std::string &localPath, const std::string &name)

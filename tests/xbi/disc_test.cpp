@@ -286,7 +286,7 @@ TEST(Svod, MultipartRehash)
         bool ok = false;
         try
         {
-            SVOD svod((dir / "package").string(), nullptr, false);
+            SVOD svod(Utils::PathToUtf8(dir / "package"), nullptr, false);
             CHECK(svod.GetSectorCount() == 80, "SVOD multipart sector count");
             const bool before = svod.Verify();
             svod.Rehash();

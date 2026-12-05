@@ -1,4 +1,5 @@
 #include <XboxInternals/Fatx/XContentDevice.h>
+#include <XboxInternals/Utils.h>
 
 #include <filesystem>
 #include <memory>
@@ -314,8 +315,7 @@ void XContentDevice::CopyFileToDevice(std::string outPath, void (*progress)(void
     if (parent == nullptr)
         parent = drive->CreatePath(devicePath);
 
-    const std::filesystem::path packagePath(outPath);
-    std::string fileName = packagePath.filename().string();
+    std::string fileName = Utils::PathToUtf8(Utils::Utf8ToPath(outPath).filename());
 
     drive->InjectFile(parent, fileName, outPath, progress, arg);
 
