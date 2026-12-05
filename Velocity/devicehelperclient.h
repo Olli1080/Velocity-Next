@@ -1,5 +1,4 @@
-#ifndef DEVICEHELPERCLIENT_H
-#define DEVICEHELPERCLIENT_H
+#pragma once
 
 #include <QByteArray>
 #include <QProcess>
@@ -104,5 +103,3 @@ private:
     u64 position;
     bool closed;
 };
-
-#endif // DEVICEHELPERCLIENT_H

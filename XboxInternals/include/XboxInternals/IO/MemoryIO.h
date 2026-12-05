@@ -1,5 +1,4 @@
-#ifndef MEMORYSTREAM_H
-#define MEMORYSTREAM_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
@@ -26,6 +25,3 @@ private:
 
     u64 pos;
 };
-
-#endif // MEMORYSTREAM_H
-

@@ -1,5 +1,4 @@
-#ifndef XEXBASEIO_H
-#define XEXBASEIO_H
+#pragma once
 
 #include <XboxInternals/IO/BaseIO.h>
 
@@ -28,5 +27,3 @@ protected:
     Xex *xex;
     u64 position;
 };
-
-#endif // XEXBASEIO_H

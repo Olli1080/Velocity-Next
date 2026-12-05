@@ -1,5 +1,4 @@
-#ifndef GPDDOWNLOADER_H
-#define GPDDOWNLOADER_H
+#pragma once
 
 #include <XboxInternals/Gpd/XdbfDefinitions.h>
 #include <QObject>
@@ -93,7 +92,3 @@ private:
     qint64 lastBytesReceived = 0;
     qint64 lastProgressTime = 0;
 };
-
-#endif // GPDDOWNLOADER_H
-
-

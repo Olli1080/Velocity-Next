@@ -1,5 +1,4 @@
-#ifndef XMLDIALOG_H
-#define XMLDIALOG_H
+#pragma once
 
 #include <QDialog>
 
@@ -18,5 +17,3 @@ public:
 private:
     Ui::XmlDialog *ui;
 };
-
-#endif // XMLDIALOG_H

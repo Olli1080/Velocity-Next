@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_ACHIEVEMENTS_H
-#define VELOCITY_CORE_PROFILE_ACHIEVEMENTS_H
+#pragma once
 
 // Achievement edits on an opened profile. Every function keeps three places in
 // step: the achievement in the game GPD, the game's counters (its title entry
@@ -37,5 +36,3 @@ size_t AddAchievement(DashboardGpd &dashboard, GameTitle &game, AchievementEntry
         const std::vector<u8> &png);
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_ACHIEVEMENTS_H

@@ -1,8 +1,7 @@
 /* Most parts of this class were originally developed by Lander Griffith (https://github.com/landr0id/).
    Much of his code is used throughout this class or very slightly modified */
 
-#ifndef FATXCONSTANTS_H
-#define FATXCONSTANTS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 
@@ -322,5 +321,3 @@ struct UsbSizes
     static const i64 SystemAuxiliary = 0x8000000;
     static const i64 SystemExtended = 0xDFFFC00;
 };
-
-#endif // FATXCONSTANTS_H

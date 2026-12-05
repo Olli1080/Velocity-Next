@@ -1,5 +1,4 @@
-#ifndef MULTIPROGRESSDIALOG_H
-#define MULTIPROGRESSDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -157,7 +156,3 @@ private:
     friend void updateProgress(void *form, u32 curProgress, u32 total);
     friend class ExtractionWorker;
 };
-
-#endif // MULTIPROGRESSDIALOG_H
-
-

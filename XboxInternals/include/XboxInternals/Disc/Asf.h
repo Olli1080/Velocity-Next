@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_DISC_ASF_H
-#define XBOXINTERNALS_DISC_ASF_H
+#pragma once
 
 #include <XboxInternals/Export.h>
 #include <XboxInternals/IO/BaseIO.h>
@@ -15,5 +14,3 @@ namespace XboxInternals::Asf
     // Restores the stream position.
     XBOXINTERNALS_EXPORT bool IsDrmProtected(BaseIO *io);
 }
-
-#endif // XBOXINTERNALS_DISC_ASF_H

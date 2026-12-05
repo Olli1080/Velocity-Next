@@ -1,5 +1,4 @@
-#ifndef SECURITYSECTORDIALOG_H
-#define SECURITYSECTORDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -32,7 +31,3 @@ private:
     Ui::SecuritySectorDialog *ui;
     FatxDrive *drive;
 };
-
-#endif // SECURITYSECTORDIALOG_H
-
-

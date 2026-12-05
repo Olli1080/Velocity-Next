@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_DEVICE_DRIVECONTENT_H
-#define VELOCITY_CORE_DEVICE_DRIVECONTENT_H
+#pragma once
 
 // Reading a FATX drive for the device viewer: its name, its space, folder
 // listings and the files below a selection. No Qt.
@@ -48,5 +47,3 @@ bool IsDirectory(const FatxFileEntry &entry);
 std::string FullPath(const FatxFileEntry &entry);
 
 } // namespace DeviceBrowsing
-
-#endif // VELOCITY_CORE_DEVICE_DRIVECONTENT_H

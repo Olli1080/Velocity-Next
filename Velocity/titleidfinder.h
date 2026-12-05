@@ -1,5 +1,4 @@
-#ifndef TITLEIDFINDER_H
-#define TITLEIDFINDER_H
+#pragma once
 
 // qt
 #include <QObject>
@@ -43,7 +42,3 @@ private:
     void loadGameDatabase();  // You may remove this if not needed for remote JSON
     QHash<QString, TitleData> nameToData;
 };
-
-#endif // TITLEIDFINDER_H
-
-

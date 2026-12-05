@@ -1,5 +1,4 @@
-#ifndef FATXFILEDIALOG_H
-#define FATXFILEDIALOG_H
+#pragma once
 
 //qt
 #include <QDialog>
@@ -39,7 +38,3 @@ private:
     void WriteEntryBack();
     u64 calculateDirectorySize(FatxFileEntry *directory, u32 clusterSize);
 };
-
-#endif // FATXFILEDIALOG_H
-
-

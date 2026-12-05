@@ -1,5 +1,4 @@
-#ifndef AVATARASSETDOWNLOADER_H
-#define AVATARASSETDOWNLOADER_H
+#pragma once
 
 // qt
 #include <QObject>
@@ -48,7 +47,3 @@ private:
     bool v1Done;
     bool v2Done;
 };
-
-#endif // AVATARASSETDOWNLOADER_H
-
-

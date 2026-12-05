@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_PROFILESESSION_H
-#define VELOCITY_CORE_PROFILE_PROFILESESSION_H
+#pragma once
 
 // An opened profile package: its Account, dashboard GPD, game GPDs and, when
 // the profile has avatar awards, the PEC with its award GPDs. Everything is
@@ -116,5 +115,3 @@ private:
 };
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_PROFILESESSION_H

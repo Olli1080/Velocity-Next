@@ -1,5 +1,4 @@
-#ifndef FATXIO_H
-#define FATXIO_H
+#pragma once
 
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/FileIO.h>
@@ -100,7 +99,3 @@ private:
 };
 
 bool compareRanges(Range a, Range b);
-
-#endif // FATXIO_H
-
-

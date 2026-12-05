@@ -1,5 +1,4 @@
-#ifndef PROFILECREATORWIZARD_H
-#define PROFILECREATORWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -53,6 +52,3 @@ private:
 
     bool verifyGamertag(QString gamertag);
 };
-
-#endif // PROFILECREATORWIZARD_H
-

@@ -1,5 +1,4 @@
-#ifndef DRAGDROPLISTWIDGET_H
-#define DRAGDROPLISTWIDGET_H
+#pragma once
 
 #include <QTreeWidget>
 #include <QDragEnterEvent>
@@ -21,7 +20,3 @@ signals:
     void dragEntered(QDragEnterEvent *event);
     void dragLeft(QDragLeaveEvent *event);
 };
-
-#endif // DRAGDROPLISTWIDGET_H
-
-

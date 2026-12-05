@@ -1,5 +1,4 @@
-#ifndef XEXZEROBASEDCOMPRESSIONIO_H
-#define XEXZEROBASEDCOMPRESSIONIO_H
+#pragma once
 
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/XexBaseIO.h>
@@ -17,5 +16,3 @@ public:
 
     u64 Length() override;
 };
-
-#endif // XEXZEROBASEDCOMPRESSIONIO_H

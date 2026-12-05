@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_METADATAPRESENTER_H
-#define VELOCITY_CORE_PACKAGE_METADATAPRESENTER_H
+#pragma once
 
 // The metadata dialog: shows a package header's fields and writes them back.
 // The certificate, volume descriptor, license and transfer flag dialogs edit
@@ -37,5 +36,3 @@ private:
 };
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_METADATAPRESENTER_H

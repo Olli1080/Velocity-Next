@@ -1,5 +1,4 @@
-#ifndef STFSDEFINITIONS_H
-#define STFSDEFINITIONS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
@@ -139,7 +138,3 @@ XBOXINTERNALS_EXPORT MSTime LocalTimeToMSTime(std::chrono::local_seconds time);
 
 // The current local date and time.
 XBOXINTERNALS_EXPORT MSTime CurrentMSTime();
-
-#endif // STFSDEFINITIONS_H
-
-

@@ -1,5 +1,4 @@
-#ifndef XUIZDIALOG_H
-#define XUIZDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QFileDialog>
@@ -32,5 +31,3 @@ private:
     QStatusBar *statusBar;
     std::unique_ptr<Xuiz> xuiz;
 };
-
-#endif // XUIZDIALOG_H

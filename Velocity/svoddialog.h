@@ -1,5 +1,4 @@
-#ifndef SVODDIALOG_H
-#define SVODDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -69,7 +68,3 @@ private:
 };
 
 void UpdateProgress(u32 cur, u32 total, void *arg);
-
-#endif // SVODDIALOG_H
-
-

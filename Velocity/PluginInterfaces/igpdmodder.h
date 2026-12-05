@@ -1,5 +1,4 @@
-#ifndef IGPDMODDER_H
-#define IGPDMODDER_H
+#pragma once
 
 #include <QString>
 #include <QWidget>
@@ -28,7 +27,3 @@ public:
 };
 
 Q_DECLARE_INTERFACE (IGPDModder, "com.exetelek.Veloctiy.IGPDModder/0.1")
-
-#endif
-
-

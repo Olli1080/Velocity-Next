@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_PACKAGECONTENT_H
-#define VELOCITY_CORE_PACKAGE_PACKAGECONTENT_H
+#pragma once
 
 #include <XboxInternals/Stfs/StfsPackage.h>
 
@@ -53,5 +52,3 @@ std::vector<ExtractItem> FilesToExtract(const StfsFileListing &listing, const st
 std::vector<u32> GpdTitleIds(const StfsFileListing &listing);
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_PACKAGECONTENT_H

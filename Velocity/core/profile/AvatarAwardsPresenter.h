@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_AVATARAWARDSPRESENTER_H
-#define VELOCITY_CORE_PROFILE_AVATARAWARDSPRESENTER_H
+#pragma once
 
 #include "profile/ProfileTitles.h"
 
@@ -111,5 +110,3 @@ private:
 };
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_AVATARAWARDSPRESENTER_H

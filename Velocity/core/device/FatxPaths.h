@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_DEVICE_FATXPATHS_H
-#define VELOCITY_CORE_DEVICE_FATXPATHS_H
+#pragma once
 
 // Paths typed into the device viewer's path box. No Qt.
 
@@ -30,5 +29,3 @@ struct TypedPath
 TypedPath ParseTypedPath(const std::string &text, const std::vector<std::string> &partitionNames);
 
 } // namespace DeviceBrowsing
-
-#endif // VELOCITY_CORE_DEVICE_FATXPATHS_H

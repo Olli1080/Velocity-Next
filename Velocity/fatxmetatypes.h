@@ -1,5 +1,4 @@
-#ifndef FATXMETATYPES_H
-#define FATXMETATYPES_H
+#pragma once
 
 #include <QMetaType>
 
@@ -9,5 +8,3 @@
 Q_DECLARE_METATYPE(FatxFileEntry*)
 Q_DECLARE_METATYPE(FatxDrive*)
 Q_DECLARE_METATYPE(Partition*)
-
-#endif // FATXMETATYPES_H

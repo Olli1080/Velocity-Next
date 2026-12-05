@@ -1,5 +1,4 @@
-#ifndef BASEIO_H
-#define BASEIO_H
+#pragma once
 
 #include <iostream>
 #include <XboxInternals/Types.h>
@@ -92,7 +91,3 @@ public:
 protected:
     EndianType byteOrder;
 };
-
-#endif //BASEIO_H
-
-

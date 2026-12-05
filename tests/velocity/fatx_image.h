@@ -1,5 +1,4 @@
-#ifndef VELOCITY_TESTS_FATX_IMAGE_H
-#define VELOCITY_TESTS_FATX_IMAGE_H
+#pragma once
 
 // A small Xbox 360 hard drive image for the device viewer tests: the header of
 // a drive formatted by a newer dashboard (which carries its own partition
@@ -50,5 +49,3 @@ private:
 };
 
 } // namespace VelocityTest
-
-#endif // VELOCITY_TESTS_FATX_IMAGE_H

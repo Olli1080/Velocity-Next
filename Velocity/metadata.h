@@ -1,5 +1,4 @@
-#ifndef METADATA_H
-#define METADATA_H
+#pragma once
 
 // forms
 #include "certificatedialog.h"
@@ -79,5 +78,3 @@ private slots:
     void on_pushButton_clicked();
     void on_pushButton_2_clicked();
 };
-
-#endif // METADATA_H

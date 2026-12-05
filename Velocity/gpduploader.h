@@ -1,5 +1,4 @@
-#ifndef GpdUPLOADER_H
-#define GpdUPLOADER_H
+#pragma once
 
 #include <QObject>
 #include <QMessageBox>
@@ -49,7 +48,3 @@ private:
             u32 achievementCount, u32 gamerscoreTotal, u32 awards, u32 mAwards, u32 fAwards);
     void uploadGpd(QString gamePath, QString awardPath, QString titleID);
 };
-
-#endif // GpdUPLOADER_H
-
-

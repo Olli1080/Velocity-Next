@@ -1,5 +1,4 @@
-#ifndef XECRYPT_H
-#define XECRYPT_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 
@@ -33,7 +32,3 @@ public:
                 std::iter_swap( (j - 1), j );
     }
 };
-
-#endif // XECRYPT_H
-
-

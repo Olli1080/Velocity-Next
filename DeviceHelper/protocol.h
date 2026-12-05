@@ -1,5 +1,4 @@
-#ifndef VELOCITY_DEVICE_HELPER_PROTOCOL_H
-#define VELOCITY_DEVICE_HELPER_PROTOCOL_H
+#pragma once
 
 #include <cstddef>
 #include <cstdint>
@@ -85,5 +84,3 @@ namespace velocity::helper
     bool read_full(StreamHandle stream, void *data, size_t length);
     bool write_full(StreamHandle stream, const void *data, size_t length);
 } // namespace velocity::helper
-
-#endif // VELOCITY_DEVICE_HELPER_PROTOCOL_H

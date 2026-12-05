@@ -1,5 +1,4 @@
-#ifndef TRANSFERFLAGSDIALOG_H
-#define TRANSFERFLAGSDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -48,7 +47,3 @@ private:
     std::vector<Flag> availableFlags;
     std::vector<Flag> usedFlags;
 };
-
-#endif // TRANSFERFLAGSDIALOG_H
-
-

@@ -1,5 +1,4 @@
-#ifndef MAINWINDOW_H
-#define MAINWINDOW_H
+#pragma once
 
 #include <iostream>
 #include <vector>
@@ -180,7 +179,3 @@ private:
     void LoadFiles(QList<QUrl> &filePaths);
     void updateThemeActions();
 };
-
-#endif // MAINWINDOW_H
-
-

@@ -1,5 +1,4 @@
-#ifndef Ytgr_H
-#define Ytgr_H
+#pragma once
 
 #include <iostream>
 #include <memory>
@@ -38,7 +37,3 @@ private:
     // parse Ytgr header
     void Parse();
 };
-
-#endif // Ytgr_H
-
-

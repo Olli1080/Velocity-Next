@@ -1,5 +1,4 @@
-#ifndef XUIZ_H
-#define XUIZ_H
+#pragma once
 
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/FileIO.h>
@@ -44,5 +43,3 @@ private:
 
     void Parse();
 };
-
-#endif // XUIZ_H

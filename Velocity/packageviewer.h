@@ -1,5 +1,4 @@
-#ifndef PACKAGEVIEWER_H
-#define PACKAGEVIEWER_H
+#pragma once
 
 // forms
 #include "mainwindow.h"
@@ -118,6 +117,3 @@ private:
     QList <QAction*> gpdActions, gameActions;
     QAction *profileEditor, *gameAdder;
 };
-
-#endif // PACKAGEVIEWER_H
-

@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_CONTENT_CONTENTTYPE_H
-#define VELOCITY_CORE_CONTENT_CONTENTTYPE_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
@@ -60,5 +59,3 @@ QString SizeProblem(ContentType type, u64 size);
 QString VideoCopyProblem(u64 size, std::optional<u64> freeBytes);
 
 } // namespace Content
-
-#endif // VELOCITY_CORE_CONTENT_CONTENTTYPE_H

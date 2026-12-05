@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_REGIONS_H
-#define VELOCITY_CORE_PROFILE_REGIONS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 
@@ -22,5 +21,3 @@ std::span<const RegionName> GamercardRegions();
 int RegionIndex(u32 value);
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_REGIONS_H

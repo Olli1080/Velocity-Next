@@ -1,5 +1,4 @@
-#ifndef CONTENTOPENER_H
-#define CONTENTOPENER_H
+#pragma once
 
 #include "content/ContentType.h"
 
@@ -82,5 +81,3 @@ bool OpenContent(Content::ContentType type, Source &source, const Context &conte
 void CloseViewers(QWidget *owner);
 
 } // namespace ContentOpener
-
-#endif // CONTENTOPENER_H

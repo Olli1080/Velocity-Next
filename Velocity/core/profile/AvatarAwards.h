@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_AVATARAWARDS_H
-#define VELOCITY_CORE_PROFILE_AVATARAWARDS_H
+#pragma once
 
 // Avatar award edits on an opened profile: the award in its GPD (inside the
 // PEC) and the award counters of the game's title entry in the dashboard GPD.
@@ -32,5 +31,3 @@ void UnlockAllAvatarAwards(DashboardGpd &dashboard, AwardTitle &game);
 bool AddAwardImage(GameTitle &game, u32 imageId, const std::vector<u8> &png);
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_AVATARAWARDS_H

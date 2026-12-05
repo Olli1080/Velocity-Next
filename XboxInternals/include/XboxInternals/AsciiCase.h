@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_ASCIICASE_H
-#define XBOXINTERNALS_ASCIICASE_H
+#pragma once
 
 // Case folding and case-insensitive comparison of file names, IDs and
 // extensions. Only a-z and A-Z fold, as in the console's own lookups, and the
@@ -51,5 +50,3 @@ constexpr bool EndsWith(std::string_view text, std::string_view suffix)
 }
 
 } // namespace AsciiCase
-
-#endif // XBOXINTERNALS_ASCIICASE_H

@@ -1,5 +1,4 @@
-#ifndef GITHUBCOMMITSDIALOG_H
-#define GITHUBCOMMITSDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QLabel>
@@ -50,7 +49,3 @@ private:
 };
 
 bool commitCompare(Commit a, Commit b);
-
-#endif // GITHUBCOMMITSDIALOG_H
-
-

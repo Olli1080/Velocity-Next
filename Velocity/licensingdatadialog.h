@@ -1,5 +1,4 @@
-#ifndef LICENSINGDATADIALOG_H
-#define LICENSINGDATADIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -46,7 +45,3 @@ private:
 
     QComboBox *cmbxLicenseTypes[16];
 };
-
-#endif // LICENSINGDATADIALOG_H
-
-

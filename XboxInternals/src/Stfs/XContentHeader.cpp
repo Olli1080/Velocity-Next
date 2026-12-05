@@ -12,8 +12,6 @@
 #include <iostream>
 #include <sstream>
 
-using namespace std;
-
 XContentHeader::XContentHeader(BaseIO *io, u32 flags) : installerType(InstallerType::None),
     flags(flags)
 {
@@ -605,7 +603,7 @@ void XContentHeader::WriteMetaData()
     }
     else
     {
-        memcpy(consoleID, certificate.ownerConsoleID, 5);
+        std::memcpy(consoleID, certificate.ownerConsoleID, 5);
 
         WriteCertificateEx(&certificate, io, 0);
         io->Write(headerHash, 0x14);
@@ -737,7 +735,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     // keyvault is damaged or these offsets do not match its layout. This runs
     // before the byte swap because both sides are stored in the same order.
     if (kvCertificate.publicExponent != 0x10001 ||
-            memcmp(nData, kvCertificate.publicModulus, 0x80) != 0)
+            std::memcmp(nData, kvCertificate.publicModulus, 0x80) != 0)
         throw XboxInternals::Error("XContentHeader: Keyvault private key does not match its certificate.\n");
 
     // 8 byte swap all necessary keys
@@ -770,7 +768,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         if (consoleIDLoc < headerStart || consoleIDLoc - headerStart + 5 > realHeaderSize)
             throw XboxInternals::Error("XContentHeader: Console id falls outside the package header.\n");
 
-        memcpy(headerImage.data() + (consoleIDLoc - headerStart), kvCertificate.ownerConsoleID, 5);
+        std::memcpy(headerImage.data() + (consoleIDLoc - headerStart), kvCertificate.ownerConsoleID, 5);
 
         u8 newHeaderHash[0x14];
         const auto sha1 = Botan::HashFunction::create_or_throw("SHA-1");
@@ -784,7 +782,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         // For CON the header hash is inside the signed region; for PEC it sits
         // before it and is written but not signed.
         if (hashLoc >= toSignLoc && hashLoc - toSignLoc + 0x14 <= size)
-            memcpy(dataToSign.data() + (hashLoc - toSignLoc), newHeaderHash, 0x14);
+            std::memcpy(dataToSign.data() + (hashLoc - toSignLoc), newHeaderHash, 0x14);
 
         Botan::PK_Signer signer(pkey, rng, "EMSA3(SHA-1)");
 
@@ -799,9 +797,9 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
             std::reverse(signature.begin() + i * 8, signature.begin() + (i + 1) * 8);
 
         // Everything succeeded: commit the new certificate and header.
-        memcpy(kvCertificate.signature, signature.data(), 0x80);
+        std::memcpy(kvCertificate.signature, signature.data(), 0x80);
         certificate = kvCertificate;
-        memcpy(headerHash, newHeaderHash, 0x14);
+        std::memcpy(headerHash, newHeaderHash, 0x14);
 
         io->SetPosition(consoleIDLoc);
         io->Write(certificate.ownerConsoleID, 5);
@@ -824,5 +822,4 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 }
 
 XContentHeader::~XContentHeader() = default;
-
 

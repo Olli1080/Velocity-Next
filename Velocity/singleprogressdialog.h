@@ -1,5 +1,4 @@
-#ifndef SINGLEPROGRESSDIALOG_H
-#define SINGLEPROGRESSDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -84,5 +83,3 @@ private:
 
     friend void UpdateProgress(void *arg, u32 cur, u32 total);
 };
-
-#endif // SINGLEPROGRESSDIALOG_H

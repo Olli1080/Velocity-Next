@@ -17,8 +17,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef THEMEMANAGER_H
-#define THEMEMANAGER_H
+#pragma once
 
 #include <QObject>
 #include <QPalette>
@@ -126,5 +125,3 @@ private:
     QSettings* m_settings;
     bool m_systemThemeSupported;
 };
-
-#endif // THEMEMANAGER_H

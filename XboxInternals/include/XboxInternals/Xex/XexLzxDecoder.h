@@ -1,5 +1,4 @@
-#ifndef XEXLZXDECODER_H
-#define XEXLZXDECODER_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
@@ -75,5 +74,3 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 };
-
-#endif // XEXLZXDECODER_H

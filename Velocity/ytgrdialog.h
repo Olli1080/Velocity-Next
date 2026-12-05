@@ -1,5 +1,4 @@
-#ifndef YtgrDIALOG_H
-#define YtgrDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -29,7 +28,3 @@ private:
     Ui::YtgrDialog *ui;
     std::unique_ptr<Ytgr> ytgr;
 };
-
-#endif // YtgrDIALOG_H
-
-

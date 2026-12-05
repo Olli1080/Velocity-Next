@@ -1,5 +1,4 @@
-#ifndef ACHIEVEMENTCREATIONWIZARD_H
-#define ACHIEVEMENTCREATIONWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -47,7 +46,3 @@ private:
     AchievementEntry *achievement;
     QImage *achThumbnail;
 };
-
-#endif // ACHIEVEMENTCREATIONWIZARD_H
-
-

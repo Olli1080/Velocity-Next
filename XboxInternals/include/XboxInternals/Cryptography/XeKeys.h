@@ -1,5 +1,4 @@
-#ifndef XEKEYS_H
-#define XEKEYS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include "XeCrypt.h"
@@ -175,7 +174,3 @@ public:
             u8 *signature);
 
 };
-
-#endif
-
-

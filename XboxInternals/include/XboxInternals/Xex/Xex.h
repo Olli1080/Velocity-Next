@@ -1,5 +1,4 @@
-#ifndef XEX_H
-#define XEX_H
+#pragma once
 
 /* Most of the algorithms and file structure information I got from the Xbox360 emulator project found here:
  * https://github.com/benvanik/xenia
@@ -216,5 +215,3 @@ private:
     friend class XexAesIO;
     friend class XexZeroBasedCompressionIO;
 };
-
-#endif // XEX_H

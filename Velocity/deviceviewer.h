@@ -1,5 +1,4 @@
-#ifndef DEVICEVIEWER_H
-#define DEVICEVIEWER_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -168,7 +167,3 @@ private:
     void InjectFiles(const QStringList &files, const QString &rootPath);
     void SetWidgetsEnabled(bool enabled);
 };
-
-#endif // DEVICEVIEWER_H
-
-

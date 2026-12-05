@@ -1,5 +1,4 @@
-#ifndef VELOCITY_TESTS_FAKES_H
-#define VELOCITY_TESTS_FAKES_H
+#pragma once
 
 // Recording fakes for the presenter tests.
 
@@ -42,5 +41,3 @@ public:
 };
 
 } // namespace VelocityTest
-
-#endif // VELOCITY_TESTS_FAKES_H

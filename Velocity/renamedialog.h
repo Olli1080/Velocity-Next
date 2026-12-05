@@ -1,5 +1,4 @@
-#ifndef RENAMEDIALOG_H
-#define RENAMEDIALOG_H
+#pragma once
 
 #include <QDialog>
 
@@ -25,7 +24,3 @@ private:
     Ui::RenameDialog *ui;
     std::string *outName;
 };
-
-#endif // RENAMEDIALOG_H
-
-

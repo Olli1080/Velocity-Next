@@ -1,5 +1,4 @@
-#ifndef XdbfDIALOG_H
-#define XdbfDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -64,7 +63,3 @@ private:
 
     void loadEntries();
 };
-
-#endif // XdbfDIALOG_H
-
-

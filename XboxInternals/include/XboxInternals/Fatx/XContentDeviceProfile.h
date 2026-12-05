@@ -1,5 +1,4 @@
-#ifndef XCONTENTDEVICEPROFILE_H
-#define XCONTENTDEVICEPROFILE_H
+#pragma once
 
 #include <iostream>
 #include <memory>
@@ -28,5 +27,3 @@ public:
 private:
     std::wstring gamertag;
 };
-
-#endif // XCONTENTDEVICEPROFILE_H

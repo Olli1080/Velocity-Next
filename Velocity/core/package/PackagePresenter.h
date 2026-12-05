@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_PACKAGEPRESENTER_H
-#define VELOCITY_CORE_PACKAGE_PACKAGEPRESENTER_H
+#pragma once
 
 #include "package/PackageContent.h"
 
@@ -106,5 +105,3 @@ private:
 };
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_PACKAGEPRESENTER_H

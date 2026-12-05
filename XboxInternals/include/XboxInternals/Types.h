@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_TYPES_H
-#define XBOXINTERNALS_TYPES_H
+#pragma once
 
 #include <cstdint>
 
@@ -18,5 +17,3 @@ static_assert(sizeof(u8) == 1 && sizeof(u16) == 2 && sizeof(u32) == 4 && sizeof(
         "unsigned fixed-width aliases have the wrong size");
 static_assert(sizeof(i16) == 2 && sizeof(i32) == 4 && sizeof(i64) == 8,
         "signed fixed-width aliases have the wrong size");
-
-#endif // XBOXINTERNALS_TYPES_H

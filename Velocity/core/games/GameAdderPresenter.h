@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_GAMES_GAMEADDERPRESENTER_H
-#define VELOCITY_CORE_GAMES_GAMEADDERPRESENTER_H
+#pragma once
 
 // The game adder: the games of the online listing a profile doesn't have, a
 // queue of games to add, and adding them once every download has reported.
@@ -128,5 +127,3 @@ private:
 };
 
 } // namespace GameAdding
-
-#endif // VELOCITY_CORE_GAMES_GAMEADDERPRESENTER_H

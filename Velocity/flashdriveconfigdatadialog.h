@@ -1,5 +1,4 @@
-#ifndef FLASHDRIVECONFIGDATADIALOG_H
-#define FLASHDRIVECONFIGDATADIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -35,7 +34,3 @@ private:
     QStatusBar *statusBar;
     FlashDriveConfigurationData *configData;
 };
-
-#endif // FLASHDRIVECONFIGDATADIALOG_H
-
-

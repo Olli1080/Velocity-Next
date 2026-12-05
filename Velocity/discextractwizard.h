@@ -1,5 +1,4 @@
-#ifndef DISCEXTRACTWIZARD_H
-#define DISCEXTRACTWIZARD_H
+#pragma once
 
 // std
 #include <atomic>
@@ -155,5 +154,3 @@ private:
 
     static void progressThunk(void *arg, uint32_t current, uint32_t size);
 };
-
-#endif // DISCEXTRACTWIZARD_H

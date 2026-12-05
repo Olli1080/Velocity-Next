@@ -1,5 +1,4 @@
-#ifndef PROPERTIESDIALOG_H
-#define PROPERTIESDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QDate>
@@ -40,7 +39,3 @@ private:
     bool *changed;
     StfsFileEntry *entry;
 };
-
-#endif // PROPERTIESDIALOG_H
-
-

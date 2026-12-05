@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_HEX_H
-#define XBOXINTERNALS_HEX_H
+#pragma once
 
 // Hex and decimal text for IDs, hashes and numbers, on std::format and
 // std::from_chars: strict (no prefix, sign, white space or trailing text),
@@ -82,5 +81,3 @@ inline std::optional<u64> ParseDecimal(std::string_view text, u64 maximum = ~0ul
 }
 
 } // namespace Hex
-
-#endif // XBOXINTERNALS_HEX_H

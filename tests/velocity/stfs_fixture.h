@@ -1,5 +1,4 @@
-#ifndef VELOCITY_TESTS_STFS_FIXTURE_H
-#define VELOCITY_TESTS_STFS_FIXTURE_H
+#pragma once
 
 // A small STFS package for the package viewer tests, built with the real
 // StfsPackage API in a temporary directory of its own.
@@ -53,5 +52,3 @@ private:
 std::vector<u8> Bytes(const std::string &text);
 
 } // namespace VelocityTest
-
-#endif // VELOCITY_TESTS_STFS_FIXTURE_H

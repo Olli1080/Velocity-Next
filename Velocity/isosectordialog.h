@@ -1,5 +1,4 @@
-#ifndef ISOSECTORDIALOG_H
-#define ISOSECTORDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include "XboxInternals/Iso/IsoImage.h"
@@ -23,5 +22,3 @@ private:
     Ui::IsoSectorDialog *ui;
     XboxInternals::Iso::IsoImage *iso_;
 };
-
-#endif // ISOSECTORDIALOG_H

@@ -1,5 +1,4 @@
-#ifndef DEVICECONTENTVIEWER_H
-#define DEVICECONTENTVIEWER_H
+#pragma once
 
 #include <QDialog>
 #include <QFutureWatcher>
@@ -95,5 +94,3 @@ private:
     // profile of saved games when necessary.
     void CopyFilesToDevice(XContentDevice *device, const QStringList &files);
 };
-
-#endif // DEVICECONTENTVIEWER_H

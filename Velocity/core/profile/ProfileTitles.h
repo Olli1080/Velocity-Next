@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_PROFILETITLES_H
-#define VELOCITY_CORE_PROFILE_PROFILETITLES_H
+#pragma once
 
 // The games of an opened profile as the achievement and avatar award editors see
 // them. ProfileEditor loads the GPDs and owns them; the model functions in
@@ -80,5 +79,3 @@ private:
 };
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_PROFILETITLES_H

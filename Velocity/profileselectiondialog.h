@@ -1,5 +1,4 @@
-#ifndef PROFILESELECTIONDIALOG_H
-#define PROFILESELECTIONDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QTreeWidgetItem>
@@ -36,5 +35,3 @@ private:
     XContentDeviceProfile selectedProfile;
     bool hasSelectedProfile;
 };
-
-#endif // PROFILESELECTIONDIALOG_H

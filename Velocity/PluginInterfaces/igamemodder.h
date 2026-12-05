@@ -1,5 +1,4 @@
-#ifndef IGAMEMODDER_H
-#define IGAMEMODDER_H
+#pragma once
 
 #include <QString>
 #include <QWidget>
@@ -28,7 +27,3 @@ public:
 };
 
 Q_DECLARE_INTERFACE (IGameModder, "com.exetelek.Veloctiy.IGameModder/0.1")
-
-#endif
-
-

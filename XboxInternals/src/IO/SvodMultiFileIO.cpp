@@ -6,8 +6,6 @@
 #include <filesystem>
 #include <memory>
 
-using namespace std;
-
 SvodMultiFileIO::SvodMultiFileIO(std::string fileDirectory) :
     BaseIO(), addressInFile(0), fileIndex(0)
 {
@@ -174,5 +172,4 @@ u64 SvodMultiFileIO::Length()
 {
     return currentIO->Length();
 }
-
 

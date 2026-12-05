@@ -1,8 +1,7 @@
 /* Most parts of this class were originally developed by Lander Griffith (https://github.com/landr0id/).
    Much of his code is used throughout this class or very slightly modified */
 
-#ifndef FATXDRIVE_H
-#define FATXDRIVE_H
+#pragma once
 
 #include <XboxInternals/Fatx/FatxConstants.h>
 
@@ -173,5 +172,3 @@ private:
     FatxDriveType type;
     bool onlyVerify;
 };
-
-#endif // FATXDRIVE_H

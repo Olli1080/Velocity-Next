@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_GPDCOUNTERS_H
-#define VELOCITY_CORE_PROFILE_GPDCOUNTERS_H
+#pragma once
 
 // Internal to the profile model: the achievement counters that live as settings
 // in the dashboard GPD (gamercard totals) and in each game GPD (per-title
@@ -40,5 +39,3 @@ void AddToTitleSettings(GameGpd &gpd, int achievements, int gamerscore);
 void SetTitleSettings(GameGpd &gpd, u32 achievements, u32 gamerscore);
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_GPDCOUNTERS_H

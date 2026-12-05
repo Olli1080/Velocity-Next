@@ -1,5 +1,4 @@
-#ifndef UTILS_H
-#define UTILS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
@@ -51,5 +50,3 @@ namespace Utils
     bool XBOXINTERNALS_EXPORT SafeJoin(const std::string &root, const std::string &relative,
             std::string &out);
 }
-
-#endif // UTILS_H

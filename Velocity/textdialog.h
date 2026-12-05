@@ -1,5 +1,4 @@
-#ifndef TEXTDIALOG_H
-#define TEXTDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QByteArray>
@@ -29,5 +28,3 @@ private:
     QByteArray rawData_;  // Store raw bytes for re-decoding
     int detectedEncodingIndex_;
 };
-
-#endif // TEXTDIALOG_H

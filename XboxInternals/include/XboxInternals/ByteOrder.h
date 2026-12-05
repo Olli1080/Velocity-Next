@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_BYTEORDER_H
-#define XBOXINTERNALS_BYTEORDER_H
+#pragma once
 
 // Byte order of integers. The console stores them big-endian; BaseIO and the
 // package code swap them for a little-endian host and do not run on any other.
@@ -26,5 +25,3 @@ constexpr T Swap(T value)
 }
 
 } // namespace ByteOrder
-
-#endif // XBOXINTERNALS_BYTEORDER_H

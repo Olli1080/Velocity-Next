@@ -1,5 +1,4 @@
-#ifndef TITLENAMESERVICE_H
-#define TITLENAMESERVICE_H
+#pragma once
 
 #include <QHash>
 #include <QObject>
@@ -50,5 +49,3 @@ private:
     QSet<QString> iconRequested;
     bool cacheLoaded = false;
 };
-
-#endif // TITLENAMESERVICE_H

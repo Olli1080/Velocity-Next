@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_METADATAFORM_H
-#define VELOCITY_CORE_PACKAGE_METADATAFORM_H
+#pragma once
 
 // The metadata dialog's fields: an XContentHeader as text to edit, checked and
 // written back as a whole.
@@ -117,5 +116,3 @@ std::optional<Version> ParseVersion(const QString &text);
 QString VersionText(const Version &version);
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_METADATAFORM_H

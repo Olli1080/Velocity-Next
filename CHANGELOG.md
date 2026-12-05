@@ -236,6 +236,12 @@
   `TimetToMSTime` is `LocalTimeToMSTime` (a `local_seconds`) and
   `CurrentMSTime`; `localtime_s`/`localtime_r` remains only in the latter,
   since libstdc++ before GCC 14 has no `current_zone`.
+- Every header uses `#pragma once`; 141 still had `#ifndef` include guards.
+  `StfsConstants.h` guarded itself with the macro `StfsConstants`, which
+  would have silently removed that word from any code after the include.
+  `BaseIO.cpp`, `SvodMultiFileIO.cpp` and `XContentHeader.cpp` no longer
+  have `using namespace std;`, and the unused `QListTile` typedef in the
+  gamer picture pack dialog is gone.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of

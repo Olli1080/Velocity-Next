@@ -1,5 +1,4 @@
-#ifndef CREATIONWIZARD_H
-#define CREATIONWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -59,7 +58,3 @@ private:
     void openImage(QLabel *img);
     u32 getContentType();
 };
-
-#endif // CREATIONWIZARD_H
-
-

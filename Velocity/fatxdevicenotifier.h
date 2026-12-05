@@ -1,5 +1,4 @@
-#ifndef FATXDEVICENOTIFIER_H
-#define FATXDEVICENOTIFIER_H
+#pragma once
 
 #include <QList>
 #include <QMutex>
@@ -46,5 +45,3 @@ private:
     std::vector<std::unique_ptr<FatxDrive>> loadDrivesThroughHelper(
             const std::shared_ptr<HelperClient> &client);
 };
-
-#endif // FATXDEVICENOTIFIER_H

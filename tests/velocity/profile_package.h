@@ -1,5 +1,4 @@
-#ifndef VELOCITY_TESTS_PROFILE_PACKAGE_H
-#define VELOCITY_TESTS_PROFILE_PACKAGE_H
+#pragma once
 
 // A profile package on disk, as the profile editor opens it: an STFS package
 // holding the dashboard GPD, an encrypted Account, one GPD per game and, when
@@ -80,5 +79,3 @@ private:
 };
 
 } // namespace VelocityTest
-
-#endif // VELOCITY_TESTS_PROFILE_PACKAGE_H

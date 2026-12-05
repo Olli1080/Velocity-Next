@@ -1,5 +1,4 @@
-#ifndef TITLEIDFINDERDIALOG_H
-#define TITLEIDFINDERDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -40,7 +39,3 @@ private:
     TitleIdFinder *finder;
     QStatusBar *statusBar;
 };
-
-#endif // TITLEIDFINDERDIALOG_H
-
-

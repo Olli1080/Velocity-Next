@@ -1,5 +1,4 @@
-#ifndef DISCEXTRACTPLAN_H
-#define DISCEXTRACTPLAN_H
+#pragma once
 
 // Planning logic for the disc extract wizard: decides which files of one or more
 // discs go to the Games folder, which to the Content folder, and which are skipped.
@@ -113,5 +112,3 @@ Plan buildPlan(const std::vector<std::vector<XboxInternals::Iso::IsoEntry>> &dis
                const std::vector<std::map<std::string, Target>> &targets);
 
 }
-
-#endif // DISCEXTRACTPLAN_H

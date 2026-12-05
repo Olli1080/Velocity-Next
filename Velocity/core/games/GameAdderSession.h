@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_GAMES_GAMEADDERSESSION_H
-#define VELOCITY_CORE_GAMES_GAMEADDERSESSION_H
+#pragma once
 
 // Adding downloaded games to a profile: each game's GPD goes into the profile,
 // its award GPD into the PEC and its title entry into the dashboard GPD. The
@@ -89,5 +88,3 @@ private:
 };
 
 } // namespace GameAdding
-
-#endif // VELOCITY_CORE_GAMES_GAMEADDERSESSION_H

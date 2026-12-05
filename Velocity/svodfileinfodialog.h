@@ -1,5 +1,4 @@
-#ifndef SVODFILEINFODIALOG_H
-#define SVODFILEINFODIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -38,7 +37,3 @@ private:
 
     QString getFileType(QString fileName);
 };
-
-#endif // SVODFILEINFODIALOG_H
-
-

@@ -5,8 +5,6 @@
 #include <vector>
 #include <bit>
 
-using namespace std;
-
 BaseIO::BaseIO() :
     byteOrder(BigEndian)
 {
@@ -284,5 +282,4 @@ void BaseIO::SwapEndian()
     else
         byteOrder = LittleEndian;
 }
-
 

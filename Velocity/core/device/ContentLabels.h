@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_DEVICE_CONTENTLABELS_H
-#define VELOCITY_CORE_DEVICE_CONTENTLABELS_H
+#pragma once
 
 // Names for FATX entries read from the content on the drive, as GODspeed shows
 // them: a title ID folder is named after a package of that title, a data file
@@ -49,5 +48,3 @@ private:
 };
 
 } // namespace DeviceBrowsing
-
-#endif // VELOCITY_CORE_DEVICE_CONTENTLABELS_H

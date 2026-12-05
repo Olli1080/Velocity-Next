@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_DEVICEERROR_H
-#define XBOXINTERNALS_DEVICEERROR_H
+#pragma once
 
 #include <string>
 
@@ -19,5 +18,3 @@ struct DeviceDiagnostic
     DeviceErrorCode code = DeviceErrorCode::None;
     std::string message;
 };
-
-#endif // XBOXINTERNALS_DEVICEERROR_H

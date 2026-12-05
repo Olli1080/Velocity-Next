@@ -1,5 +1,4 @@
-#ifndef SVODMULTIFILEIO_H
-#define SVODMULTIFILEIO_H
+#pragma once
 
 #include <iostream>
 #include <limits>
@@ -57,7 +56,3 @@ private:
     // get all the file names in the directory
     void loadDirectories(std::string path);
 };
-
-#endif // SVODMULTIFILEIO_H
-
-

@@ -1,5 +1,4 @@
-#ifndef ADDRESSCONVERTERDIALOG_H
-#define ADDRESSCONVERTERDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include "qthelpers.h"
@@ -28,7 +27,3 @@ private:
     Ui::AddressConverterDialog *ui;
     Xdbf *xdbf;
 };
-
-#endif // ADDRESSCONVERTERDIALOG_H
-
-

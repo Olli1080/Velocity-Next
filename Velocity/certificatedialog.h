@@ -1,5 +1,4 @@
-#ifndef CERTIFICATEDIALOG_H
-#define CERTIFICATEDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -39,7 +38,3 @@ private:
     QComboBox *cmbxTestKit;
     QComboBox *cmbxRecoveryGenerated;
 };
-
-#endif // CERTIFICATEDIALOG_H
-
-

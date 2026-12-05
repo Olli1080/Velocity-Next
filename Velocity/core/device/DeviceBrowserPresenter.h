@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_DEVICE_DEVICEBROWSERPRESENTER_H
-#define VELOCITY_CORE_DEVICE_DEVICEBROWSERPRESENTER_H
+#pragma once
 
 #include "device/ContentLabels.h"
 #include "device/DriveContent.h"
@@ -167,5 +166,3 @@ private:
 };
 
 } // namespace DeviceBrowsing
-
-#endif // VELOCITY_CORE_DEVICE_DEVICEBROWSERPRESENTER_H

@@ -1,5 +1,4 @@
-#ifndef SVODIO_H
-#define SVODIO_H
+#pragma once
 
 #include "../Disc/Gdfx.h"
 #include <XboxInternals/IO/BaseIO.h>
@@ -41,7 +40,3 @@ private:
     u64 pos;
     u32 offset;
 };
-
-#endif // SVODIO_H
-
-

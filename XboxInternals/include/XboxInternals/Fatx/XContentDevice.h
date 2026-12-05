@@ -1,5 +1,4 @@
-#ifndef XCONTENTDEVICE_H
-#define XCONTENTDEVICE_H
+#pragma once
 
 #include <iostream>
 #include <memory>
@@ -55,5 +54,3 @@ private:
     void GetAllContentItems(FatxFileEntry &titleFolder, std::vector<XContentDeviceItem> &itemsFound, void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
     void CleanupSharedFiles(std::vector<XContentDeviceSharedItem> *category);
 };
-
-#endif // XCONTENTDEVICE_H

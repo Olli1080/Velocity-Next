@@ -1,5 +1,4 @@
-#ifndef PARTITIONDIALOG_H
-#define PARTITIONDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -37,7 +36,3 @@ private:
     std::vector<PartitionInfo> partitions;
 
 };
-
-#endif // PARTITIONDIALOG_H
-
-

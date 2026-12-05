@@ -1,5 +1,4 @@
-#ifndef XEXDIALOG_H
-#define XEXDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QFileDialog>
@@ -42,5 +41,3 @@ private:
 
     void AddExecutableProperty(QString name, QString value);
 };
-
-#endif // XEXDIALOG_H

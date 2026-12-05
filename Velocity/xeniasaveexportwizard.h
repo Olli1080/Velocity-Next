@@ -1,5 +1,4 @@
-#ifndef XENIASAVEEXPORTWIZARD_H
-#define XENIASAVEEXPORTWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -112,5 +111,3 @@ private:
 
     bool isValidXuid(const QString &text) const;
 };
-
-#endif // XENIASAVEEXPORTWIZARD_H

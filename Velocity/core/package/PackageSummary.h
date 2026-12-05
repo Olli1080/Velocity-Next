@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_PACKAGESUMMARY_H
-#define VELOCITY_CORE_PACKAGE_PACKAGESUMMARY_H
+#pragma once
 
 #include <XboxInternals/Stfs/StfsPackage.h>
 
@@ -39,5 +38,3 @@ std::string HexString(const u8 *bytes, size_t length);
 std::optional<std::vector<u8>> ParseHexString(const std::string &text, size_t length);
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_PACKAGESUMMARY_H

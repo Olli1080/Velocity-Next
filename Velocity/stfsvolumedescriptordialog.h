@@ -1,5 +1,4 @@
-#ifndef VOLUMEDESCRIPTORDIALOG_H
-#define VOLUMEDESCRIPTORDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -40,7 +39,3 @@ private:
     QComboBox *cmbxHashTable;
     QComboBox *cmbxPackageType;
 };
-
-#endif // VOLUMEDESCRIPTORDIALOG_H
-
-

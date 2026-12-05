@@ -1,5 +1,4 @@
-#ifndef ARCHIVEVIEWER_H
-#define ARCHIVEVIEWER_H
+#pragma once
 
 #include <QDialog>
 #include <QSet>
@@ -58,5 +57,3 @@ private:
     // read; a visitor that stops early is not an error.
     bool forEachEntry(const std::function<bool(archive *, archive_entry *)> &visit, QString &error) const;
 };
-
-#endif // ARCHIVEVIEWER_H

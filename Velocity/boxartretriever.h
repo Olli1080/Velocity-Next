@@ -1,5 +1,4 @@
-#ifndef BOXARTRETRIEVER_H
-#define BOXARTRETRIEVER_H
+#pragma once
 
 #include <QObject>
 #include <QNetworkAccessManager>
@@ -35,5 +34,3 @@ public slots:
 private:
     QNetworkAccessManager *manager;
 };
-
-#endif // BOXARTRETRIEVER_H

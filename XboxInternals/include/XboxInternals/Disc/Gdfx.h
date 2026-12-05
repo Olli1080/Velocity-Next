@@ -1,5 +1,4 @@
-#ifndef GDFX_H
-#define GDFX_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
@@ -55,7 +54,3 @@ void GdfxWriteFileEntry(BaseIO *io, GdfxFileEntry *entry);
 
 // Order entries so directories come first
 int DirectoryFirstCompareGdfxEntries(const GdfxFileEntry &a, const GdfxFileEntry &b);
-
-#endif // GDFX_H
-
-

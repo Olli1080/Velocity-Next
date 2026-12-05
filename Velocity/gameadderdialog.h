@@ -1,5 +1,4 @@
-#ifndef GAMEADDERDIALOG_H
-#define GAMEADDERDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QMap>
@@ -94,5 +93,3 @@ private:
     bool listingTimedOut = false;
     bool ok = false;
 };
-
-#endif // GAMEADDERDIALOG_H

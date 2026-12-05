@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_USERPROMPT_H
-#define VELOCITY_CORE_USERPROMPT_H
+#pragma once
 
 #include <QString>
 
@@ -21,5 +20,3 @@ public:
     // A yes/no question; true means yes.
     virtual bool confirm(const QString &title, const QString &question) = 0;
 };
-
-#endif // VELOCITY_CORE_USERPROMPT_H

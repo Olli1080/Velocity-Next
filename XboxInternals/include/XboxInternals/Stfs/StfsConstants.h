@@ -1,5 +1,4 @@
-#ifndef StfsConstants
-#define StfsConstants
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
@@ -148,7 +147,3 @@ struct Version
 {
     u16 major, minor, build, revision;
 };
-
-#endif
-
-

@@ -1,5 +1,4 @@
-#ifndef PREFERENCESDIALOG_H
-#define PREFERENCESDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QSettings>
@@ -33,7 +32,3 @@ private:
     Ui::PreferencesDialog *ui;
     QSettings *settings;
 };
-
-#endif // PREFERENCESDIALOG_H
-
-

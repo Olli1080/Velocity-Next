@@ -1,5 +1,4 @@
-#ifndef STFSTOOLSDIALOG_H
-#define STFSTOOLSDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include "qthelpers.h"
@@ -27,7 +26,3 @@ private:
     Ui::StfsToolsDialog *ui;
     StfsPackage *package;
 };
-
-#endif // STFSTOOLSDIALOG_H
-
-

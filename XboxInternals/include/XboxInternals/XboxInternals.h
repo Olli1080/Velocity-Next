@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_H
-#define XBOXINTERNALS_H
+#pragma once
 
 // XboxInternals - Master header for Xbox 360 file format library
 // Include this header to access all public APIs
@@ -61,5 +60,3 @@
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
-
-#endif // XBOXINTERNALS_H

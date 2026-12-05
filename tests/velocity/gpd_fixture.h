@@ -1,5 +1,4 @@
-#ifndef VELOCITY_TESTS_GPD_FIXTURE_H
-#define VELOCITY_TESTS_GPD_FIXTURE_H
+#pragma once
 
 // A small profile on disk for the profile editing tests: a dashboard GPD, one
 // game GPD per game with achievements and one award GPD per game with avatar
@@ -98,5 +97,3 @@ private:
 };
 
 } // namespace VelocityTest
-
-#endif // VELOCITY_TESTS_GPD_FIXTURE_H

@@ -1,5 +1,4 @@
-#ifndef CONTENTNAMES_H
-#define CONTENTNAMES_H
+#pragma once
 
 #include <QString>
 
@@ -31,5 +30,3 @@ namespace ContentNames
     // names are enabled, the raw name otherwise.
     QString Display(const std::string &name, bool isDirectory, bool friendly);
 }
-
-#endif // CONTENTNAMES_H

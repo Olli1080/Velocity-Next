@@ -1,5 +1,4 @@
-#ifndef STRBDIALOG_H
-#define STRBDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -29,7 +28,3 @@ private:
     Ui::StrbDialog *ui;
     std::unique_ptr<AvatarAsset> asset;
 };
-
-#endif // STRBDIALOG_H
-
-

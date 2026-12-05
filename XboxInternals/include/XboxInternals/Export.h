@@ -1,5 +1,4 @@
-#ifndef XBOXINTERNALS_EXPORT_H
-#define XBOXINTERNALS_EXPORT_H
+#pragma once
 
 // Platform detection
 #if defined(_WIN32) || defined(_WIN64)
@@ -30,5 +29,3 @@
 #ifndef XBOXINTERNALSSHARED_EXPORT
 #define XBOXINTERNALSSHARED_EXPORT XBOXINTERNALS_EXPORT
 #endif
-
-#endif // XBOXINTERNALS_EXPORT_H

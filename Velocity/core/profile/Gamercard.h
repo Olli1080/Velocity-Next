@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_GAMERCARD_H
-#define VELOCITY_CORE_PROFILE_GAMERCARD_H
+#pragma once
 
 // The editable part of a profile's front page: account settings from the
 // Account file and gamercard settings from the dashboard GPD.
@@ -49,5 +48,3 @@ Gamercard ReadGamercard(Account &account, const DashboardGpd &dashboard);
 void WriteGamercard(Account &account, DashboardGpd &dashboard, const Gamercard &card);
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_GAMERCARD_H

@@ -1,5 +1,4 @@
-#ifndef FATXDRIVEDETECTION_H
-#define FATXDRIVEDETECTION_H
+#pragma once
 
 #include <filesystem>
 #include <iostream>
@@ -24,5 +23,3 @@ private:
     // formatted by the console keeps its Data0000, Data0001, ... files.
     static std::vector<std::filesystem::path> getLogicalDrives();
 };
-
-#endif // FATXDRIVEDETECTION_H

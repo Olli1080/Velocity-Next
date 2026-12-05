@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_GAMES_GAMECATALOG_H
-#define VELOCITY_CORE_GAMES_GAMECATALOG_H
+#pragma once
 
 // The online game listing of the game adder (gameadder.json) and the names
 // and addresses that go with a title.
@@ -39,5 +38,3 @@ bool IsTile(const QByteArray &download);
 bool MatchesSearch(const std::wstring &name, const QString &search);
 
 } // namespace GameAdding
-
-#endif // VELOCITY_CORE_GAMES_GAMECATALOG_H

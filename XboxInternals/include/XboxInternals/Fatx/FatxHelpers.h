@@ -1,8 +1,7 @@
 /* Most parts of this class were originally developed by Lander Griffith (https://github.com/landr0id/).
    Much of his code is used throughout this class or very slightly modified */
 
-#ifndef FATXHELPERS_H
-#define FATXHELPERS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
@@ -24,5 +23,3 @@ constexpr u64 UpToNearestSector(u64 offset)
 class XBOXINTERNALSSHARED_EXPORT FATXHelpers
 {
 };
-
-#endif // FATXHELPERS_H

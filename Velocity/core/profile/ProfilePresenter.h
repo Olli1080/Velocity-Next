@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PROFILE_PROFILEPRESENTER_H
-#define VELOCITY_CORE_PROFILE_PROFILEPRESENTER_H
+#pragma once
 
 #include "profile/ProfileSession.h"
 
@@ -115,5 +114,3 @@ private:
 };
 
 } // namespace ProfileEditing
-
-#endif // VELOCITY_CORE_PROFILE_PROFILEPRESENTER_H

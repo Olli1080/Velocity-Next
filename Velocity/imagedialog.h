@@ -1,5 +1,4 @@
-#ifndef IMAGEDIALOG_H
-#define IMAGEDIALOG_H
+#pragma once
 
 #include <QDialog>
 #include <QImage>
@@ -20,7 +19,3 @@ public:
 private:
     Ui::ImageDialog *ui;
 };
-
-#endif // IMAGEDIALOG_H
-
-

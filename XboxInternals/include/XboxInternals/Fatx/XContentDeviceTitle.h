@@ -1,5 +1,4 @@
-#ifndef XCONTENTDEVICETITLE_H
-#define XCONTENTDEVICETITLE_H
+#pragma once
 
 #include <iostream>
 #include <vector>
@@ -24,5 +23,3 @@ public:
 private:
     std::string pathOnDevice;
 };
-
-#endif // XCONTENTDEVICETITLE_H

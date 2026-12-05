@@ -1,5 +1,4 @@
-#ifndef ABOUT_H
-#define ABOUT_H
+#pragma once
 
 #include <QDialog>
 #include <qthelpers.h>
@@ -34,7 +33,3 @@ private:
     Ui::About *ui;
 
 };
-
-#endif // ABOUT_H
-
-

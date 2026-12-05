@@ -1,5 +1,4 @@
-#ifndef SVODVOLUMEDESCRIPTORDIALOG_H
-#define SVODVOLUMEDESCRIPTORDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -34,7 +33,3 @@ private:
     SvodVolumeDescriptor *descriptor;
     QStatusBar *statusBar;
 };
-
-#endif // SVODVOLUMEDESCRIPTORDIALOG_H
-
-

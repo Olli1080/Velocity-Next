@@ -1,5 +1,4 @@
-#ifndef CLUSTERTOOLDIALOG_H
-#define CLUSTERTOOLDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -26,7 +25,3 @@ private:
     Ui::ClusterToolDialog *ui;
     PartitionInfo part;
 };
-
-#endif // CLUSTERTOOLDIALOG_H
-
-

@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_TEMPDIRECTORY_H
-#define VELOCITY_CORE_TEMPDIRECTORY_H
+#pragma once
 
 // A directory of its own for a session's temporary files, removed with
 // everything in it when the TempDirectory goes away. Close the files in it
@@ -28,5 +27,3 @@ private:
     std::filesystem::path directory;
     int nextName = 0;
 };
-
-#endif // VELOCITY_CORE_TEMPDIRECTORY_H

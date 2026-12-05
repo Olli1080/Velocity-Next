@@ -1,5 +1,4 @@
-#ifndef XEXDEFINITIONS_H
-#define XEXDEFINITIONS_H
+#pragma once
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
@@ -293,5 +292,3 @@ struct XexCompressionBlock
     u32 size;
     u32 nullSize;
 };
-
-#endif // XEXDEFINITIONS_H

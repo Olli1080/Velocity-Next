@@ -1,5 +1,4 @@
-#ifndef STORAGECHART_H
-#define STORAGECHART_H
+#pragma once
 
 #include <QColor>
 #include <QWidget>
@@ -38,5 +37,3 @@ private:
     quint64 freeBytes = 0;
     bool legendVisible = false;
 };
-
-#endif // STORAGECHART_H

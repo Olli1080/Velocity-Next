@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_PACKAGE_TEXTDECODING_H
-#define VELOCITY_CORE_PACKAGE_TEXTDECODING_H
+#pragma once
 
 #include <QByteArray>
 #include <QString>
@@ -13,5 +12,3 @@ namespace PackageEditing
 QString DecodeText(const QByteArray &data);
 
 } // namespace PackageEditing
-
-#endif // VELOCITY_CORE_PACKAGE_TEXTDECODING_H

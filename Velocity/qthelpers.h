@@ -1,5 +1,4 @@
-#ifndef QTHELPERS_H
-#define QTHELPERS_H
+#pragma once
 
 // qt
 #include <QString>
@@ -169,6 +168,3 @@ private:
         bool eventFilter(QObject *obj, QEvent *event) override;
     };
 };
-
-#endif // QTHELPERS_H
-

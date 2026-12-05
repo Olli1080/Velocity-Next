@@ -1,5 +1,4 @@
-#ifndef XCONTENTDEVICEITEM_H
-#define XCONTENTDEVICEITEM_H
+#pragma once
 
 #include <iostream>
 #include <memory>
@@ -37,5 +36,3 @@ private:
     std::string rawName;
     u64 fileSize = 0;
 };
-
-#endif // XCONTENTDEVICEITEM_H

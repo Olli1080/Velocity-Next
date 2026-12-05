@@ -1,5 +1,4 @@
-#ifndef PROFILECLEANERWIZARD_H
-#define PROFILECLEANERWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -59,7 +58,3 @@ private:
     void deleteAllRecursive(QDir directory);
     void injectAll(StfsPackage *profile, QDir currentDirectory, QString currentStfsDir);
 };
-
-#endif // PROFILECLEANERWIZARD_H
-
-

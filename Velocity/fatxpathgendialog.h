@@ -1,5 +1,4 @@
-#ifndef FATXPATHGENDIALOG_H
-#define FATXPATHGENDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -33,7 +32,3 @@ private:
 
     std::unique_ptr<StfsPackage> package;
 };
-
-#endif // FATXPATHGENDIALOG_H
-
-

@@ -1,5 +1,4 @@
-#ifndef GAMERPICTUREPACKDIALOG_H
-#define GAMERPICTUREPACKDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -27,8 +26,6 @@ namespace Ui
 {
 class GamerPicturePackDialog;
 }
-
-typedef QList<struct Title> QListTile;
 
 class GamerPicturePackDialog : public QDialog
 {
@@ -91,7 +88,3 @@ private:
     bool isValidTitleID(const QString &text);
     void processNextSearch();
 };
-
-#endif // GAMERPICTUREPACKDIALOG_H
-
-

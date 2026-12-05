@@ -1,5 +1,4 @@
-#ifndef SVODTOOLDIALOG_H
-#define SVODTOOLDIALOG_H
+#pragma once
 
 // qt
 #include <QDialog>
@@ -28,7 +27,3 @@ private:
     Ui::SvodToolDialog *ui;
     SVOD *svod;
 };
-
-#endif // SVODTOOLDIALOG_H
-
-

@@ -1,5 +1,4 @@
-#ifndef VELOCITY_CORE_DEVICE_FOLDERHISTORY_H
-#define VELOCITY_CORE_DEVICE_FOLDERHISTORY_H
+#pragma once
 
 // Where the device viewer's back button goes. No Qt.
 
@@ -50,5 +49,3 @@ private:
 };
 
 } // namespace DeviceBrowsing
-
-#endif // VELOCITY_CORE_DEVICE_FOLDERHISTORY_H

@@ -1,5 +1,4 @@
-#ifndef PROFILEEDITOR_H
-#define PROFILEEDITOR_H
+#pragma once
 
 #include <QDialog>
 #include <QMessageBox>
@@ -192,6 +191,3 @@ private:
     void showAwardUnlockTime(const QDateTime &time, bool editable) override;
     void requestAwardImage(const QString &url, u32 titleId, u32 imageId) override;
 };
-
-#endif // PROFILEEDITOR_H
-

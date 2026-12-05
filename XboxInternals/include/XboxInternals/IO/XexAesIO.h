@@ -1,5 +1,4 @@
-#ifndef XEXAESIO_H
-#define XEXAESIO_H
+#pragma once
 
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/XexBaseIO.h>
@@ -33,5 +32,3 @@ private:
 
     void AesCbcDecrypt(const u8 *bufferEnc);
 };
-
-#endif // XEXAESIO_H

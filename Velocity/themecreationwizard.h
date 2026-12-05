@@ -1,5 +1,4 @@
-#ifndef THEMECREATIONWIZARD_H
-#define THEMECREATIONWIZARD_H
+#pragma once
 
 // qt
 #include <QWizard>
@@ -106,7 +105,3 @@ private:
 
     void injectImage(StfsPackage *theme, QImage *image, QString fileName);
 };
-
-#endif // THEMECREATIONWIZARD_H
-
-
