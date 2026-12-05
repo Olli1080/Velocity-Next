@@ -1,5 +1,6 @@
 #include <XboxInternals/Gpd/DashboardGpd.h>
 #include <sstream>
+#include <format>
 
 using std::stringstream;
 
@@ -143,22 +144,12 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
 
 string DashboardGpd::GetSmallBoxArtURL(TitleEntry *entry)
 {
-    stringstream url;
-    url << "http://tiles.xbox.com/consoleAssets/";
-    url << std::hex << entry->titleID;
-    url << "/en-us/smallboxart.jpg";
-
-    return url.str();
+    return std::format("http://tiles.xbox.com/consoleAssets/{:x}/en-us/smallboxart.jpg", entry->titleID);
 }
 
 string DashboardGpd::GetLargeBoxArtURL(TitleEntry *entry)
 {
-    stringstream url;
-    url << "http://tiles.xbox.com/consoleAssets/";
-    url << std::hex << entry->titleID;
-    url << "/en-us/largeboxart.jpg";
-
-    return url.str();
+    return std::format("http://tiles.xbox.com/consoleAssets/{:x}/en-us/largeboxart.jpg", entry->titleID);
 }
 
 void DashboardGpd::WriteTitleEntry(TitleEntry *entry)

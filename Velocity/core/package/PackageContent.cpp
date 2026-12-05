@@ -1,7 +1,8 @@
 #include "package/PackageContent.h"
 
+#include <XboxInternals/Hex.h>
+
 #include <cctype>
-#include <cstdlib>
 
 namespace PackageEditing
 {
@@ -164,11 +165,8 @@ std::vector<u32> GpdTitleIds(const StfsFileListing &listing)
         if (extension != ".gpd")
             continue;
 
-        bool hex = true;
-        for (size_t i = 0; i < dot; i++)
-            hex = hex && std::isxdigit(static_cast<unsigned char>(name[i]));
-        if (hex)
-            ids.push_back(static_cast<u32>(std::strtoul(name.substr(0, dot).c_str(), nullptr, 16)));
+        if (const std::optional<u64> id = Hex::ParseNumber(std::string_view(name).substr(0, dot), 8))
+            ids.push_back(static_cast<u32>(*id));
     }
     return ids;
 }

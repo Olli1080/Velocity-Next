@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <format>
 #include <utility>
 #include <vector>
 
@@ -182,8 +183,7 @@ void SVOD::ValidateDataFiles()
     const auto &paths = io->FilePaths();
     for (u32 i = 0; i < expected; ++i)
     {
-        char name[16];
-        std::snprintf(name, sizeof(name), "Data%04u", static_cast<unsigned>(i));
+        const std::string name = std::format("Data{:04}", i);
 
         bool found = false;
         for (const auto &path : paths)

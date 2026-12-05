@@ -1,5 +1,6 @@
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
+#include <XboxInternals/Hex.h>
 #include <sstream>
 
 using std::stringstream;
@@ -299,9 +300,7 @@ string XdbfHelpers::IDtoString(u64 id)
         case AvatarImage:
             return string("Avatar Image");
         default:
-            stringstream ss;
-            ss << "0x" << std::hex << id;
-            return ss.str();
+            return "0x" + Hex::LowerNumber(id);
     }
 }
 

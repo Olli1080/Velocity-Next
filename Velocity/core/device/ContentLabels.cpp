@@ -3,12 +3,13 @@
 #include "device/DriveContent.h"
 
 #include <XboxInternals/Gpd/GpdBase.h>
+#include <XboxInternals/Hex.h>
 #include <XboxInternals/IO/FatxIO.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
 #include <cctype>
-#include <cstdio>
 #include <filesystem>
+#include <format>
 #include <random>
 
 namespace fs = std::filesystem;
@@ -35,9 +36,7 @@ namespace
 
     std::string HexTitleId(u32 titleId)
     {
-        char text[9];
-        std::snprintf(text, sizeof(text), "%08X", titleId);
-        return text;
+        return Hex::Number(titleId, 8);
     }
 
     // Where "Content\E0000xxxxxxxxxxx" (a profile's folder) starts in `path`.
@@ -107,9 +106,7 @@ namespace
     fs::path TempFile()
     {
         std::random_device random;
-        char name[48];
-        std::snprintf(name, sizeof(name), "velocity-%08X%08X.gpd", random(), random());
-        return fs::temp_directory_path() / name;
+        return fs::temp_directory_path() / std::format("velocity-{:08X}{:08X}.gpd", random(), random());
     }
 }
 

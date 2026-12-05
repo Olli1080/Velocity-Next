@@ -1015,15 +1015,6 @@ bool Xex::TryKey(const u8 *key)
     peIO.SetEndian(BigEndian);
 
     u16 magic = peIO.ReadWord();
-    
-    // Log diagnostic information if magic number validation fails
-    if (magic != 0x4D5A) {
-        char msg[256];
-        snprintf(msg, sizeof(msg), "TryKey: magic=0x%04X (expected 0x4D5A). First 4 decrypted bytes: %02X %02X %02X %02X. Encrypted bytes: %02X %02X %02X %02X",
-                 magic, decryptedBuffer[0], decryptedBuffer[1], decryptedBuffer[2], decryptedBuffer[3],
-                 encryptedBuffer[0], encryptedBuffer[1], encryptedBuffer[2], encryptedBuffer[3]);
-    }
-    
     return (magic == 0x4D5A); 	// 'MZ'
 }
 

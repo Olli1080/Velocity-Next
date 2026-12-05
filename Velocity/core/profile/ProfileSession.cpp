@@ -2,8 +2,10 @@
 
 #include "profile/Gamercard.h"
 
+#include <XboxInternals/Hex.h>
+
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <exception>
 #include <random>
 #include <system_error>
@@ -28,9 +30,7 @@ namespace
 
     std::string HexTitleId(u32 titleId)
     {
-        char text[9];
-        std::snprintf(text, sizeof(text), "%X", titleId);
-        return text;
+        return Hex::Number(titleId);
     }
 
     std::string GpdName(u32 titleId)
@@ -44,9 +44,7 @@ namespace
         std::random_device random;
         for (int attempt = 0; attempt < 16; ++attempt)
         {
-            char name[32];
-            std::snprintf(name, sizeof(name), "velocity-profile-%08X%08X", random(), random());
-            fs::path path = base / name;
+            fs::path path = base / std::format("velocity-profile-{:08X}{:08X}", random(), random());
             std::error_code error;
             if (fs::create_directory(path, error))
                 return path;

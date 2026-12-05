@@ -1,12 +1,14 @@
 #include "games/GameCatalog.h"
 
+#include <XboxInternals/Hex.h>
+
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QString>
 
 #include <algorithm>
-#include <cstdio>
+#include <format>
 #include <set>
 
 namespace GameAdding
@@ -24,16 +26,13 @@ namespace
 
     std::optional<u32> TitleId(const QJsonValue &value)
     {
-        bool ok = false;
         QString text = value.toString().trimmed();
         if (text.startsWith("0x", Qt::CaseInsensitive))
             text = text.mid(2);
-        if (text.isEmpty() || text.size() > 8)
+        const std::optional<u64> id = Hex::ParseNumber(text.toStdString(), 8);
+        if (!id || *id == 0)
             return std::nullopt;
-        const u32 id = text.toUInt(&ok, 16);
-        if (!ok || id == 0)
-            return std::nullopt;
-        return id;
+        return static_cast<u32>(*id);
     }
 }
 
@@ -74,9 +73,7 @@ std::optional<std::vector<TitleEntry>> ParseGameListing(const QByteArray &json,
 
 std::string TitleIdText(u32 titleId)
 {
-    char text[9];
-    std::snprintf(text, sizeof(text), "%X", titleId);
-    return text;
+    return Hex::Number(titleId);
 }
 
 std::string GpdName(u32 titleId)
@@ -86,9 +83,7 @@ std::string GpdName(u32 titleId)
 
 std::string TileUrl(u32 titleId)
 {
-    char url[64];
-    std::snprintf(url, sizeof(url), "http://image.xboxlive.com/global/t.%x/icon/0/8000", titleId);
-    return url;
+    return std::format("http://image.xboxlive.com/global/t.{:x}/icon/0/8000", titleId);
 }
 
 bool IsTile(const QByteArray &download)

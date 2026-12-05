@@ -70,6 +70,7 @@ add_executable(xbi_tests
   xbi/lzx_internal_test.cpp
   xbi/robustness_test.cpp
   xbi/stfs_test.cpp
+  xbi/text_test.cpp
   xbi/xdbf_test.cpp
   xbi/xex_test.cpp
   # The LZX bit reader and Huffman decoder are internal to XboxInternals (not

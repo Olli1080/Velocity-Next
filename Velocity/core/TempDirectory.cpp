@@ -1,6 +1,6 @@
 #include "TempDirectory.h"
 
-#include <cstdio>
+#include <format>
 #include <random>
 #include <system_error>
 
@@ -14,9 +14,7 @@ TempDirectory::TempDirectory(const fs::path &root, const std::string &prefix)
     std::random_device random;
     for (int attempt = 0; attempt < 16 && !base.empty(); ++attempt)
     {
-        char suffix[24];
-        std::snprintf(suffix, sizeof(suffix), "-%08X%08X", random(), random());
-        const fs::path path = base / (prefix + suffix);
+        const fs::path path = base / std::format("{}-{:08X}{:08X}", prefix, random(), random());
         if (fs::create_directory(path, error))
         {
             directory = path;

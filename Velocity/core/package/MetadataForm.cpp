@@ -2,7 +2,8 @@
 
 #include "package/PackageSummary.h"
 
-#include <cctype>
+#include <XboxInternals/Hex.h>
+
 #include <functional>
 #include <limits>
 #include <vector>
@@ -35,18 +36,7 @@ namespace
 
     std::optional<u64> ParseDecimal(const QString &text, u64 maximum)
     {
-        const QString digits = text.trimmed();
-        if (digits.isEmpty())
-            return std::nullopt;
-        for (QChar c : digits)
-            if (c < '0' || c > '9')
-                return std::nullopt;
-
-        bool ok = false;
-        const qulonglong value = digits.toULongLong(&ok);
-        if (!ok || value > maximum)
-            return std::nullopt;
-        return value;
+        return Hex::ParseDecimal(text.trimmed().toStdString(), maximum);
     }
 
     std::optional<u32> ParseHex32(const QString &text)
@@ -54,12 +44,10 @@ namespace
         QString digits = text.trimmed();
         if (digits.startsWith("0x", Qt::CaseInsensitive))
             digits = digits.mid(2);
-        if (digits.isEmpty() || digits.size() > 8)
+        const std::optional<u64> value = Hex::ParseNumber(digits.toStdString(), 8);
+        if (!value)
             return std::nullopt;
-        for (QChar c : digits)
-            if (c.unicode() > 0x7F || !std::isxdigit(static_cast<unsigned char>(c.toLatin1())))
-                return std::nullopt;
-        return digits.toUInt(nullptr, 16);
+        return static_cast<u32>(*value);
     }
 
     // Collects the new values while checking, so that nothing is set unless

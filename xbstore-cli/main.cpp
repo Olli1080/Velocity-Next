@@ -22,6 +22,7 @@
 
 #ifdef XBSTORE_WITH_HEADER
 #include <XboxInternals/IO/FileIO.h>
+#include <XboxInternals/Hex.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
 #include <botan/hash.h>
@@ -34,6 +35,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <memory>
 #include <string>
@@ -385,9 +387,7 @@ std::string hexOf(const unsigned char *data, size_t len)
 
 std::string hex32(uint32_t v)
 {
-    char buf[16];
-    std::snprintf(buf, sizeof buf, "%08X", v);
-    return buf;
+    return Hex::Number(v, 8);
 }
 
 const char *magicName(Magic m)
@@ -473,9 +473,7 @@ const char *licenseTypeName(u32 t)
 
 std::string versionText(const Version &v)
 {
-    char buf[40];
-    std::snprintf(buf, sizeof buf, "%u.%u.%u.%u", v.major, v.minor, v.build, v.revision);
-    return buf;
+    return std::format("{}.{}.{}.{}", v.major, v.minor, v.build, v.revision);
 }
 
 fs::path pathOf(const std::string &utf8)
@@ -545,8 +543,7 @@ Json headerJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
     {
         if (l.type == Unused && l.data == 0 && l.bits == 0 && l.flags == 0)
             continue;
-        char data[24];
-        std::snprintf(data, sizeof data, "%012llX", (unsigned long long)l.data);
+        const std::string data = Hex::Number(l.data, 12);
         licenses.push_back({{"type", static_cast<unsigned>(l.type)},
                             {"type_name", licenseTypeName(l.type)},
                             {"data", data},

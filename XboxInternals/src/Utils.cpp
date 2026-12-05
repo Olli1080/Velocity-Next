@@ -1,7 +1,10 @@
 #include <XboxInternals/Utils.h>
 
+#include <XboxInternals/Hex.h>
+
 #include <algorithm>
-#include <cstdio>
+#include <cctype>
+#include <format>
 #include <filesystem>
 #include <random>
 
@@ -17,29 +20,38 @@ std::string Utils::NormalizeFilePath(std::string path, char cur_separater, char 
 }
 
 
+namespace
+{
+    // What the manipulator does to a stream: comparing it with std::uppercase
+    // compares addresses, which differ between this library and its callers.
+    bool IsUppercase(std::ios_base&(letterCase)(std::ios_base&))
+    {
+        std::ostringstream probe;
+        letterCase(probe);
+        return (probe.flags() & std::ios_base::uppercase) != 0;
+    }
+}
+
+
 std::string Utils::ConvertToHexString(u8 *buffer, u32 len, std::ios_base&(letterCase)(std::ios_base&))
 {
-    std::ostringstream ss;
-    ss << std::hex << std::setfill('0');
-    for (u32 i = 0; i < len; i++)
-        ss << letterCase << std::hex << std::setw(2) << (int)buffer[i];
-    return ss.str();
+    std::string text = Hex::Bytes(buffer, len);
+    if (!IsUppercase(letterCase))
+        std::transform(text.begin(), text.end(), text.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
 }
 
 
 std::string Utils::ConvertToHexString(u64 value, std::ios_base&(letterCase)(std::ios_base&))
 {
-    std::ostringstream ss;
-    ss << letterCase << std::hex << value;
-    return ss.str();
+    return IsUppercase(letterCase) ? Hex::Number(value) : Hex::LowerNumber(value);
 }
 
 
 std::string Utils::VersionToString(const Version& ver)
 {
-    std::ostringstream ss;
-    ss << ver.major << "." << ver.minor << "." << ver.build << "." << ver.revision;
-    return ss.str();
+    return std::format("{}.{}.{}.{}", ver.major, ver.minor, ver.build, ver.revision);
 }
 
 
@@ -90,9 +102,7 @@ std::string Utils::GetTemporaryFileName()
     fs::path tempPath;
     for (int attempt = 0; attempt < 16; ++attempt)
     {
-        char name[40];
-        std::snprintf(name, sizeof(name), "velocity_%08X%08X.tmp", random(), random());
-        tempPath = directory / name;
+        tempPath = directory / std::format("velocity_{:08X}{:08X}.tmp", random(), random());
         if (!fs::exists(tempPath))
             break;
     }

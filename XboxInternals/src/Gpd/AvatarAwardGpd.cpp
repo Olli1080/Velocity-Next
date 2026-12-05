@@ -1,5 +1,8 @@
 #include <XboxInternals/Gpd/AvatarAwardGpd.h>
 #include <sstream>
+#include <array>
+#include <bit>
+#include <format>
 
 using std::stringstream;
 
@@ -94,23 +97,16 @@ void AvatarAwardGpd::UnlockAllAwards()
 
 string AvatarAwardGpd::GetGUID(AvatarAwardData *award)
 {
-    char guid[38];
-    u16 *seg = (u16*)&award->awardFlags;
-    snprintf(guid, sizeof(guid), "%08x-%04x-%04x-%04x-%04x%08x", static_cast<unsigned int>(award->clothingType), seg[3], seg[2], seg[1], seg[0],
-            static_cast<unsigned int>(award->titleID));
-
-    return string(guid);
+    // the flags as four 16-bit words, in memory order
+    const auto seg = std::bit_cast<std::array<u16, 4>>(award->awardFlags);
+    return std::format("{:08x}-{:04x}-{:04x}-{:04x}-{:04x}{:08x}", static_cast<u32>(award->clothingType),
+            seg[3], seg[2], seg[1], seg[0], award->titleID);
 }
 
 string AvatarAwardGpd::getAwardImageURL(AvatarAwardData *award, bool little)
 {
-    stringstream url;
-    url << "http://avatar.xboxlive.com/global/t.";
-    url << std::hex << award->titleID << "/avataritem/";
-
-    url << GetGUID(award).c_str() << ((little) ? "/64" : "/128");
-
-    return url.str();
+    return std::format("http://avatar.xboxlive.com/global/t.{:x}/avataritem/{}{}", award->titleID,
+            GetGUID(award), little ? "/64" : "/128");
 }
 
 string AvatarAwardGpd::GetLittleAwardImageURL(AvatarAwardData *award)

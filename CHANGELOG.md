@@ -56,6 +56,13 @@
   so the 0xFFFFFFFF the dashboard writes for unlocked avatar awards is a valid
   value instead of undefined behaviour. A package viewer test used its
   presenter after closing the package under it.
+- Hex and decimal text goes through `XboxInternals/Hex.h` (`std::format`,
+  `std::from_chars`) instead of `ostringstream`, `snprintf`, `strtoul` and
+  hand-written digit loops in XboxInternals, velocity_core and xbstore-cli.
+  Parsing is strict everywhere: no prefix, sign, white space or trailing text,
+  and the number has to fit. `AvatarAwardGpd::GetGUID` reads the award flags
+  with `std::bit_cast` instead of through a `u16` pointer, and an unused
+  diagnostic message in `Xex` is gone.
 
 ### 🗜️ Archive viewer
 
