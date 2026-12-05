@@ -64,8 +64,14 @@ Target classifyTopLevel(const std::string &name, bool skipSystemUpdate);
 // top-level entries, in the order they first appear
 std::vector<TopLevelEntry> summarizeTopLevel(const std::vector<XboxInternals::Iso::IsoEntry> &entries);
 
-// Description: true if the path is a plain relative path without empty, "." or ".."
-// components, drive letters or backslashes
+// Description: true if the text is well-formed UTF-8 (no overlong forms, surrogates or code
+// points above U+10FFFF)
+bool isValidUtf8(const std::string &text);
+
+// Description: true if the path is valid UTF-8 and a plain relative path without empty, "." or
+// ".." components, drive letters or backslashes. XboxInternals extracts only UTF-8 paths
+// (Utils::Utf8ToPath), so a name in another encoding is rejected here instead of failing
+// halfway through an extraction.
 bool isSafeRelativePath(const std::string &path);
 
 // Description: FATX limits from the Free60 wiki (https://free60.org/System-Software/Systems/FATX/):

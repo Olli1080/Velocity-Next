@@ -410,7 +410,16 @@ u32 IsoImage::GetTotalCopyIterations(const std::vector<GdfxFileEntry> *entryList
 }
 
 bool IsoImage::open(const std::string& path) {
-    return open(std::make_unique<FileIO>(path, false));
+    // FileIO throws for a file it cannot open; that is a failed open too
+    std::unique_ptr<BaseIO> io;
+    try {
+        io = std::make_unique<FileIO>(path, false);
+    }
+    catch (const std::exception &) {
+        close();
+        return false;
+    }
+    return open(std::move(io));
 }
 
 bool IsoImage::open(std::unique_ptr<BaseIO> io) {

@@ -47,6 +47,24 @@ TEST(DiscExtractPlan, ClassifyAndSafePath)
     CHECK(!isSafeRelativePath("/a"));
     CHECK(!isSafeRelativePath("a\\b"));
     CHECK(!isSafeRelativePath("C:/a"));
+    CHECK(isSafeRelativePath("caf\xC3\xA9.txt"));
+    CHECK(!isSafeRelativePath("caf\xE9.txt"));    // Latin-1
+}
+
+TEST(DiscExtractPlan, Utf8Validation)
+{
+    CHECK(isValidUtf8(""));
+    CHECK(isValidUtf8("plain"));
+    CHECK(isValidUtf8("\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80"));   // e-acute, euro sign, U+1F600
+    CHECK(isValidUtf8("\xF4\x8F\xBF\xBF"));                      // U+10FFFF
+    CHECK(!isValidUtf8("\xE9"));                                 // Latin-1
+    CHECK(!isValidUtf8("\xC3"));                                 // cut off
+    CHECK(!isValidUtf8("\xA9"));                                 // lone continuation byte
+    CHECK(!isValidUtf8("\xC0\xAF"));                             // overlong '/'
+    CHECK(!isValidUtf8("\xE0\x80\xAF"));                         // overlong '/'
+    CHECK(!isValidUtf8("\xF0\x80\x80\xAF"));                     // overlong '/'
+    CHECK(!isValidUtf8("\xED\xA0\x80"));                         // surrogate U+D800
+    CHECK(!isValidUtf8("\xF4\x90\x80\x80"));                     // U+110000
 }
 
 TEST(DiscExtractPlan, BuildPlanSplitAndMerge)

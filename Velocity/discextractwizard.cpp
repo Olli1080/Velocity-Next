@@ -467,7 +467,7 @@ void DiscExtractWizard::updateSummary()
         lines << tr("%1 file(s) exist on more than one disc; the disc further down the list is used.")
                      .arg(plan.collisions);
     if (!plan.rejected.empty())
-        lines << tr("%1 entry(ies) with unsafe paths will be ignored.").arg(plan.rejected.size());
+        lines << tr("%1 entry(ies) with unsafe or non-UTF-8 paths will be ignored.").arg(plan.rejected.size());
 
     QString space = insufficientSpaceMessage(plan);
     if (!space.isEmpty())

@@ -69,9 +69,59 @@ std::vector<TopLevelEntry> summarizeTopLevel(const std::vector<XboxInternals::Is
     return result;
 }
 
+bool isValidUtf8(const std::string &text)
+{
+    size_t i = 0;
+    while (i < text.size())
+    {
+        const auto lead = static_cast<unsigned char>(text[i]);
+        size_t extra;
+        char32_t codePoint;
+        if (lead < 0x80)
+        {
+            ++i;
+            continue;
+        }
+        if (lead >= 0xC2 && lead <= 0xDF)
+        {
+            extra = 1;
+            codePoint = lead & 0x1Fu;
+        }
+        else if (lead >= 0xE0 && lead <= 0xEF)
+        {
+            extra = 2;
+            codePoint = lead & 0x0Fu;
+        }
+        else if (lead >= 0xF0 && lead <= 0xF4)
+        {
+            extra = 3;
+            codePoint = lead & 0x07u;
+        }
+        else
+            return false; // continuation byte, overlong two-byte lead (C0, C1) or above F4
+
+        if (text.size() - i <= extra)
+            return false;
+        for (size_t k = 1; k <= extra; ++k)
+        {
+            const auto next = static_cast<unsigned char>(text[i + k]);
+            if ((next & 0xC0) != 0x80)
+                return false;
+            codePoint = (codePoint << 6) | (next & 0x3Fu);
+        }
+
+        // overlong three- and four-byte forms, surrogates, beyond U+10FFFF
+        if ((extra == 2 && codePoint < 0x800) || (extra == 3 && codePoint < 0x10000) ||
+                (codePoint >= 0xD800 && codePoint <= 0xDFFF) || codePoint > 0x10FFFF)
+            return false;
+        i += extra + 1;
+    }
+    return true;
+}
+
 bool isSafeRelativePath(const std::string &path)
 {
-    if (path.empty() || path.front() == '/')
+    if (path.empty() || path.front() == '/' || !isValidUtf8(path))
         return false;
     if (path.find('\\') != std::string::npos || path.find(':') != std::string::npos)
         return false;

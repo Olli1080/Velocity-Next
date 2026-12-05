@@ -145,7 +145,10 @@ def bad_tree():
     long_name = "x" * 43 + ".dat"
     return [
         Node("default.xex", blob(1, 3000)),
-        Node("data", children=[Node(long_name, blob(6, 100)), Node("caf\xe9.txt", blob(7, 100))]),
+        # caf\xe9.txt is Latin-1, not UTF-8: the plan rejects it. a+b.txt is outside the FATX
+        # character set: a warning.
+        Node("data", children=[Node(long_name, blob(6, 100)), Node("caf\xe9.txt", blob(7, 100)),
+                               Node("a+b.txt", blob(8, 100))]),
     ]
 
 

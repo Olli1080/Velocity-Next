@@ -95,12 +95,16 @@ def main():
     check(rc == 2 and not plan["fatx_ok"], "bad.iso plan fails with exit 2")
     check(any(v["severity"] == "error" for v in plan["violations"]), "bad.iso has an error")
     check(any(v["severity"] == "warning" for v in plan["violations"]), "bad.iso has a warning")
+    check(plan["rejected"] == ["data/caf\xe9.txt"], "bad.iso: the Latin-1 name is rejected")
 
     # extract refuses the bad image, accepts it with the override
     rc, _, _ = run(cli, "extract", "--out", os.path.join(work, "out-bad"), bad_iso)
     check(rc == 2 and not os.path.exists(os.path.join(work, "out-bad")), "extract refuses bad.iso")
     rc, _, _ = run(cli, "extract", "--ignore-fatx-errors", "--out", os.path.join(work, "out-bad2"), bad_iso)
     check(rc == 0, "extract with --ignore-fatx-errors works")
+    check(sorted(tree_files(os.path.join(work, "out-bad2"))) ==
+          sorted(["Games/default.xex", "Games/data/a+b.txt", "Games/data/" + "x" * 43 + ".dat"]),
+          "extract skips the rejected name and writes the rest")
 
     # extract the clean image and compare every byte with what the generator wrote
     out_dir = os.path.join(work, "out-good")

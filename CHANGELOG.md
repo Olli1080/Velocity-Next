@@ -406,6 +406,18 @@
   `--json` on `extract`) are reported instead of ignored.
 - On Windows the arguments are read as UTF-8, so image and output paths with
   characters outside the ANSI code page work.
+- A missing or unreadable image is reported with exit code 1 again; it
+  aborted the tool. `IsoImage::open(path)` created its `FileIO` outside its
+  `try`, so the exception for a file it could not open escaped instead of
+  `open` returning `false`; the disc extraction wizard and the ISO dialog call
+  it the same way. Any other error a command does not handle is reported with
+  exit code 1 instead of aborting.
+- The extraction plan rejects paths that are not UTF-8, like unsafe paths, and
+  the extraction skips them. XboxInternals extracts only UTF-8 paths, so a
+  Latin-1 name stopped `extract` halfway with part of the files written. The
+  check (`DiscExtract::isValidUtf8`) is strict: no overlong forms, surrogates
+  or code points above U+10FFFF. `tests/verify_cli.py` checks both, and
+  passes again.
 
 ### 💿 SVOD / GOD
 

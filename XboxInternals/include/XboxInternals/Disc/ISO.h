@@ -18,6 +18,7 @@ public:
     IsoImage();
     ~IsoImage();
 
+    // False if the file cannot be opened or is not an Xbox disc image.
     bool open(const std::string& path);
     // Open an image through an existing IO. The image takes ownership; the
     // caller must keep whatever backs the IO alive for the image's lifetime.

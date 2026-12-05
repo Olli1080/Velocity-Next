@@ -94,33 +94,6 @@ bool parseOverride(const std::string &value, std::string &name, Target &target)
     return true;
 }
 
-bool isValidUtf8(const std::string &s)
-{
-    size_t i = 0;
-    while (i < s.size())
-    {
-        unsigned char c = static_cast<unsigned char>(s[i]);
-        size_t extra;
-        if (c < 0x80)
-            extra = 0;
-        else if ((c >> 5) == 0x6)
-            extra = 1;
-        else if ((c >> 4) == 0xE)
-            extra = 2;
-        else if ((c >> 3) == 0x1E)
-            extra = 3;
-        else
-            return false;
-        if (i + extra >= s.size())
-            return false;
-        for (size_t k = 1; k <= extra; k++)
-            if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80)
-                return false;
-        i += extra + 1;
-    }
-    return true;
-}
-
 // Names come straight from the disc and need not be UTF-8. Keep valid UTF-8 as is; otherwise
 // read every byte as the Unicode code point of the same value (Latin-1), so the JSON stays
 // valid and no byte is lost.
@@ -144,8 +117,7 @@ std::string jsonText(const std::string &s)
 
 void printJson(const Json &j)
 {
-    // Compact, raw UTF-8. jsonText already made every string valid; replace is only a backstop
-    // for sequences isValidUtf8 lets through (overlong forms, surrogates).
+    // Compact, raw UTF-8. jsonText already made every string valid; replace is only a backstop.
     std::printf("%s\n", j.dump(-1, ' ', false, Json::error_handler_t::replace).c_str());
 }
 
@@ -282,7 +254,7 @@ int cmdPlan(const Options &opt)
                     plan.files.size(), (unsigned long long)plan.gamesBytes, (unsigned long long)plan.contentBytes,
                     plan.collisions, plan.rejected.size());
         for (const auto &r : plan.rejected)
-            std::printf("  rejected (unsafe path): %s\n", r.c_str());
+            std::printf("  rejected (unsafe or not UTF-8): %s\n", jsonText(r).c_str());
         std::printf("FATX check: %s (%zu finding(s))\n", errors ? "ERRORS" : "ok", violations.size());
         printViolationsText(violations);
     }
@@ -306,7 +278,7 @@ int cmdExtract(const Options &opt)
         return 2;
     }
     if (!plan.rejected.empty())
-        std::fprintf(stderr, "note: %zu entr%s with unsafe paths skipped\n", plan.rejected.size(),
+        std::fprintf(stderr, "note: %zu entr%s with unsafe or non-UTF-8 paths skipped\n", plan.rejected.size(),
                      plan.rejected.size() == 1 ? "y" : "ies");
 
     // The image library treats output directories as UTF-8 strings; main() makes the arguments
@@ -663,13 +635,22 @@ int main(int argc, char **argv)
         opt.overrides[name] = target;
     }
 
-    if (*list) return cmdList(opt);
-    if (*plan) return cmdPlan(opt);
-    if (*extract) return cmdExtract(opt);
+    // An error the commands don't handle themselves is an I/O error (exit code 1), not an abort.
+    try
+    {
+        if (*list) return cmdList(opt);
+        if (*plan) return cmdPlan(opt);
+        if (*extract) return cmdExtract(opt);
 #ifdef XBSTORE_WITH_HEADER
-    return cmdHeader(opt);
+        return cmdHeader(opt);
 #else
-    std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
-    return 3;
+        std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
+        return 3;
 #endif
+    }
+    catch (const std::exception &e)
+    {
+        std::fprintf(stderr, "error: %s\n", e.what());
+        return 1;
+    }
 }

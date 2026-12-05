@@ -52,6 +52,7 @@ TEST(Robustness, GarbageImages)
     {
         XboxInternals::Iso::IsoImage image;
         CHECK(!image.open(Utils::PathToUtf8(path)), "garbage ISO is rejected");
+        CHECK(!image.open(Utils::PathToUtf8(TempPath("missing.iso"))), "missing ISO is rejected");
     }
 
     {
