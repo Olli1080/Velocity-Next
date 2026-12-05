@@ -153,6 +153,12 @@
   `void *` there, as `protocol.h` already does), and the unused `<direct.h>`
   (`qthelpers.h`), `<unistd.h>` (`Account.h`) and `<sys/stat.h>`
   (`XContentDevice.h`) are gone.
+- `BigFileIO` is gone. It came from the 2016 ISO viewer of the original
+  Velocity, as a Win32 `CreateFileA` detour for files over 4 GB that the
+  MinGW `fstream` of the time could not seek in; the ISO code has used
+  `FileIO` since the IO stack was unified, so nothing used it any more.
+  `FileIO` handles files over 4 GB and, unlike `BigFileIO`, UTF-8 paths on
+  Windows.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.

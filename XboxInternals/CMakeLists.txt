@@ -39,7 +39,6 @@ add_library(XboxInternals ${_lib_type}
   src/Gpd/Xdbf.cpp
   src/Gpd/XdbfHelpers.cpp
   src/IO/BaseIO.cpp
-  src/IO/BigFileIO.cpp
   src/IO/DeviceIO.cpp
   src/IO/FatxIndexableMultiFileIO.cpp
   src/IO/FatxIO.cpp
