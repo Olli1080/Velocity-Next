@@ -50,6 +50,24 @@
 - The temporary copy the package viewer writes for an archive is deleted when
   the viewer closes.
 
+### 👤 Profile creator
+
+- New offline profile IDs are `0xE000` followed by 48 bits from
+  `QRandomGenerator::system()`. They were built from time-seeded `rand()`
+  calls, which gave at most 30 random bits (the second value was added instead
+  of shifted, and `RAND_MAX` is `0x7FFF` on Windows) and the same ID for two
+  profiles created within the same second.
+
+### ⌨️ xbstore-cli
+
+- Arguments are parsed with CLI11 and the JSON output is written with
+  nlohmann-json (both from vcpkg). The JSON keys, their order and the exit codes
+  are unchanged; `--help` now works for every command, `--prefix-len` rejects
+  values that are not numbers, and options a command does not take (such as
+  `--json` on `extract`) are reported instead of ignored.
+- On Windows the arguments are read as UTF-8, so image and output paths with
+  characters outside the ANSI code page work.
+
 ### 💿 SVOD / GOD
 
 - Enhanced packages are detected by flag bit `0x40` again (the kernel rejects
@@ -88,6 +106,11 @@
 
 ### 🧩 XEX
 
+- `XexLzxDecoder` keeps its state behind a pointer: the bit reader and the
+  Huffman decoder moved out of the installed header into
+  `src/Xex/LzxBitReader.*` and `src/Xex/LzxHuffman.*`, and the decoder is
+  move-only. Both parts have their own unit tests now
+  (`tests/xbi/lzx_internal_test.cpp`); the decoding itself is unchanged.
 - Type 1 (raw/zero-based) extraction now zero-pads the block runs to
   `imageSize`, matching `XexpLoadRawImage`. A title image whose runs stop short
   (`Default.xex`: 32 KiB) no longer produces a truncated file; verified on the
@@ -174,6 +197,11 @@
 
 ### 🗂️ Device Viewer
 
+- The used/free space chart of the device viewer and the partition dialog is a
+  small `StorageChart` widget instead of the bundled NightCharts library (2010,
+  LGPL). It draws a ring in palette colours at the widget's real size, so it
+  follows dark mode and stays sharp at high display scaling; the partition
+  dialog's chart grows with the window and its legend shows size and share.
 - Typing an invalid path into the device viewer's path box no longer crashes
   the app. A host path, a path without the `Drive:\` prefix, an unknown
   partition or a file path is rejected with a message, and the box is restored

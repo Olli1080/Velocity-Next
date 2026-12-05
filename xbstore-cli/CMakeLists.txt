@@ -3,7 +3,8 @@
 # Builds without Qt: it compiles the XboxInternals sources for ISO images and STFS packages plus the
 # Qt-free planning module of the GUI. Botan 3 is required (the ISO reader reads the title name from an
 # STFS package on the image, and `header` reads the XContent header with XContentHeader); xbstore-cli/vcpkg.json
-# lists the dependency, so configure with the vcpkg toolchain.
+# lists the dependency, so configure with the vcpkg toolchain. The command line is parsed with CLI11 and the JSON
+# output is written with nlohmann-json (both header-only, also from xbstore-cli/vcpkg.json).
 #
 # cmake -S xbstore-cli -B build-cli -DCMAKE_TOOLCHAIN_FILE=<vcpkg>/scripts/buildsystems/vcpkg.cmake
 cmake_minimum_required(VERSION 3.20)
@@ -28,6 +29,10 @@ target_include_directories(xbstore-cli PRIVATE
 if(MSVC)
   target_compile_options(xbstore-cli PRIVATE /utf-8 /W3)
 endif()
+
+find_package(CLI11 CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+target_link_libraries(xbstore-cli PRIVATE CLI11::CLI11 nlohmann_json::nlohmann_json)
 
 find_package(Botan 3 CONFIG REQUIRED)
 target_sources(xbstore-cli PRIVATE

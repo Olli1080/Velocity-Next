@@ -4,9 +4,8 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
 
-#include <array>
 #include <cstddef>
-#include <vector>
+#include <memory>
 
 /* LZX decoder for XEX compression type 2 ("XCompress"/"basic" compression,
  * XexpLoadCompressedImage 0x800A5938).
@@ -37,6 +36,11 @@ public:
     static constexpr int MaxMainSymbols = 256 + 8 * static_cast<int>(MaxNumPositionSlots);
 
     XexLzxDecoder();
+    ~XexLzxDecoder();
+
+    // Move-only. A moved-from decoder may only be assigned to or destroyed.
+    XexLzxDecoder(XexLzxDecoder &&) noexcept;
+    XexLzxDecoder &operator=(XexLzxDecoder &&) noexcept;
 
     // Set the LZX window size from the XEX base-file descriptor's blockSize.
     // The frame size stays 0x8000; only the history window and the position
@@ -67,81 +71,9 @@ public:
     int GetLeftoverBits() const;
 
 private:
-    struct BitReader
-    {
-        BitReader(const u8 *data, size_t length);
-
-        void Ensure(int bits);
-        u32 Get(int bits);
-        void AlignToWord();
-        void Skip(size_t bytes);
-        void ReadRaw(u8 *outBuffer, size_t bytes);
-        int GetLeftoverBits() const;
-        size_t GetConsumedBytes() const;
-
-        const u8 *data;
-        size_t length;
-        size_t position;
-        u64 buffer;
-        int bitCount;
-    };
-
-    struct Huffman
-    {
-        static constexpr int MaxCodeLength = 16;
-        static constexpr int MaxSymbols = MaxMainSymbols;
-
-        Huffman();
-
-        // Build a canonical MSB-first decode table. Returns false when the
-        // code lengths are over-subscribed.
-        bool Build(const u8 *lengths, int symbolCount);
-        int Decode(BitReader &bits) const;
-
-        int count[MaxCodeLength + 1];
-        int symbol[MaxSymbols];
-        bool empty;
-    };
-
-    void ReadBlockHeader(BitReader &bits);
-    void ReadCodeLengths(BitReader &bits, u8 *lengths, int first, int last);
-    void DecodeSymbols(BitReader &bits, size_t end, size_t &produced);
-    void ApplyE8Translation(u8 *data, size_t length);
-
-    std::vector<u8> window;
-    u32 windowSize;
-    u32 windowMask;
-    u32 numPositionSlots;
-    u32 mainSymbols;
-    u32 windowPosition;
-    u64 totalOutput;
-
-    u32 repeatOffsets[3];
-
-    std::array<u8, MaxMainSymbols> mainCodeLengths;
-    std::array<u8, 249> lengthCodeLengths;
-    std::array<u8, 8> alignedCodeLengths;
-
-    Huffman mainTree;
-    Huffman lengthTree;
-    Huffman alignedTree;
-
-    int blockType;
-    int previousBlockType;
-    u32 blockLength;
-    u32 blockRemaining;
-    u32 previousBlockLength;
-
-    bool headerRead;
-    bool intelStarted;
-    u32 intelFileSize;
-    u64 chunkCount;
-
-    bool restoreRepeatOffsets;
-    bool e8Translation;
-
-    size_t lastConsumedBytes;
-    int lastLeftoverBits;
+    // Bit reader, Huffman tables, window and block state; see XexLzxDecoder.cpp.
+    struct Impl;
+    std::unique_ptr<Impl> impl;
 };
 
 #endif // XEXLZXDECODER_H

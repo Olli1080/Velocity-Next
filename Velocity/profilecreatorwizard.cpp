@@ -1,6 +1,8 @@
 #include "profilecreatorwizard.h"
 #include "ui_profilecreatorwizard.h"
 
+#include <QRandomGenerator>
+
 ProfileCreatorWizard::ProfileCreatorWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::ProfileCreatorWizard), statusBar(statusBar), consoleType(Retail)
 {
@@ -18,11 +20,11 @@ ProfileCreatorWizard::ProfileCreatorWizard(QStatusBar *statusBar, QWidget *paren
     connect(this, SIGNAL(currentIdChanged(int)), this, SLOT(onCurrentIdChanged(int)));
     connect(this, SIGNAL(finished(int)), this, SLOT(onFinished(int)));
 
-    // generate profile ID
-    profileID = 0xE000000000000000;
-    srand(time(nullptr));
-    profileID |= ((u64)rand() & 0xFFFF) + (((u64)rand() & 0xFFFF) + (((
-                u64)rand() & 0xFFFF) << 32));
+    // Offline profile ID: 0xE000 followed by 48 random bits. This used to be
+    // built from time-seeded rand() calls, which gave at most 30 random bits
+    // (RAND_MAX is 0x7FFF on Windows, and the second value was added rather
+    // than shifted) and the same ID for profiles created within one second.
+    profileID = 0xE000000000000000ULL | (QRandomGenerator::system()->generate64() & 0x0000FFFFFFFFFFFFULL);
 
     ui->lblSavePath->setText(QtHelpers::DefaultLocation().replace("\\",
             "/") + "/" + QString::number(profileID, 16).toUpper());

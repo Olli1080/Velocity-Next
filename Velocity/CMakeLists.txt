@@ -40,7 +40,7 @@ set(SOURCES
   mainwindow.cpp
   metadata.cpp
   multiprogressdialog.cpp
-  nightcharts.cpp
+  storagechart.cpp
   packageviewer.cpp
   partitiondialog.cpp
   preferencesdialog.cpp

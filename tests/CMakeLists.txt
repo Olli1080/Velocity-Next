@@ -51,10 +51,16 @@ add_executable(xbi_tests
   xbi/disc_test.cpp
   xbi/fatx_test.cpp
   xbi/io_test.cpp
+  xbi/lzx_internal_test.cpp
   xbi/robustness_test.cpp
   xbi/stfs_test.cpp
   xbi/xdbf_test.cpp
-  xbi/xex_test.cpp)
+  xbi/xex_test.cpp
+  # The LZX bit reader and Huffman decoder are internal to XboxInternals (not
+  # exported); lzx_internal_test.cpp tests them by compiling them in directly.
+  ${CMAKE_CURRENT_SOURCE_DIR}/../XboxInternals/src/Xex/LzxBitReader.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../XboxInternals/src/Xex/LzxHuffman.cpp)
+target_include_directories(xbi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../XboxInternals/src)
 # disc_test.cpp hashes with Botan itself; XboxInternals keeps Botan private.
 target_link_libraries(xbi_tests PRIVATE XboxInternals botan::botan-static GTest::gtest_main velocity_compiler_flags)
 if(WIN32)

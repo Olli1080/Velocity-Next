@@ -12,7 +12,7 @@
 #include <XboxInternals/Fatx/FatxConstants.h>
 
 // other
-#include "nightcharts.h"
+#include "storagechart.h"
 
 namespace Ui
 {

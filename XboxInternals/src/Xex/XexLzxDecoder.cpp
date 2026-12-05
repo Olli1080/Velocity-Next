@@ -1,14 +1,23 @@
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 
+#include "LzxBitReader.h"
+#include "LzxError.h"
+#include "LzxHuffman.h"
+
 #include <algorithm>
+#include <array>
 #include <cstring>
-#include <string>
+#include <vector>
 
 /* Ported from the validated prototype in tmp/lzx/xexlzx.cpp (see
  * tmp/lzx/REPORT.md for the byte-level evidence and the kernel dump
  * references). The algorithm is plain LZX; the XEX specifics are the per-chunk
  * bit reader reset, the fixed 32 KiB window and the E8 pass applied to the
  * chunk output. */
+
+using XexLzx::BitReader;
+using XexLzx::Huffman;
+using XexLzx::Throw;
 
 namespace
 {
@@ -40,180 +49,65 @@ namespace
     };
 
     constexpr PositionBaseTable kPositionBase;
-
-    [[noreturn]] void Throw(const char *message)
-    {
-        throw std::string("XEX LZX: ") + message;
-    }
 }
 
 // ---------------------------------------------------------------------------
-// Bit reader: 16-bit little-endian words, bits taken MSB-first (the XEX engine
-// keeps the valid bits at the top of a 32-bit register and shifts in one word
-// at a time, sub_80159260 / sub_801592C8).
+// Decoder state. The public class only forwards to this, so the bit reader,
+// the Huffman tables and the window stay out of the installed header.
 // ---------------------------------------------------------------------------
-XexLzxDecoder::BitReader::BitReader(const u8 *data, size_t length) :
-    data(data), length(length), position(0), buffer(0), bitCount(0)
+struct XexLzxDecoder::Impl
 {
-}
+    Impl();
 
-void XexLzxDecoder::BitReader::Ensure(int bits)
-{
-    while (bitCount < bits)
-    {
-        u32 word = 0;
+    void SetWindowSize(u32 bytes);
+    void Reset();
+    void DecodeChunk(const u8 *data, size_t dataLength, u8 *outBuffer, size_t outLength);
 
-        if (position + 1 < length)
-        {
-            word = static_cast<u32>(data[position]) |
-                   (static_cast<u32>(data[position + 1]) << 8);
-            position += 2;
-        }
-        else if (position < length)
-        {
-            // defensive: a trailing odd byte is used as the high half
-            word = static_cast<u32>(data[position]) << 8;
-            position += 1;
-        }
+    void ReadBlockHeader(BitReader &bits);
+    void ReadCodeLengths(BitReader &bits, u8 *lengths, int first, int last);
+    void DecodeSymbols(BitReader &bits, size_t end, size_t &produced);
+    void ApplyE8Translation(u8 *data, size_t length);
 
-        buffer = ((buffer << 16) | word) & 0xFFFFFFFFFFFFull;
-        bitCount += 16;
-    }
-}
+    std::vector<u8> window;
+    u32 windowSize;
+    u32 windowMask;
+    u32 numPositionSlots;
+    u32 mainSymbols;
+    u32 windowPosition;
+    u64 totalOutput;
 
-u32 XexLzxDecoder::BitReader::Get(int bits)
-{
-    if (bits <= 0)
-        return 0;
+    u32 repeatOffsets[3];
 
-    Ensure(bits);
-    bitCount -= bits;
+    std::array<u8, MaxMainSymbols> mainCodeLengths;
+    std::array<u8, 249> lengthCodeLengths;
+    std::array<u8, 8> alignedCodeLengths;
 
-    return static_cast<u32>((buffer >> bitCount) & ((1ull << bits) - 1));
-}
+    Huffman mainTree;
+    Huffman lengthTree;
+    Huffman alignedTree;
 
-void XexLzxDecoder::BitReader::AlignToWord()
-{
-    // Discard the residual bits of the current 16-bit word; `position` already
-    // points past the last word that was fetched, which is the alignment point
-    // the kernel uses for stored blocks.
-    buffer = 0;
-    bitCount = 0;
-}
+    int blockType;
+    int previousBlockType;
+    u32 blockLength;
+    u32 blockRemaining;
+    u32 previousBlockLength;
 
-void XexLzxDecoder::BitReader::Skip(size_t bytes)
-{
-    if (bytes > length - position)
-        Throw("stored block runs past the end of the chunk");
+    bool headerRead;
+    bool intelStarted;
+    u32 intelFileSize;
+    u64 chunkCount;
 
-    position += bytes;
-}
+    bool restoreRepeatOffsets;
+    bool e8Translation;
 
-void XexLzxDecoder::BitReader::ReadRaw(u8 *outBuffer, size_t bytes)
-{
-    if (bytes > length - position)
-        Throw("stored block header runs past the end of the chunk");
-
-    std::memcpy(outBuffer, data + position, bytes);
-    position += bytes;
-}
-
-int XexLzxDecoder::BitReader::GetLeftoverBits() const
-{
-    return bitCount;
-}
-
-size_t XexLzxDecoder::BitReader::GetConsumedBytes() const
-{
-    return position;
-}
-
-// ---------------------------------------------------------------------------
-// Canonical MSB-first Huffman decoding (the kernel's tables are 10/8/3 bits
-// wide and fall back to a bit-by-bit walk for longer codes).
-// ---------------------------------------------------------------------------
-XexLzxDecoder::Huffman::Huffman() :
-    count(), symbol(), empty(true)
-{
-}
-
-bool XexLzxDecoder::Huffman::Build(const u8 *lengths, int symbolCount)
-{
-    for (int i = 0; i <= MaxCodeLength; i++)
-        count[i] = 0;
-
-    for (int i = 0; i < symbolCount; i++)
-    {
-        // A code length is at most MaxCodeLength bits. A larger byte can only
-        // come from a corrupt stream and would index past `count`.
-        if (lengths[i] > MaxCodeLength)
-            return false;
-
-        count[lengths[i]]++;
-    }
-
-    int total = 0;
-    for (int i = 1; i <= MaxCodeLength; i++)
-        total += count[i];
-
-    if (total == 0)
-    {
-        // an empty tree is legal for the length tree (no matches in the block)
-        empty = true;
-        return true;
-    }
-
-    empty = false;
-
-    int left = 1;
-    for (int length = 1; length <= MaxCodeLength; length++)
-    {
-        left <<= 1;
-        left -= count[length];
-
-        if (left < 0)
-            return false;
-    }
-
-    int offsets[MaxCodeLength + 1] = {};
-    for (int length = 1; length < MaxCodeLength; length++)
-        offsets[length + 1] = offsets[length] + count[length];
-
-    for (int i = 0; i < symbolCount; i++)
-    {
-        if (lengths[i] != 0)
-            symbol[offsets[lengths[i]]++] = i;
-    }
-
-    return true;
-}
-
-int XexLzxDecoder::Huffman::Decode(BitReader &bits) const
-{
-    int code = 0;
-    int first = 0;
-    int index = 0;
-
-    for (int length = 1; length <= MaxCodeLength; length++)
-    {
-        code |= static_cast<int>(bits.Get(1));
-
-        const int currentCount = count[length];
-        if (code - first < currentCount)
-            return symbol[index + code - first];
-
-        index += currentCount;
-        first = (first + currentCount) << 1;
-        code <<= 1;
-    }
-
-    return -1;
-}
+    size_t lastConsumedBytes;
+    int lastLeftoverBits;
+};
 
 // ---------------------------------------------------------------------------
 // Decoder
 // ---------------------------------------------------------------------------
-XexLzxDecoder::XexLzxDecoder() :
+XexLzxDecoder::Impl::Impl() :
     window(DefaultWindowSize, 0), windowSize(DefaultWindowSize), windowMask(DefaultWindowSize - 1),
     numPositionSlots(30), mainSymbols(256 + 8 * 30), windowPosition(0), totalOutput(0),
     repeatOffsets(), mainCodeLengths(),
@@ -227,7 +121,7 @@ XexLzxDecoder::XexLzxDecoder() :
     repeatOffsets[2] = 1;
 }
 
-void XexLzxDecoder::SetWindowSize(u32 bytes)
+void XexLzxDecoder::Impl::SetWindowSize(u32 bytes)
 {
     if (bytes < DefaultWindowSize || bytes > MaxWindowSize || (bytes & (bytes - 1)) != 0)
         Throw("Invalid LZX window size.");
@@ -260,12 +154,7 @@ void XexLzxDecoder::SetWindowSize(u32 bytes)
     windowPosition = 0;
 }
 
-u32 XexLzxDecoder::GetWindowSize() const
-{
-    return windowSize;
-}
-
-void XexLzxDecoder::Reset()
+void XexLzxDecoder::Impl::Reset()
 {
     window.assign(windowSize, 0);
     windowPosition = 0;
@@ -298,37 +187,7 @@ void XexLzxDecoder::Reset()
     lastLeftoverBits = 0;
 }
 
-void XexLzxDecoder::SetRestoreRepeatOffsets(bool restore)
-{
-    restoreRepeatOffsets = restore;
-}
-
-void XexLzxDecoder::SetE8Translation(bool enable)
-{
-    e8Translation = enable;
-}
-
-bool XexLzxDecoder::IsE8TranslationEnabled() const
-{
-    return e8Translation;
-}
-
-u32 XexLzxDecoder::GetIntelFileSize() const
-{
-    return intelFileSize;
-}
-
-size_t XexLzxDecoder::GetConsumedBytes() const
-{
-    return lastConsumedBytes;
-}
-
-int XexLzxDecoder::GetLeftoverBits() const
-{
-    return lastLeftoverBits;
-}
-
-void XexLzxDecoder::DecodeChunk(const u8 *data, size_t dataLength, u8 *outBuffer, size_t outLength)
+void XexLzxDecoder::Impl::DecodeChunk(const u8 *data, size_t dataLength, u8 *outBuffer, size_t outLength)
 {
     if (outLength > FrameSize)
         Throw("chunk output is larger than one frame");
@@ -388,7 +247,7 @@ void XexLzxDecoder::DecodeChunk(const u8 *data, size_t dataLength, u8 *outBuffer
         windowPosition = 0;
 }
 
-void XexLzxDecoder::ReadBlockHeader(BitReader &bits)
+void XexLzxDecoder::Impl::ReadBlockHeader(BitReader &bits)
 {
     if (previousBlockType == 3 && (previousBlockLength & 1) != 0)
     {
@@ -488,7 +347,7 @@ void XexLzxDecoder::ReadBlockHeader(BitReader &bits)
     previousBlockLength = blockLength;
 }
 
-void XexLzxDecoder::ReadCodeLengths(BitReader &bits, u8 *lengths, int first, int last)
+void XexLzxDecoder::Impl::ReadCodeLengths(BitReader &bits, u8 *lengths, int first, int last)
 {
     u8 preTreeLengths[20];
 
@@ -550,7 +409,7 @@ void XexLzxDecoder::ReadCodeLengths(BitReader &bits, u8 *lengths, int first, int
     }
 }
 
-void XexLzxDecoder::DecodeSymbols(BitReader &bits, size_t end, size_t &produced)
+void XexLzxDecoder::Impl::DecodeSymbols(BitReader &bits, size_t end, size_t &produced)
 {
     while (produced < end)
     {
@@ -658,7 +517,7 @@ void XexLzxDecoder::DecodeSymbols(BitReader &bits, size_t end, size_t &produced)
     }
 }
 
-void XexLzxDecoder::ApplyE8Translation(u8 *data, size_t length)
+void XexLzxDecoder::Impl::ApplyE8Translation(u8 *data, size_t length)
 {
     if (!e8Translation || intelFileSize == 0 || !intelStarted || length <= 10)
         return;
@@ -702,4 +561,66 @@ void XexLzxDecoder::ApplyE8Translation(u8 *data, size_t length)
         i += 5;
         currentPosition += 5;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Public interface
+// ---------------------------------------------------------------------------
+XexLzxDecoder::XexLzxDecoder() :
+    impl(std::make_unique<Impl>())
+{
+}
+
+XexLzxDecoder::~XexLzxDecoder() = default;
+XexLzxDecoder::XexLzxDecoder(XexLzxDecoder &&) noexcept = default;
+XexLzxDecoder &XexLzxDecoder::operator=(XexLzxDecoder &&) noexcept = default;
+
+void XexLzxDecoder::SetWindowSize(u32 bytes)
+{
+    impl->SetWindowSize(bytes);
+}
+
+u32 XexLzxDecoder::GetWindowSize() const
+{
+    return impl->windowSize;
+}
+
+void XexLzxDecoder::Reset()
+{
+    impl->Reset();
+}
+
+void XexLzxDecoder::DecodeChunk(const u8 *data, size_t dataLength, u8 *outBuffer, size_t outLength)
+{
+    impl->DecodeChunk(data, dataLength, outBuffer, outLength);
+}
+
+void XexLzxDecoder::SetRestoreRepeatOffsets(bool restore)
+{
+    impl->restoreRepeatOffsets = restore;
+}
+
+void XexLzxDecoder::SetE8Translation(bool enable)
+{
+    impl->e8Translation = enable;
+}
+
+bool XexLzxDecoder::IsE8TranslationEnabled() const
+{
+    return impl->e8Translation;
+}
+
+u32 XexLzxDecoder::GetIntelFileSize() const
+{
+    return impl->intelFileSize;
+}
+
+size_t XexLzxDecoder::GetConsumedBytes() const
+{
+    return impl->lastConsumedBytes;
+}
+
+int XexLzxDecoder::GetLeftoverBits() const
+{
+    return impl->lastLeftoverBits;
 }

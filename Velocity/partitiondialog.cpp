@@ -1,11 +1,14 @@
 #include "partitiondialog.h"
 #include "ui_partitiondialog.h"
 
+#include <algorithm>
+
 PartitionDialog::PartitionDialog(std::vector<PartitionInfo> infos, QWidget *parent) :
     QDialog(parent), ui(new Ui::PartitionDialog), partitions(std::move(infos))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
+    ui->storageChart->setLegendVisible(true);
 
     for (const PartitionInfo &info : partitions)
         ui->comboBox->addItem(QString::fromStdString(info.name));
@@ -34,29 +37,9 @@ void PartitionDialog::on_comboBox_currentIndexChanged(int index)
     ui->lblPartRootDirCluster->setText("0x" + QString::number(part.rootDirectoryCluster,
             16).toUpper());
 
-    // calculate the percentage
     const u64 totalBytes = static_cast<u64>(part.clusterCount) * part.clusterSize;
-    float freeMemPercentage = totalBytes ? static_cast<float>((part.freeMemory * 100.0) /
-            totalBytes) : 0.0f;
-
-    // draw the chart
-    QPixmap chart(391, 221);
-    chart.fill(ui->imgPiechart->palette().window().color());
-    QPainter painter(&chart);
-    Nightcharts pieChart;
-    pieChart.setType(Nightcharts::Dpie);
-    pieChart.setCords(10, 10, 200, 150);
-    pieChart.setFont(QFont("Arial", 48));
-    pieChart.addPiece("Used Space", QColor(0, 0, 254), 100.0 - freeMemPercentage);
-    pieChart.addPiece("Free Space", QColor(255, 0, 254), freeMemPercentage);
-    pieChart.setLegendCords(235, 50);
-    pieChart.setLegendType(Nightcharts::Vertical);
-    pieChart.draw(&painter);
-    pieChart.drawLegend(&painter);
-
-    chart.copy();
-
-    ui->imgPiechart->setPixmap(chart);
+    const u64 freeBytes = std::min<u64>(part.freeMemory, totalBytes);
+    ui->storageChart->setSpace(totalBytes - freeBytes, freeBytes);
 }
 
 void PartitionDialog::on_btnClusterTool_clicked()

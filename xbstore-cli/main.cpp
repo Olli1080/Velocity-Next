@@ -9,11 +9,16 @@
 //          --prefix-len <n>   on-console path length in front of a planned path (FATX limit 240)
 //          --ignore-fatx-errors   extract even if the plan violates FATX limits
 //
+// `xbstore-cli --help` and `xbstore-cli <command> --help` print the same from the CLI11 definitions in main().
+//
 // Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused.
 
 #include "discextractplan.h"
 
 #include <XboxInternals/Disc/ISO.h>
+
+#include <CLI/CLI.hpp>
+#include <nlohmann/json.hpp>
 
 #ifdef XBSTORE_WITH_HEADER
 #include <XboxInternals/IO/FileIO.h>
@@ -28,9 +33,7 @@
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
-#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -40,6 +43,9 @@ namespace fs = std::filesystem;
 using namespace DiscExtract;
 using XboxInternals::Iso::IsoEntry;
 using XboxInternals::Iso::IsoImage;
+
+// Keys keep the order they are written in, as before the move to nlohmann-json.
+using Json = nlohmann::ordered_json;
 
 namespace
 {
@@ -74,6 +80,16 @@ bool parseTarget(const std::string &text, Target &out)
     return true;
 }
 
+// Splits a --set value (Name=games|content|skip) at its last '='.
+bool parseOverride(const std::string &value, std::string &name, Target &target)
+{
+    const size_t eq = value.rfind('=');
+    if (eq == std::string::npos || !parseTarget(value.substr(eq + 1), target))
+        return false;
+    name = value.substr(0, eq);
+    return true;
+}
+
 bool isValidUtf8(const std::string &s)
 {
     size_t i = 0;
@@ -92,100 +108,31 @@ bool isValidUtf8(const std::string &s)
 }
 
 // Names come straight from the disc and need not be UTF-8. Keep valid UTF-8 as is; otherwise
-// write every non-ASCII byte as the Unicode code point of the same value (Latin-1), so the
-// JSON stays valid.
-std::string jsonEscape(const std::string &s)
+// read every byte as the Unicode code point of the same value (Latin-1), so the JSON stays
+// valid and no byte is lost.
+std::string jsonText(const std::string &s)
 {
+    if (isValidUtf8(s))
+        return s;
     std::string out;
-    const bool utf8 = isValidUtf8(s);
     for (unsigned char c : s)
     {
-        if (c >= 0x80 && !utf8)
+        if (c < 0x80)
+            out += static_cast<char>(c);
+        else
         {
-            char buf[8];
-            std::snprintf(buf, sizeof buf, "\\u%04x", c);
-            out += buf;
-            continue;
-        }
-        switch (c)
-        {
-        case '"': out += "\\\""; break;
-        case '\\': out += "\\\\"; break;
-        case '\n': out += "\\n"; break;
-        case '\r': out += "\\r"; break;
-        case '\t': out += "\\t"; break;
-        default:
-            if (c < 0x20)
-            {
-                char buf[8];
-                std::snprintf(buf, sizeof buf, "\\u%04x", c);
-                out += buf;
-            }
-            else
-                out += static_cast<char>(c);
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
         }
     }
     return out;
 }
 
-void usage()
+void printJson(const Json &j)
 {
-    std::fprintf(stderr,
-        "usage:\n"
-        "  xbstore-cli list    [--json] <iso>\n"
-        "  xbstore-cli plan    [--json] [--set Name=games|content|skip] [--prefix-len N] <iso>...\n"
-        "  xbstore-cli extract --out <dir> [--set ...] [--prefix-len N] [--ignore-fatx-errors] <iso>...\n"
-        "  xbstore-cli header  --json <package>...\n");
-}
-
-bool parseArgs(int argc, char **argv, int first, Options &opt)
-{
-    for (int i = first; i < argc; i++)
-    {
-        std::string a = argv[i];
-        auto value = [&](std::string &dst) -> bool
-        {
-            if (i + 1 >= argc)
-                return false;
-            dst = argv[++i];
-            return true;
-        };
-        if (a == "--json")
-            opt.json = true;
-        else if (a == "--ignore-fatx-errors")
-            opt.ignoreFatxErrors = true;
-        else if (a == "--out")
-        {
-            if (!value(opt.outDir)) return false;
-        }
-        else if (a == "--prefix-len")
-        {
-            std::string v;
-            if (!value(v)) return false;
-            opt.prefixLen = static_cast<size_t>(std::strtoull(v.c_str(), nullptr, 10));
-        }
-        else if (a == "--set")
-        {
-            std::string v;
-            if (!value(v)) return false;
-            size_t eq = v.rfind('=');
-            Target t;
-            if (eq == std::string::npos || !parseTarget(v.substr(eq + 1), t))
-            {
-                std::fprintf(stderr, "bad --set value: %s\n", v.c_str());
-                return false;
-            }
-            opt.overrides[v.substr(0, eq)] = t;
-        }
-        else if (a.rfind("--", 0) == 0)
-        {
-            std::fprintf(stderr, "unknown option: %s\n", a.c_str());
-            return false;
-        }
-        else
-            opt.isos.push_back(a);
-    }
-    return true;
+    // Compact, raw UTF-8. jsonText already made every string valid; replace is only a backstop
+    // for sequences isValidUtf8 lets through (overlong forms, surrogates).
+    std::printf("%s\n", j.dump(-1, ' ', false, Json::error_handler_t::replace).c_str());
 }
 
 struct Disc
@@ -232,11 +179,6 @@ Plan makePlan(const std::vector<Disc> &discs, const Options &opt)
 
 int cmdList(const Options &opt)
 {
-    if (opt.isos.size() != 1)
-    {
-        usage();
-        return 1;
-    }
     std::vector<Disc> discs;
     if (!openDiscs(opt.isos, discs))
         return 1;
@@ -245,14 +187,16 @@ int cmdList(const Options &opt)
 
     if (opt.json)
     {
-        std::printf("{\"image\":\"%s\",\"xgd\":\"%s\",\"top_level\":[", jsonEscape(d.path).c_str(),
-                    jsonEscape(d.image->GetXGDVersion()).c_str());
-        for (size_t i = 0; i < top.size(); i++)
-            std::printf("%s{\"name\":\"%s\",\"directory\":%s,\"files\":%llu,\"bytes\":%llu,\"default_target\":\"%s\"}",
-                        i ? "," : "", jsonEscape(top[i].name).c_str(), top[i].isDirectory ? "true" : "false",
-                        (unsigned long long)top[i].fileCount, (unsigned long long)top[i].totalSize,
-                        targetName(classifyTopLevel(top[i].name, true)));
-        std::printf("]}\n");
+        Json topLevel = Json::array();
+        for (const auto &t : top)
+            topLevel.push_back({{"name", jsonText(t.name)},
+                                {"directory", t.isDirectory},
+                                {"files", static_cast<uint64_t>(t.fileCount)},
+                                {"bytes", static_cast<uint64_t>(t.totalSize)},
+                                {"default_target", targetName(classifyTopLevel(t.name, true))}});
+        printJson({{"image", jsonText(d.path)},
+                   {"xgd", jsonText(d.image->GetXGDVersion())},
+                   {"top_level", std::move(topLevel)}});
         return 0;
     }
 
@@ -273,11 +217,6 @@ void printViolationsText(const std::vector<FatxViolation> &v)
 
 int cmdPlan(const Options &opt)
 {
-    if (opt.isos.empty())
-    {
-        usage();
-        return 1;
-    }
     std::vector<Disc> discs;
     if (!openDiscs(opt.isos, discs))
         return 1;
@@ -289,31 +228,39 @@ int cmdPlan(const Options &opt)
 
     if (opt.json)
     {
-        std::printf("{\"files\":%zu,\"games_bytes\":%llu,\"content_bytes\":%llu,\"collisions\":%zu,\"rejected\":[",
-                    plan.files.size(), (unsigned long long)plan.gamesBytes, (unsigned long long)plan.contentBytes,
-                    plan.collisions);
-        for (size_t i = 0; i < plan.rejected.size(); i++)
-            std::printf("%s\"%s\"", i ? "," : "", jsonEscape(plan.rejected[i]).c_str());
-        std::printf("],\"fatx_ok\":%s,\"violations\":[", errors ? "false" : "true");
-        for (size_t i = 0; i < violations.size(); i++)
-            std::printf("%s{\"severity\":\"%s\",\"target\":\"%s\",\"path\":\"%s\",\"reason\":\"%s\"}", i ? "," : "",
-                        violations[i].severity == FatxSeverity::Error ? "error" : "warning",
-                        targetName(violations[i].target), jsonEscape(violations[i].path).c_str(),
-                        jsonEscape(violations[i].reason).c_str());
+        Json rejected = Json::array();
+        for (const auto &r : plan.rejected)
+            rejected.push_back(jsonText(r));
+
+        Json findings = Json::array();
+        for (const auto &v : violations)
+            findings.push_back({{"severity", v.severity == FatxSeverity::Error ? "error" : "warning"},
+                                {"target", targetName(v.target)},
+                                {"path", jsonText(v.path)},
+                                {"reason", jsonText(v.reason)}});
+
         // Where each planned file lies in its image: files on a disc are stored in one piece, so a server can serve
         // them straight from the image (disc = index of the image as given, offset = byte address in that file).
-        std::printf("],\"entries\":[");
-        bool first = true;
+        Json entries = Json::array();
         for (const auto &f : plan.files)
         {
             if (f.target == Target::Skip)
                 continue;
-            std::printf("%s{\"disc\":%zu,\"offset\":%llu,\"size\":%llu,\"target\":\"%s\",\"path\":\"%s\"}",
-                        first ? "" : ",", f.discIndex, (unsigned long long)f.entry.offset,
-                        (unsigned long long)f.entry.size, targetName(f.target), jsonEscape(f.relPath).c_str());
-            first = false;
+            entries.push_back({{"disc", f.discIndex},
+                               {"offset", static_cast<uint64_t>(f.entry.offset)},
+                               {"size", static_cast<uint64_t>(f.entry.size)},
+                               {"target", targetName(f.target)},
+                               {"path", jsonText(f.relPath)}});
         }
-        std::printf("]}\n");
+
+        printJson({{"files", plan.files.size()},
+                   {"games_bytes", static_cast<uint64_t>(plan.gamesBytes)},
+                   {"content_bytes", static_cast<uint64_t>(plan.contentBytes)},
+                   {"collisions", plan.collisions},
+                   {"rejected", std::move(rejected)},
+                   {"fatx_ok", !errors},
+                   {"violations", std::move(findings)},
+                   {"entries", std::move(entries)}});
     }
     else
     {
@@ -330,11 +277,6 @@ int cmdPlan(const Options &opt)
 
 int cmdExtract(const Options &opt)
 {
-    if (opt.isos.empty() || opt.outDir.empty())
-    {
-        usage();
-        return 1;
-    }
     std::vector<Disc> discs;
     if (!openDiscs(opt.isos, discs))
         return 1;
@@ -353,8 +295,8 @@ int cmdExtract(const Options &opt)
         std::fprintf(stderr, "note: %zu entr%s with unsafe paths skipped\n", plan.rejected.size(),
                      plan.rejected.size() == 1 ? "y" : "ies");
 
-    // The image library treats output directories as UTF-8 strings. Non-ASCII characters in
-    // --out are only correct if the terminal passes UTF-8 (not guaranteed on Windows).
+    // The image library treats output directories as UTF-8 strings; main() makes the arguments
+    // UTF-8 on Windows as well (CLI11's ensure_utf8).
     std::string outBase = opt.outDir;
     while (outBase.size() > 1 && (outBase.back() == '/' || outBase.back() == '\\'))
         outBase.pop_back();
@@ -566,63 +508,68 @@ bool headerHashMatches(const std::string &path, u32 headerSize, const u8 *stored
     return std::memcmp(digest, stored, 0x14) == 0;
 }
 
-void printHeaderJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
+Json headerJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
 {
     bool complete = false;
     bool hashOk = headerHashMatches(path, h.headerSize, h.headerHash, fileSize, complete);
-    std::printf("{\"path\":\"%s\",\"size\":%llu,\"magic\":\"%s\",\"file_system\":\"%s\",", jsonEscape(path).c_str(),
-                (unsigned long long)fileSize, magicName(h.magic), h.fileSystem == FileSystemSTFS ? "stfs" : "svod");
-    std::printf("\"content_type\":%u,\"content_type_name\":\"%s\",\"title_id\":\"%s\",\"media_id\":\"%s\",",
-                (unsigned)h.contentType, contentTypeName(h.contentType), hex32(h.titleID).c_str(),
-                hex32(h.mediaID).c_str());
-    std::printf("\"version\":%u,\"base_version\":%u,\"disc_number\":%u,\"disc_in_set\":%u,", (unsigned)h.version,
-                (unsigned)h.baseVersion, (unsigned)h.discNumber, (unsigned)h.discInSet);
-    std::printf("\"header_size\":%u,\"header_complete\":%s,\"header_hash_ok\":%s,", (unsigned)h.headerSize,
-                complete ? "true" : "false", hashOk ? "true" : "false");
-    std::printf("\"profile_id\":\"%s\",\"console_id\":\"%s\",\"data_file_count\":%u,",
-                hexOf(h.profileID, 8).c_str(), hexOf(h.consoleID, 5).c_str(), (unsigned)h.dataFileCount);
-    std::printf("\"display_name\":\"%s\",\"display_description\":\"%s\",\"publisher_name\":\"%s\",\"title_name\":\"%s\",",
-                jsonEscape(wideToUtf8(h.displayName)).c_str(), jsonEscape(wideToUtf8(h.displayDescription)).c_str(),
-                jsonEscape(wideToUtf8(h.publisherName)).c_str(), jsonEscape(wideToUtf8(h.titleName)).c_str());
-    std::printf("\"installer_type\":\"%s\"", installerTypeName(h.installerType));
+    Json j = {{"path", jsonText(path)},
+              {"size", fileSize},
+              {"magic", magicName(h.magic)},
+              {"file_system", h.fileSystem == FileSystemSTFS ? "stfs" : "svod"},
+              {"content_type", static_cast<unsigned>(h.contentType)},
+              {"content_type_name", contentTypeName(h.contentType)},
+              {"title_id", hex32(h.titleID)},
+              {"media_id", hex32(h.mediaID)},
+              {"version", static_cast<unsigned>(h.version)},
+              {"base_version", static_cast<unsigned>(h.baseVersion)},
+              {"disc_number", static_cast<unsigned>(h.discNumber)},
+              {"disc_in_set", static_cast<unsigned>(h.discInSet)},
+              {"header_size", static_cast<unsigned>(h.headerSize)},
+              {"header_complete", complete},
+              {"header_hash_ok", hashOk},
+              {"profile_id", hexOf(h.profileID, 8)},
+              {"console_id", hexOf(h.consoleID, 5)},
+              {"data_file_count", static_cast<unsigned>(h.dataFileCount)},
+              {"display_name", wideToUtf8(h.displayName)},
+              {"display_description", wideToUtf8(h.displayDescription)},
+              {"publisher_name", wideToUtf8(h.publisherName)},
+              {"title_name", wideToUtf8(h.titleName)},
+              {"installer_type", installerTypeName(h.installerType)}};
     if (h.installerType == TitleUpdate || h.installerType == SystemUpdate)
-        std::printf(",\"installer_base_version\":\"%s\",\"installer_version\":\"%s\"",
-                    versionText(h.installerBaseVersion).c_str(), versionText(h.installerVersion).c_str());
-    std::printf(",\"licenses\":[");
-    bool first = true;
+    {
+        j["installer_base_version"] = versionText(h.installerBaseVersion);
+        j["installer_version"] = versionText(h.installerVersion);
+    }
+    Json licenses = Json::array();
     for (const auto &l : h.licenseData)
     {
         if (l.type == Unused && l.data == 0 && l.bits == 0 && l.flags == 0)
             continue;
         char data[24];
         std::snprintf(data, sizeof data, "%012llX", (unsigned long long)l.data);
-        std::printf("%s{\"type\":%u,\"type_name\":\"%s\",\"data\":\"%s\",\"bits\":%u,\"flags\":%u}", first ? "" : ",",
-                    (unsigned)l.type, licenseTypeName(l.type), data, (unsigned)l.bits, (unsigned)l.flags);
-        first = false;
+        licenses.push_back({{"type", static_cast<unsigned>(l.type)},
+                            {"type_name", licenseTypeName(l.type)},
+                            {"data", data},
+                            {"bits", static_cast<unsigned>(l.bits)},
+                            {"flags", static_cast<unsigned>(l.flags)}});
     }
-    std::printf("]}");
+    j["licenses"] = std::move(licenses);
+    return j;
 }
 
 // One entry per file; a file that is not a readable package gets {"path":..., "error":...}.
 int cmdHeader(const Options &opt)
 {
-    if (opt.isos.empty() || !opt.json)
+    Json packages = Json::array();
+    for (const auto &path : opt.isos)
     {
-        usage();
-        return 1;
-    }
-    std::printf("{\"packages\":[");
-    for (size_t i = 0; i < opt.isos.size(); i++)
-    {
-        const std::string &path = opt.isos[i];
-        std::printf("%s", i ? "," : "");
         std::string error;
         try
         {
             uint64_t size = fs::file_size(pathOf(path));
             FileIO io(path);
             XContentHeader header(&io);
-            printHeaderJson(path, header, size);
+            packages.push_back(headerJson(path, header, size));
             continue;
         }
         catch (const std::string &e)
@@ -635,42 +582,89 @@ int cmdHeader(const Options &opt)
         }
         while (!error.empty() && (error.back() == '\n' || error.back() == ' '))
             error.pop_back();
-        std::printf("{\"path\":\"%s\",\"error\":\"%s\"}", jsonEscape(path).c_str(), jsonEscape(error).c_str());
+        packages.push_back({{"path", jsonText(path)}, {"error", jsonText(error)}});
     }
-    std::printf("]}\n");
+    printJson({{"packages", std::move(packages)}});
     return 0;
 }
 
 #endif // XBSTORE_WITH_HEADER
 
+// --set Name=games|content|skip
+std::string checkOverride(const std::string &value)
+{
+    std::string name;
+    Target target;
+    return parseOverride(value, name, target) ? std::string() : "expected Name=games|content|skip, got " + value;
+}
+
+void addPlanOptions(CLI::App *cmd, Options &opt, std::vector<std::string> &sets)
+{
+    // One value per --set, so "--set A=skip image.iso" leaves image.iso positional.
+    cmd->add_option("--set", sets, "Target for a top-level entry on every disc (repeatable)")
+        ->type_name("Name=games|content|skip")
+        ->allow_extra_args(false)
+        ->check(checkOverride);
+    cmd->add_option("--prefix-len", opt.prefixLen,
+                    "On-console path length in front of a planned path (FATX limit 240)");
+}
+
 }
 
 int main(int argc, char **argv)
 {
-    if (argc < 2)
-    {
-        usage();
-        return 1;
-    }
-    std::string cmd = argv[1];
+    CLI::App app{"List, plan and extract Xbox 360 disc images you dumped from your own discs.", "xbstore-cli"};
+    argv = app.ensure_utf8(argv);
+    app.require_subcommand(1);
+    app.footer("Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused.");
+
     Options opt;
-    if (!parseArgs(argc, argv, 2, opt))
+    std::vector<std::string> sets;
+
+    CLI::App *list = app.add_subcommand("list", "Show the top-level entries of an image and where they would go");
+    list->add_flag("--json", opt.json, "Print JSON");
+    list->add_option("iso", opt.isos, "Disc image")->required()->expected(1);
+
+    CLI::App *plan = app.add_subcommand("plan", "Plan an extraction and check it against the FATX limits");
+    plan->add_flag("--json", opt.json, "Print JSON");
+    addPlanOptions(plan, opt, sets);
+    plan->add_option("iso", opt.isos, "Disc images (all discs of one game)")->required();
+
+    CLI::App *extract = app.add_subcommand("extract", "Extract the planned files into <out>/Games and <out>/Content");
+    extract->add_option("--out", opt.outDir, "Output directory")->required();
+    addPlanOptions(extract, opt, sets);
+    extract->add_flag("--ignore-fatx-errors", opt.ignoreFatxErrors, "Extract even if the plan violates FATX limits");
+    extract->add_option("iso", opt.isos, "Disc images (all discs of one game)")->required();
+
+    CLI::App *header = app.add_subcommand("header", "Print the XContent header of packages (needs a Botan build)");
+    header->add_flag("--json", opt.json, "Print JSON (the only output format)")->required();
+    header->add_option("package", opt.isos, "Packages (STFS/SVOD)")->required();
+
+    try
     {
-        usage();
-        return 1;
+        app.parse(argc, argv);
     }
-    if (cmd == "list") return cmdList(opt);
-    if (cmd == "plan") return cmdPlan(opt);
-    if (cmd == "extract") return cmdExtract(opt);
-    if (cmd == "header")
+    catch (const CLI::ParseError &e)
     {
+        // --help exits 0; every usage error keeps the documented exit code 1.
+        return app.exit(e) == 0 ? 0 : 1;
+    }
+
+    for (const auto &value : sets)
+    {
+        std::string name;
+        Target target;
+        parseOverride(value, name, target); // validated by checkOverride
+        opt.overrides[name] = target;
+    }
+
+    if (*list) return cmdList(opt);
+    if (*plan) return cmdPlan(opt);
+    if (*extract) return cmdExtract(opt);
 #ifdef XBSTORE_WITH_HEADER
-        return cmdHeader(opt);
+    return cmdHeader(opt);
 #else
-        std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
-        return 3;
+    std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
+    return 3;
 #endif
-    }
-    usage();
-    return 1;
 }

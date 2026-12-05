@@ -148,34 +148,20 @@ void DeviceViewer::DrawMemoryGraph()
         progressBar->setVisible(false);
     }
 
-    // calculate the percentage
-    float freeMemPercentage = (((float)totalFreeSpace * 100.0) / totalSpace);
+    const u64 usedSpace = totalSpace > totalFreeSpace ? totalSpace - totalFreeSpace : 0;
+    ui->storageChart->setSpace(usedSpace, totalFreeSpace);
 
-    // draw the insano piechart
-    QPixmap chart(750, 500);
-    chart.fill(ui->imgPiechart->palette().window().color());
-    QPainter painter(&chart);
-    Nightcharts pieChart;
-    pieChart.setType(Nightcharts::Dpie);
-    pieChart.setCords(25, 1, 700, 425);
-    pieChart.setFont(QFont());
-    pieChart.addPiece("Used Space", QColor(0, 0, 254), 100.0 - freeMemPercentage);
-    pieChart.addPiece("Free Space", QColor(255, 0, 254), freeMemPercentage);
-    pieChart.draw(&painter);
-
-    ui->imgPiechart->setPixmap(chart);
-
-    // setup the legend
+    // setup the legend (colours match the chart)
     QPixmap freeMemClr(16, 16);
-    freeMemClr.fill(QColor(255, 0, 254));
+    freeMemClr.fill(StorageChart::freeColor(ui->storageChart->palette()));
     ui->imgFreeMem->setPixmap(freeMemClr);
     ui->lblFeeMemory->setText(QString::fromStdString(ByteSizeToString(totalFreeSpace)) +
             " of Free Space");
 
     QPixmap usedMemClr(16, 16);
-    usedMemClr.fill(QColor(0, 0, 254));
+    usedMemClr.fill(StorageChart::usedColor(ui->storageChart->palette()));
     ui->imgUsedMem->setPixmap(usedMemClr);
-    ui->lblUsedSpace->setText(QString::fromStdString(ByteSizeToString(totalSpace - totalFreeSpace)) +
+    ui->lblUsedSpace->setText(QString::fromStdString(ByteSizeToString(usedSpace)) +
             " of Used Space");
 }
 
@@ -663,7 +649,7 @@ void DeviceViewer::SetWidgetsEnabled(bool enabled)
     ui->lblUsedSpace->setEnabled(enabled);
     ui->imgFreeMem->setEnabled(enabled);
     ui->imgUsedMem->setEnabled(enabled);
-    ui->imgPiechart->setEnabled(enabled);
+    ui->storageChart->setEnabled(enabled);
     ui->btnBackup->setEnabled(enabled);
     ui->btnRestore->setEnabled(enabled);
     ui->btnShowAll->setEnabled(enabled);
@@ -1856,7 +1842,7 @@ void DeviceViewer::on_treeWidget_2_itemClicked(QTreeWidgetItem *item, [[maybe_un
 {
     if (!item->parent())
     {
-        ui->imgPiechart->setPixmap(QPixmap());
+        ui->storageChart->setSpace(0, 0);
         currentDrive = item->data(0, Qt::UserRole).value<FatxDrive*>();
         parentEntry = nullptr;
         currentDriveItem = item;

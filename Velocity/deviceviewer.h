@@ -37,7 +37,7 @@
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
 // widgets
-#include "nightcharts.h"
+#include "storagechart.h"
 #include "dragdroptreewidget.h"
 #include "fatxmetatypes.h"
 

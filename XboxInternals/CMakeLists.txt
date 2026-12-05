@@ -62,6 +62,8 @@ add_library(XboxInternals ${_lib_type}
   src/Stfs/XContentHeader.cpp
   src/Xex/Xex.cpp
   src/Xex/XexLzxDecoder.cpp
+  src/Xex/LzxBitReader.cpp
+  src/Xex/LzxHuffman.cpp
   src/Xex/Xuiz.cpp
   src/Utils.cpp
 )

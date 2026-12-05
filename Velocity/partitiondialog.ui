@@ -175,27 +175,12 @@
         </spacer>
        </item>
        <item>
-        <widget class="QLabel" name="imgPiechart">
+        <widget class="StorageChart" name="storageChart">
          <property name="minimumSize">
           <size>
-           <width>391</width>
-           <height>221</height>
+           <width>300</width>
+           <height>150</height>
           </size>
-         </property>
-         <property name="maximumSize">
-          <size>
-           <width>391</width>
-           <height>221</height>
-          </size>
-         </property>
-         <property name="frameShape">
-          <enum>QFrame::NoFrame</enum>
-         </property>
-         <property name="text">
-          <string/>
-         </property>
-         <property name="scaledContents">
-          <bool>false</bool>
          </property>
         </widget>
        </item>
@@ -218,6 +203,13 @@
    </item>
   </layout>
  </widget>
+ <customwidgets>
+  <customwidget>
+   <class>StorageChart</class>
+   <extends>QWidget</extends>
+   <header>storagechart.h</header>
+  </customwidget>
+ </customwidgets>
  <resources>
   <include location="Resources.qrc"/>
  </resources>
