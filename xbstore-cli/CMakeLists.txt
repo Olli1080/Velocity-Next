@@ -39,6 +39,10 @@ target_sources(xbstore-cli PRIVATE
   ${XI}/src/Stfs/XContentHeader.cpp
   ${XI}/src/Stfs/StfsDefinitions.cpp
   ${XI}/src/Stfs/StfsPackage.cpp
+  ${XI}/src/Stfs/StfsHashTree.cpp
+  ${XI}/src/Stfs/StfsBlocks.cpp
+  ${XI}/src/Stfs/StfsFileListing.cpp
+  ${XI}/src/Stfs/StfsTransfer.cpp
   ${XI}/src/Stfs/IXContentHeader.cpp
   ${XI}/src/IO/StfsIO.cpp
   ${XI}/src/Utils.cpp

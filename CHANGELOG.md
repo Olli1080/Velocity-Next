@@ -96,6 +96,12 @@
   packages collided. The manual single-platform workflows for MSVC, MinGW and
   macOS, which still used Qt 6.8.0, are removed, and nothing installs the
   unused `qtnetworkauth` any more.
+- `StfsPackage.cpp` (2600 lines) is split by area into `StfsPackage.cpp`
+  (opening, parsing, resigning), `StfsHashTree.cpp` (block addresses and hash
+  tables), `StfsBlocks.cpp` (allocating and freeing blocks),
+  `StfsFileListing.cpp` (the file listing) and `StfsTransfer.cpp` (extracting,
+  injecting, replacing). The functions are moved unchanged; the hash tree's
+  block counts per level are shared through `StfsPackageInternal.h`.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.

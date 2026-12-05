@@ -58,6 +58,10 @@ add_library(XboxInternals ${_lib_type}
   src/Stfs/StfsDefinitions.cpp
   src/IO/StfsIO.cpp
   src/Stfs/StfsPackage.cpp
+  src/Stfs/StfsHashTree.cpp
+  src/Stfs/StfsBlocks.cpp
+  src/Stfs/StfsFileListing.cpp
+  src/Stfs/StfsTransfer.cpp
   src/Stfs/IXContentHeader.cpp
   src/Stfs/XContentHeader.cpp
   src/Xex/Xex.cpp
