@@ -38,6 +38,12 @@
 #include <stdio.h>
 #include <XboxInternals/IO/FileIO.h>
 
+// presenters
+#include "UserPrompt.h"
+#include "package/PackagePresenter.h"
+
+#include <memory>
+
 Q_DECLARE_METATYPE( StfsFileEntry* )
 
 namespace Ui
@@ -45,7 +51,13 @@ namespace Ui
 class PackageViewer;
 }
 
-class PackageViewer : public QDialog
+// A view for PackageEditing::PackagePresenter (docs/MVP.md): the presenter
+// shows the header and the file tree and rehashes, removes and renames.
+// Extracting, injecting and replacing (progress dialogs), opening files, the
+// "Open In" menu and the metadata and properties dialogs stay here.
+class PackageViewer : public QDialog,
+    private IUserPrompt,
+    private PackageEditing::IPackageView
 {
     Q_OBJECT
 
@@ -77,15 +89,31 @@ private slots:
 
 private:
     Ui::PackageViewer *ui;
-    void PopulateTreeWidget(StfsFileListing *entry, QTreeWidgetItem *parent = nullptr);
-    void GetPackagePath(QTreeWidgetItem *item, QString *out, bool folderOnly = false);
-    void SetIcon(string name, StfsFileEntry *entry, QTreeWidgetItem *item);
-    void GetSubFilesStfs(StfsFileListing *parent, QList<void *> &entries, QString currentPath = "");
+
+    // IUserPrompt
+    void showStatus(const QString &message) override;
+    void showError(const QString &title, const QString &message) override;
+    void showWarning(const QString &title, const QString &message) override;
+    void showInformation(const QString &title, const QString &message) override;
+    bool confirm(const QString &title, const QString &question) override;
+
+    // IPackageView
+    void showHeader(const PackageEditing::PackageHeader &header) override;
+    void showEntries(const QList<PackageEditing::PackageRow> &rows) override;
+    QString keyVaultPath(ConsoleType type) override;
+    QString askNewName(const QString &current) override;
+
+    void AddRows(const QList<PackageEditing::PackageRow> &rows, QTreeWidgetItem *parent);
+    static QString ItemPath(const QTreeWidgetItem *item);
+    static bool IsFolder(const QTreeWidgetItem *item);
+    QStringList SelectedPaths() const;
+    void Extract(const std::vector<PackageEditing::ExtractItem> &files, const QString &destination);
+    void OpenItem(QTreeWidgetItem *item);
     bool PlayVideo(const QString &pathInPackage);
 
     StfsPackage *package;
     bool disposePackage;
-    StfsFileListing listing;
+    std::unique_ptr<PackageEditing::PackagePresenter> presenter;
     QWidget *parent;
     QStatusBar *statusBar;
     QMenu *openInMenu;

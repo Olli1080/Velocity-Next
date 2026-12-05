@@ -146,6 +146,10 @@ add_library(velocity_core STATIC
   core/device/DriveContent.cpp
   core/device/FatxPaths.cpp
   core/device/FolderHistory.cpp
+  core/package/PackageContent.cpp
+  core/package/PackagePresenter.cpp
+  core/package/PackageSummary.cpp
+  core/package/TextDecoding.cpp
   core/profile/Achievements.cpp
   core/profile/AchievementsPresenter.cpp
   core/profile/AvatarAwards.cpp

@@ -1,7 +1,7 @@
 # Model-View-Presenter for the Velocity GUI
 
-Status: steps 1 and 2 (the profile editor) and the device viewer half of step 3
-are done; the package viewer (3b) is next.
+Status: steps 1 to 3 (the profile editor, the device viewer and the package
+viewer) are done; step 4 is next.
 
 ## Why
 
@@ -118,7 +118,18 @@ amount of clicking through the dialog had pointed at.
    and the privileged helper, the transfer, property, backup/restore,
    partition and security dialogs, drag and drop, "Open"/"Open As" and the
    navigation tree's widgets.
-   **Package viewer (3b).** Next.
+   **Package viewer (3b).** Done. `core/package/`: `PackageContent` (the
+   listing as a tree with package paths, what to extract for a selection or
+   the whole package, the title IDs of a profile's GPDs), `PackageSummary`
+   (the header fields, hex IDs) and `TextDecoding` (byte order marks, UTF-8
+   or Latin-1, shared by the text and XML viewers). `PackagePresenter` shows
+   the header and the tree through `IPackageView` and rehashes and resigns,
+   removes and renames; after anything that changes the package the view
+   asks it to reload, so the tree and the listing never go stale. The tests
+   build real STFS packages (`tests/velocity/stfs_fixture`). Still in
+   `PackageViewer`: extract, inject and replace (progress dialogs), opening
+   files, the "Open In" menu and the metadata, properties and STFS tools
+   dialogs.
 4. Game adder and metadata, where real logic lives. Pure display dialogs
    (certificate, licensing data, …) are not worth migrating.
 
@@ -130,9 +141,10 @@ Each step lands on its own and leaves the app working.
   the achievement tab treats `0` that way. The pilot keeps both rules; the
   origin of the constant is unknown.
 - `IProfileView` asks for the keyvault and the GPD save path itself
-  (`keyVaultPath`, `askGpdSavePath`). The device viewer's file dialogs all
-  belong to transfers that stayed in the view, so it needed none; the package
-  viewer may, and then an `IFileDialogs` next to `IUserPrompt` may be worth it.
+  (`keyVaultPath`, `askGpdSavePath`), and so does `IPackageView`
+  (`keyVaultPath`). The other file dialogs of both viewers belong to
+  transfers that stayed in the view; an `IFileDialogs` next to `IUserPrompt`
+  is only worth it once a presenter needs more than these.
 - Escape closes a `QDialog` through `reject()`, which skips `closeEvent`.
   The profile editor runs as an MDI subwindow, where that doesn't come up,
   but the device viewer should save explicitly instead of relying on

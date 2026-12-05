@@ -258,6 +258,39 @@
   runtime, and `BUILD.md` documents the option and the Linux runtime
   requirement.
 
+### 📦 Package Viewer
+
+- The header, the file tree, rehash and resign, remove and rename run in
+  `PackagePresenter` (`velocity_core`, see `docs/MVP.md`), tested against real
+  STFS packages. The tree keeps what was expanded and selected when it is
+  reloaded. Fixed on the way:
+  - A profile's GPDs are offered in "Open In" again. Their names were
+    compared with `".Gpd"` appended to an upper-case name, which never
+    matched.
+  - The game adder no longer adds the whole file list a second (and third)
+    time when it finishes.
+  - Cancelling the folder dialog of "Extract All" no longer extracts into the
+    root of the drive.
+  - "Extract All" no longer extracts files that were removed or renamed in
+    the meantime; the listing it used was only read when the viewer opened.
+  - "Extract Selected" also takes folders, with their files in folders named
+    after them.
+  - Opening an image, text, XML, archive or avatar asset (STRB) that can't be
+    read shows an error instead of letting the exception end the app, and
+    the temporary copy is removed in every case.
+  - "Replace File" no longer reports success after it failed, and the row
+    shows the new size afterwards.
+  - Text and XML files without a byte order mark are only read as Latin-1
+    when they aren't valid UTF-8, not whenever they contain U+FFFD.
+  - LIVE and PIRS packages can be rehashed again, for consoles that don't
+    check signatures (RGH, JTAG) but still check the hash chain of an edited
+    package. The viewer asks first, because the rehash invalidates
+    Microsoft's signature, and uses `RebuildHashes`; `StfsPackage::Rehash`
+    keeps refusing them, so no other caller loses the signature by accident.
+    Since that refusal the button only showed an error.
+  - The magic is shown as "CON" instead of "CON " and the profile and device
+    IDs only take hex digits ("0x" was read as a zero byte).
+
 ### 🗂️ Device Viewer
 
 - The used/free space chart of the device viewer and the partition dialog is a
