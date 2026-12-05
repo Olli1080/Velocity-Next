@@ -23,3 +23,6 @@
 
 # vcpkg overlay ports: patches and the configure script must keep LF endings
 vcpkg-overlay-ports/** text eol=lf
+
+# Code page grids for the text viewer (tools/codepage_grid.py)
+*.bin binary

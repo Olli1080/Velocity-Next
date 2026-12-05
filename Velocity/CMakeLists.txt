@@ -1,17 +1,3 @@
-# TextEncoding module sources
-set(TEXT_ENCODING_SOURCES
-  TextEncoding/TextDecoder.cpp
-  TextEncoding/EncodingDetector.cpp
-  TextEncoding/ShiftJIS/CP932Decoder.cpp
-  TextEncoding/ShiftJIS/CP932Mapping.cpp
-  TextEncoding/GBK/CP936Decoder.cpp
-  TextEncoding/GBK/CP936Mapping.cpp
-  TextEncoding/Big5/CP950Decoder.cpp
-  TextEncoding/Big5/CP950Mapping.cpp
-  TextEncoding/EUCKR/CP949Decoder.cpp
-  TextEncoding/EUCKR/CP949Mapping.cpp
-)
-
 set(SOURCES
   about.cpp
   achievementcreationwizard.cpp
@@ -82,7 +68,6 @@ set(SOURCES
   xmldialog.cpp
   archiveviewer.cpp
   ytgrdialog.cpp
-  ${TEXT_ENCODING_SOURCES}
 )
 
 set(UI_FORMS
@@ -168,6 +153,8 @@ add_library(velocity_core STATIC
   core/profile/ProfileSession.cpp
   core/profile/ProfileTitles.cpp
   core/profile/Regions.cpp
+  core/text/CodePageDecoder.cpp
+  core/text/EncodingDetector.cpp
 )
 target_include_directories(velocity_core PUBLIC ${CMAKE_CURRENT_LIST_DIR}/core)
 target_link_libraries(velocity_core
@@ -178,6 +165,19 @@ target_link_libraries(velocity_core
     velocity_compiler_flags
 )
 set_target_properties(velocity_core PROPERTIES FOLDER "Libraries")
+
+# Double-byte grids of the code pages CodePageDecoder reads (built by
+# tools/codepage_grid.py). On a static library Qt links the resource object
+# into every target that uses velocity_core.
+qt_add_resources(velocity_core velocity_codepages
+  PREFIX /codepages
+  BASE core/text/codepages
+  FILES
+    core/text/codepages/cp932.bin
+    core/text/codepages/cp936.bin
+    core/text/codepages/cp949.bin
+    core/text/codepages/cp950.bin
+)
 
 # Platform-specific executable properties
 if(APPLE)

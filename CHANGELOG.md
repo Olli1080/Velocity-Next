@@ -128,6 +128,16 @@
   Valgrind's Memcheck over the tests in a WSL distribution of the checkout,
   and the one unexplained 60 s hang of `AvatarAwards.UnlockOnlineSetsTheTimes`:
   what was ruled out and what to save if a test hangs again.
+- The text viewer's code pages (Shift-JIS/CP932, GBK/CP936, UHC/CP949,
+  Big5/CP950) no longer come from 64,000 lines of generated C++ tables and
+  four copies of the same decoder: one `CodePageDecoder` reads each code
+  page's double-byte pairs from a 34–48 KB grid in a Qt resource
+  (`Velocity/core/text/codepages`, built from the Unicode.org mapping files
+  by `tools/codepage_grid.py`). The unused encoding side, the reverse lookup
+  caches and the dead detection helpers are gone. Decoding is unchanged:
+  every one- and two-byte input and 80,000 random buffers decode the same
+  as before. The module now lives in `velocity_core` (`core/text`), with
+  tests in `velocity_tests`.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.

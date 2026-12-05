@@ -1,6 +1,6 @@
 #include "textdialog.h"
 #include "ui_textdialog.h"
-#include "TextEncoding/EncodingDetector.h"
+#include "text/EncodingDetector.h"
 #include <QStringDecoder>
 
 TextDialog::TextDialog(const QString &textContent, const QString &fileName, QWidget *parent) :

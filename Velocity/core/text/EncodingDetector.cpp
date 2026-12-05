@@ -1,8 +1,5 @@
-#include "EncodingDetector.h"
-#include "ShiftJIS/CP932Decoder.h"
-#include "GBK/CP936Decoder.h"
-#include "Big5/CP950Decoder.h"
-#include "EUCKR/CP949Decoder.h"
+#include "text/EncodingDetector.h"
+
 #include <algorithm>
 
 namespace Velocity::TextEncoding {
@@ -121,16 +118,16 @@ EncodingDetector::Encoding EncodingDetector::detect(const QByteArray& data) {
     return Encoding::Latin1;
 }
 
-std::unique_ptr<TextDecoder> EncodingDetector::createDecoder(Encoding encoding) {
+std::unique_ptr<CodePageDecoder> EncodingDetector::createDecoder(Encoding encoding) {
     switch (encoding) {
         case Encoding::CP932:
-            return std::make_unique<CP932Decoder>();
+            return std::make_unique<CodePageDecoder>(CodePage::Cp932);
         case Encoding::CP936:
-            return std::make_unique<CP936Decoder>();
+            return std::make_unique<CodePageDecoder>(CodePage::Cp936);
         case Encoding::CP950:
-            return std::make_unique<CP950Decoder>();
+            return std::make_unique<CodePageDecoder>(CodePage::Cp950);
         case Encoding::CP949:
-            return std::make_unique<CP949Decoder>();
+            return std::make_unique<CodePageDecoder>(CodePage::Cp949);
         
         default:
             return nullptr;
@@ -151,27 +148,6 @@ QString EncodingDetector::encodingName(Encoding encoding) {
         case Encoding::Latin1:    return "ISO-8859-1 (Latin-1)";
         case Encoding::Unknown:   return "Unknown";
         default:                  return "Unknown";
-    }
-}
-
-bool EncodingDetector::isSupported(Encoding encoding) {
-    switch (encoding) {
-        case Encoding::UTF8:
-        case Encoding::UTF16LE:
-        case Encoding::UTF16BE:
-        case Encoding::Latin1:
-        case Encoding::CP932:
-        case Encoding::CP936:
-        case Encoding::CP950:
-        case Encoding::CP949:
-            return true;
-        
-        // Not yet implemented:
-        case Encoding::UTF32LE:
-        case Encoding::UTF32BE:
-        case Encoding::Unknown:
-        default:
-            return false;
     }
 }
 
@@ -218,102 +194,6 @@ bool EncodingDetector::isLikelyUTF16LE(const QByteArray& data) {
     
     // UTF-16LE: >40% of odd-indexed bytes are null AND <10% of even-indexed bytes are null
     return (oddNullCount > 20) && (evenNullCount < 5);
-}
-
-// Legacy Encoding Detection
-
-bool EncodingDetector::isLikelyCP932(const QByteArray& data) {
-    const int scanSize = std::min<int>(data.size(), kMaxScanBytes);
-    int leadByteCount = 0;
-    int highByteCount = 0;
-    
-    for (int i = 0; i < scanSize; ++i) {
-        const quint8 byte = static_cast<quint8>(data[i]);
-        
-        if (byte >= 0x80) {
-            ++highByteCount;
-            
-            // CP932 lead byte ranges: 0x81-0x9F, 0xE0-0xEF, 0xFA-0xFC
-            if ((byte >= 0x81 && byte <= 0x9F) ||
-                (byte >= 0xE0 && byte <= 0xEF) ||
-                (byte >= 0xFA && byte <= 0xFC)) {
-                ++leadByteCount;
-            }
-        }
-    }
-    
-    // Heuristic: If >10% of high bytes are CP932 lead bytes, likely CP932
-    return highByteCount > 0 &&
-           (leadByteCount * 100 / highByteCount) > 10;
-}
-
-bool EncodingDetector::isLikelyCP936(const QByteArray& data) {
-    const int scanSize = std::min<int>(data.size(), kMaxScanBytes);
-    int leadByteCount = 0;
-    int highByteCount = 0;
-    
-    for (int i = 0; i < scanSize; ++i) {
-        const quint8 byte = static_cast<quint8>(data[i]);
-        
-        if (byte >= 0x80) {
-            ++highByteCount;
-            
-            // GBK/CP936 lead byte range: 0x81-0xFE
-            if (byte >= 0x81 && byte <= 0xFE) {
-                ++leadByteCount;
-            }
-        }
-    }
-    
-    // Heuristic: If >15% of high bytes are GBK lead bytes, likely CP936
-    return highByteCount > 0 &&
-           (leadByteCount * 100 / highByteCount) > 15;
-}
-
-bool EncodingDetector::isLikelyCP950(const QByteArray& data) {
-    const int scanSize = std::min<int>(data.size(), kMaxScanBytes);
-    int leadByteCount = 0;
-    int highByteCount = 0;
-    
-    for (int i = 0; i < scanSize; ++i) {
-        const quint8 byte = static_cast<quint8>(data[i]);
-        
-        if (byte >= 0x80) {
-            ++highByteCount;
-            
-            // Big5/CP950 lead byte ranges: 0xA1-0xF9 (similar to GBK but different trails)
-            if (byte >= 0xA1 && byte <= 0xF9) {
-                ++leadByteCount;
-            }
-        }
-    }
-    
-    // Heuristic: If >15% of high bytes are Big5 lead bytes, likely CP950
-    return highByteCount > 0 &&
-           (leadByteCount * 100 / highByteCount) > 15;
-}
-
-bool EncodingDetector::isLikelyCP949(const QByteArray& data) {
-    const int scanSize = std::min<int>(data.size(), kMaxScanBytes);
-    int leadByteCount = 0;
-    int highByteCount = 0;
-    
-    for (int i = 0; i < scanSize; ++i) {
-        const quint8 byte = static_cast<quint8>(data[i]);
-        
-        if (byte >= 0x80) {
-            ++highByteCount;
-            
-            // EUC-KR/CP949 lead byte range: 0xA1-0xFE
-            if (byte >= 0xA1 && byte <= 0xFE) {
-                ++leadByteCount;
-            }
-        }
-    }
-    
-    // Heuristic: If >15% of high bytes are CP949 lead bytes, likely CP949
-    return highByteCount > 0 &&
-           (leadByteCount * 100 / highByteCount) > 15;
 }
 
 } // namespace Velocity::TextEncoding

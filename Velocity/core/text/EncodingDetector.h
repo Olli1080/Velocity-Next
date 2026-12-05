@@ -1,6 +1,7 @@
 #pragma once
 
-#include "TextDecoder.h"
+#include "text/CodePageDecoder.h"
+
 #include <QString>
 #include <QByteArray>
 #include <memory>
@@ -42,11 +43,12 @@ public:
     static Encoding detect(const QByteArray& data);
     
     /**
-     * @brief Create decoder for detected encoding
+     * @brief Create decoder for one of the double-byte code pages
      * @param encoding Detected encoding type
-     * @return Smart pointer to decoder (nullptr if unsupported)
+     * @return Decoder for CP932/936/949/950, nullptr for the encodings Qt
+     *         decodes itself (UTF-8/16, Latin-1) and for Unknown
      */
-    static std::unique_ptr<TextDecoder> createDecoder(Encoding encoding);
+    static std::unique_ptr<CodePageDecoder> createDecoder(Encoding encoding);
     
     /**
      * @brief Get human-readable name for encoding
@@ -55,13 +57,6 @@ public:
      */
     static QString encodingName(Encoding encoding);
     
-    /**
-     * @brief Check if encoding is currently supported
-     * @param encoding Encoding type to check
-     * @return true if decoder implementation exists
-     */
-    static bool isSupported(Encoding encoding);
-
 private:
     static constexpr int kMaxScanBytes = 8192;
     
@@ -69,10 +64,6 @@ private:
     static bool hasUTF16LEBOM(const QByteArray& data);
     static bool hasUTF16BEBOM(const QByteArray& data);
     static bool isLikelyUTF16LE(const QByteArray& data);
-    static bool isLikelyCP932(const QByteArray& data);
-    static bool isLikelyCP936(const QByteArray& data);
-    static bool isLikelyCP950(const QByteArray& data);
-    static bool isLikelyCP949(const QByteArray& data);
 };
 
 } // namespace Velocity::TextEncoding
