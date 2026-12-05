@@ -85,6 +85,20 @@
   which wrote past the end of an empty vector it had only `reserve`d, is
   removed.
   `StfsPackage::SplitString` uses `std::views::split`.
+- The build matrix builds with Qt 6.12.0 and Qt Multimedia again (it still
+  installed Qt 6.8.0, which the minimum version and `VELOCITY_VIDEO=ON` in the
+  release presets reject). On Windows Qt comes from the same aqtinstall commit
+  as the sideload. The matrix runs on every push to `master` and on pull
+  requests, runs `ctest` on all four platforms, and uploads one archive per
+  platform with `velocity-device-helper`, `COPYING` and `NOTICE`. The release
+  is a job of the matrix that runs for `v*` tags: `release.yml` uploaded every
+  file of the package folders as its own release asset, and the two Windows
+  packages collided. The manual single-platform workflows for MSVC, MinGW and
+  macOS, which still used Qt 6.8.0, are removed, and nothing installs the
+  unused `qtnetworkauth` any more.
+- On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
+  tarball finds `libXboxInternals.so` next to the executable instead of only
+  in the build machine's XboxInternals directory.
 
 ### 🗜️ Archive viewer
 

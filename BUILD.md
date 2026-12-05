@@ -39,24 +39,31 @@ cmake --build --preset [chosen-preset]
 
 ## Automated Builds (GitHub Actions)
 
-Prefer not to build locally? Every workflow can be run manually from the
-Actions tab (they are `workflow_dispatch`), and a `v*` tag triggers the full
-matrix build followed by a release.
+Prefer not to build locally? `build-matrix.yml` builds, tests and packages
+every platform on each push to `master`, on pull requests and on `v*` tags,
+and can be run manually from the Actions tab (`workflow_dispatch`).
 
 ### Available Workflows
 
-- **Windows (MinGW)** - Produces portable .zip with Qt dependencies bundled
-- **Linux** - Ubuntu build with AppImage support (planned)
-- **macOS** - .app bundle and DMG installer
+- **Build (Matrix)** (`build-matrix.yml`) - Windows MSVC, Windows MinGW, macOS
+  and Linux with Qt 6.12.0; runs `ctest` on each and uploads one package per
+  platform:
+  - `Velocity-Next-Windows-MSVC.zip`, `Velocity-Next-Windows-MinGW.zip` -
+    portable, with Qt (including the Multimedia backend) bundled
+  - `Velocity-Next-macOS.dmg` - .app bundle
+  - `Velocity-Next-Linux.tar.gz` - without Qt (see below)
+- **Build Linux** (`build-linux.yml`) - manual Linux-only build and tarball
+- **Sanitizers** (`sanitizers.yml`) - ASan/UBSan test run and libFuzzer smoke
+  runs on Linux, on every push to `master` and on pull requests
 
 ### Triggering Builds
 
 1. **Fork the repository** on GitHub
 2. **Enable Actions** in your fork (Settings → Actions → General)
 3. **Manual builds**: Go to Actions tab → Select workflow → "Run workflow"
-4. **Automated releases**: Push a version tag (e.g., `v0.3.0`); `build-matrix.yml`
-   builds every platform and `release.yml` publishes the artifacts under the tag
-   derived from `project(VelocityNext VERSION ...)`
+4. **Automated releases**: Push a version tag (e.g., `v0.3.0`); after all four
+   matrix builds succeed, the matrix's release job publishes the packages as a
+   GitHub release named after the tag
 
 ### Downloading Pre-built Releases
 

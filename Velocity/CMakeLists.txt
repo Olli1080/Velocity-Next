@@ -363,7 +363,12 @@ if(APPLE)
   set_target_properties(VelocityNext PROPERTIES
     INSTALL_RPATH "@executable_path/../Frameworks;@executable_path/../../lib")
 elseif(UNIX)
+  # BUILD_RPATH: VelocityNext_runtime copies libXboxInternals.so next to the
+  # executable, and the release tarball ships exactly that folder. Without
+  # $ORIGIN the build-tree binary only knows the absolute path of the build's
+  # XboxInternals directory, which doesn't exist on the user's machine.
   set_target_properties(VelocityNext PROPERTIES
+    BUILD_RPATH "$ORIGIN"
     INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 endif()
 

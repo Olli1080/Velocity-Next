@@ -1,13 +1,29 @@
 name: Build (Matrix)
 
+# Builds, tests and packages every platform on master, on pull requests and on
+# version tags. A v* tag also publishes the packages as a GitHub release (the
+# release job at the bottom).
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [master]
+    tags: ['v*']
+  pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 env:
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-cache
+  QT_VERSION: '6.12.0'
+  # aqtinstall 3.3.0 cannot read the Qt 6.11+ Windows repository layout. Same
+  # pin as QT_SIDELOAD_AQT_SPEC in cmake/SideloadQt.cmake; switch both to a
+  # release once one contains the fix.
+  AQT_SOURCE_WINDOWS: 'aqtinstall @ git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
 
 jobs:
   build:
@@ -15,21 +31,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            compiler: mingw
-            name: Windows (MinGW)
-          - os: windows-latest
+          - name: Windows (MSVC)
+            os: windows-latest
             compiler: msvc
-            name: Windows (MSVC)
-          - os: macos-latest
+            preset: windows-msvc-release
+            qt_host: windows
+            qt_arch: win64_msvc2022_64
+            package: Velocity-Next-Windows-MSVC.zip
+          - name: Windows (MinGW)
+            os: windows-latest
+            compiler: mingw
+            preset: windows-mingw-release
+            qt_host: windows
+            qt_arch: win64_mingw
+            qt_tools: tools_mingw1310
+            package: Velocity-Next-Windows-MinGW.zip
+          - name: macOS
+            os: macos-latest
             compiler: clang
-            name: macOS
-          - os: ubuntu-24.04
+            preset: macos-release
+            qt_host: mac
+            qt_arch: clang_64
+            package: Velocity-Next-macOS.dmg
+          - name: Linux
+            os: ubuntu-24.04
             compiler: gcc
-            name: Linux
+            preset: linux-release
+            qt_host: linux
+            package: Velocity-Next-Linux.tar.gz
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.name }}
-    
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -50,227 +82,123 @@ jobs:
           restore-keys: |
             vcpkg-${{ matrix.os }}-${{ matrix.compiler }}-${{ env.VCPKG_SUBMODULE_SHA }}-
 
-      # Windows MinGW setup
-      - name: Install Qt (Windows MinGW)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
-        uses: jurplel/install-qt-action@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          version: '6.8.0'
-          host: 'windows'
-          target: 'desktop'
-          arch: 'win64_mingw'
-          modules: 'qtnetworkauth'
-          cache: true
-          tools: 'tools_mingw1310,qt.tools.win64_mingw1310'
-          add-tools-to-path: true
-      
-      - name: Setup MinGW environment
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
-        id: mingw-setup
-        run: |
-          $qtRoot = "$env:QT_ROOT_DIR"
-          $mingwPath = $null
-          
-          # Priority 1: Qt's bin directory
-          $qtBinPath = Join-Path $qtRoot "bin"
-          if (Test-Path (Join-Path $qtBinPath "g++.exe")) {
-            $mingwPath = $qtBinPath
-            echo "✅ Found MinGW in Qt bin"
-          }
-          
-          # Priority 2: Tools directory
-          if (-not $mingwPath) {
-            $toolsRoot = (Get-Item $qtRoot).Parent.Parent.FullName
-            $toolsPath = Join-Path $toolsRoot "Tools"
-            if (Test-Path $toolsPath) {
-              $mingwDir = Get-ChildItem $toolsPath -Directory -Filter "mingw*" | 
-                         Sort-Object Name -Descending | 
-                         Select-Object -First 1
-              if ($mingwDir) {
-                $mingwBinPath = Join-Path $mingwDir.FullName "bin"
-                if (Test-Path (Join-Path $mingwBinPath "g++.exe")) {
-                  $mingwPath = $mingwBinPath
-                  echo "✅ Found MinGW in Tools ($($mingwDir.Name))"
-                }
-              }
-            }
-          }
-          
-          # Do NOT use system MinGW - causes linking errors with Qt
-          if (-not $mingwPath) {
-            echo "❌ ERROR: Qt's MinGW not found (required for ABI compatibility)"
-            exit 1
-          }
-          
-          $gccPath = Join-Path $mingwPath "gcc.exe"
-          $gxxPath = Join-Path $mingwPath "g++.exe"
-          
-          if (-not (Test-Path $gccPath) -or -not (Test-Path $gxxPath)) {
-            echo "❌ ERROR: Compilers not found at $mingwPath"
-            exit 1
-          }
-          
-          echo "✅ Using Qt's MinGW: $mingwPath"
-          
-          echo "mingw-path=$mingwPath" >> $env:GITHUB_OUTPUT
-          echo "c-compiler=$gccPath" >> $env:GITHUB_OUTPUT
-          echo "cxx-compiler=$gxxPath" >> $env:GITHUB_OUTPUT
-          
-          & $gxxPath --version
-        shell: pwsh
-      
-      # Windows MSVC setup
+          python-version: '3.13'
+
       - name: Setup MSVC Developer Environment
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
+        if: matrix.compiler == 'msvc'
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      
-      - name: Install Qt (Windows MSVC)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
+
+      - name: Install Qt
         uses: jurplel/install-qt-action@v4
         with:
-          version: '6.8.0'
-          host: 'windows'
-          target: 'desktop'
-          arch: 'win64_msvc2022_64'
-          modules: 'qtnetworkauth'
+          setup-python: false
+          aqtsource: ${{ runner.os == 'Windows' && env.AQT_SOURCE_WINDOWS || '' }}
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          target: desktop
+          arch: ${{ matrix.qt_arch }}
+          modules: qtmultimedia
+          tools: ${{ matrix.qt_tools }}
           cache: true
-      
-      # macOS setup
-      - name: Install Qt (macOS)
-        if: matrix.os == 'macos-latest'
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          host: 'mac'
-          target: 'desktop'
-          arch: 'clang_64'
-          modules: 'qtnetworkauth'
-          cache: true
-      
-      # Linux setup
-      - name: Install Qt (Linux)
-        if: matrix.os == 'ubuntu-24.04'
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.8.0'
-          host: 'linux'
-          target: 'desktop'
-          modules: 'qtnetworkauth'
-          cache: true
-      
+
       - name: Install dependencies (Linux)
-        if: matrix.os == 'ubuntu-24.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxcb-cursor0 libgl1-mesa-dev
-      
-      # Configure step
-      - name: Configure CMake (Windows MinGW)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
+
+      # Qt's MinGW build only links with the MinGW it was built with, not with
+      # the one preinstalled on the runner: put Qt's first on PATH for every
+      # later step (vcpkg, CMake, ctest, windeployqt).
+      - name: Use Qt's MinGW toolchain
+        if: matrix.compiler == 'mingw'
+        shell: pwsh
         run: |
-          $env:PATH = "${{ steps.mingw-setup.outputs.mingw-path }};$env:PATH"
-          cmake --preset windows-mingw-release `
-            -DCMAKE_C_COMPILER="${{ steps.mingw-setup.outputs.c-compiler }}" `
-            -DCMAKE_CXX_COMPILER="${{ steps.mingw-setup.outputs.cxx-compiler }}" `
-            -DVELOCITY_SIDELOAD_QT=OFF `
-            -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
+          $tools = Join-Path (Get-Item $env:QT_ROOT_DIR).Parent.Parent.FullName 'Tools'
+          $mingw = Get-ChildItem $tools -Directory -Filter 'mingw*' | Sort-Object Name -Descending | Select-Object -First 1
+          $bin = if ($mingw) { Join-Path $mingw.FullName 'bin' }
+          if (-not $bin -or -not (Test-Path (Join-Path $bin 'g++.exe'))) {
+            throw "Qt's MinGW toolchain was not found under $tools"
+          }
+          $bin >> $env:GITHUB_PATH
+          "CC=$((Join-Path $bin 'gcc.exe') -replace '\\', '/')" >> $env:GITHUB_ENV
+          "CXX=$((Join-Path $bin 'g++.exe') -replace '\\', '/')" >> $env:GITHUB_ENV
+          & (Join-Path $bin 'g++.exe') --version
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DVELOCITY_SIDELOAD_QT=OFF "-DCMAKE_PREFIX_PATH=${{ env.QT_ROOT_DIR }}"
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }} -j 4
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
         shell: pwsh
-      
-      - name: Configure CMake (Windows MSVC)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
-        run: cmake --preset windows-msvc-release -DVELOCITY_SIDELOAD_QT=OFF -DCMAKE_PREFIX_PATH="$env:QT_ROOT_DIR"
-        shell: pwsh
-      
-      - name: Configure CMake (macOS)
-        if: matrix.os == 'macos-latest'
-        run: cmake --preset macos-release -DVELOCITY_SIDELOAD_QT=OFF -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-      
-      - name: Configure CMake (Linux)
-        if: matrix.os == 'ubuntu-24.04'
-        run: cmake --preset linux-release -DVELOCITY_SIDELOAD_QT=OFF -DCMAKE_PREFIX_PATH="$QT_ROOT_DIR"
-      
-      # Build step
-      - name: Build (Windows MinGW)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
         run: |
-          $env:PATH = "${{ steps.mingw-setup.outputs.mingw-path }};$env:PATH"
-          cmake --build --preset windows-mingw-release
-        shell: pwsh
-      
-      - name: Build (Windows MSVC)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
-        run: cmake --build --preset windows-msvc-release
-        shell: pwsh
-      
-      - name: Build (macOS)
-        if: matrix.os == 'macos-latest'
-        run: cmake --build --preset macos-release
-      
-      - name: Build (Linux)
-        if: matrix.os == 'ubuntu-24.04'
-        run: cmake --build --preset linux-release
-      
-      # Package step
-      - name: Package (Windows MinGW)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
-        run: |
-          mkdir release-mingw
-          cp out/build/windows-mingw-release/VelocityNext/VelocityNext.exe release-mingw/
-          cp out/build/windows-mingw-release/XboxInternals/libXboxInternals.dll release-mingw/
-          windeployqt release-mingw/VelocityNext.exe
-        shell: pwsh
-      
-      - name: Package (Windows MSVC)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
-        run: |
-          mkdir release-msvc
-          cp out/build/windows-msvc-release/VelocityNext/VelocityNext.exe release-msvc/
-          cp out/build/windows-msvc-release/XboxInternals/XboxInternals.dll release-msvc/
-          windeployqt release-msvc/VelocityNext.exe
-        shell: pwsh
-      
+          $build = 'out/build/${{ matrix.preset }}/VelocityNext'
+          New-Item -ItemType Directory release | Out-Null
+          Copy-Item "$build/VelocityNext.exe", "$build/velocity-device-helper.exe", "$build/*XboxInternals.dll", COPYING, NOTICE release/
+          windeployqt release/VelocityNext.exe
+          if (-not (Get-ChildItem release -Recurse -Filter ffmpegmediaplugin.dll)) {
+            throw 'The Qt Multimedia backend is missing from the Windows package'
+          }
+          Compress-Archive -Path release/* -DestinationPath ${{ matrix.package }}
+
       - name: Package (macOS)
-        if: matrix.os == 'macos-latest'
+        if: runner.os == 'macOS'
         run: |
-          mkdir -p release-macos
-          cp -r out/build/macos-release/VelocityNext/VelocityNext.app release-macos/
-          macdeployqt release-macos/VelocityNext.app -dmg
-          mv release-macos/VelocityNext.dmg release-macos/Velocity-Next.dmg
-      
+          mkdir release
+          cp -R out/build/macos-release/VelocityNext/VelocityNext.app release/
+          # The build already copies the helper into Contents/MacOS.
+          test -f release/VelocityNext.app/Contents/MacOS/velocity-device-helper
+          macdeployqt release/VelocityNext.app -dmg
+          mv release/VelocityNext.dmg ${{ matrix.package }}
+
+      # The tarball does not bundle Qt (see BUILD.md). VelocityNext finds
+      # libXboxInternals.so next to itself through its $ORIGIN RPATH.
       - name: Package (Linux)
-        if: matrix.os == 'ubuntu-24.04'
+        if: runner.os == 'Linux'
         run: |
-          mkdir -p release-linux
-          cp out/build/linux-release/VelocityNext/VelocityNext release-linux/
-          cp out/build/linux-release/XboxInternals/libXboxInternals.so release-linux/
-      
-      # Upload artifacts
-      - name: Upload artifact (Windows MinGW)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'mingw'
+          build=out/build/linux-release/VelocityNext
+          mkdir release
+          cp "$build/VelocityNext" "$build/velocity-device-helper" "$build/libXboxInternals.so" COPYING NOTICE release/
+          readelf -d release/VelocityNext | grep -E 'R(UN)?PATH' | grep -q '\$ORIGIN' \
+            || { echo "::error::VelocityNext has no \$ORIGIN RPATH"; exit 1; }
+          tar -czf ${{ matrix.package }} -C release .
+
+      - name: Upload package
         uses: actions/upload-artifact@v6
         with:
-          name: Velocity-Next-Windows-MinGW
-          path: release-mingw/
-      
-      - name: Upload artifact (Windows MSVC)
-        if: matrix.os == 'windows-latest' && matrix.compiler == 'msvc'
-        uses: actions/upload-artifact@v6
+          name: ${{ matrix.package }}
+          path: ${{ matrix.package }}
+          if-no-files-found: error
+
+  release:
+    name: GitHub release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v7
         with:
-          name: Velocity-Next-Windows-MSVC
-          path: release-msvc/
-      
-      - name: Upload artifact (macOS)
-        if: matrix.os == 'macos-latest'
-        uses: actions/upload-artifact@v6
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v3
         with:
-          name: Velocity-Next-macOS
-          path: release-macos/Velocity-Next.dmg
-      
-      - name: Upload artifact (Linux)
-        if: matrix.os == 'ubuntu-24.04'
-        uses: actions/upload-artifact@v6
-        with:
-          name: Velocity-Next-Linux
-          path: release-linux/
+          name: ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          files: dist/*
+          fail_on_unmatched_files: true

@@ -47,7 +47,7 @@ jobs:
           version: '6.12.0'
           host: 'linux'
           target: 'desktop'
-          modules: 'qtnetworkauth qtmultimedia'
+          modules: 'qtmultimedia'
           cache: true
 
       - name: Configure
@@ -103,7 +103,7 @@ jobs:
           version: '6.12.0'
           host: 'linux'
           target: 'desktop'
-          modules: 'qtnetworkauth qtmultimedia'
+          modules: 'qtmultimedia'
           cache: true
 
       - name: Configure

@@ -47,7 +47,7 @@ jobs:
           version: '6.12.0'
           host: 'linux'
           target: 'desktop'
-          modules: 'qtnetworkauth qtmultimedia'
+          modules: 'qtmultimedia'
           cache: true
       
       - name: Configure CMake
@@ -63,6 +63,7 @@ jobs:
         run: |
           mkdir release-linux
           cp out/build/linux-release/VelocityNext/VelocityNext release-linux/
+          cp out/build/linux-release/VelocityNext/velocity-device-helper release-linux/
           cp out/build/linux-release/XboxInternals/libXboxInternals.so release-linux/
           cd release-linux
           tar -czf ../Velocity-Next-Linux.tar.gz *
