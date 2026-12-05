@@ -5,6 +5,8 @@
 
 #include <gtest/gtest.h>
 
+using namespace XboxInternals;
+
 using namespace VelocityTest;
 
 TEST(FatxImage, OpensWithOneContentPartition)

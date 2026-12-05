@@ -29,6 +29,9 @@
 #include <unistd.h>
 #endif
 
+namespace XboxInternals
+{
+
 #ifdef __linux__
 #define SECTOR_SIZE BLKSSZGET
 #elif __APPLE__
@@ -613,4 +616,4 @@ void DeviceIO::Flush()
 #endif
 }
 
-
+} // namespace XboxInternals

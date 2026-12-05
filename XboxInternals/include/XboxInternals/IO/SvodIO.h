@@ -6,6 +6,9 @@
 #include "../Stfs/XContentHeader.h"
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT SvodIO : public BaseIO
 {
 public:
@@ -40,3 +43,5 @@ private:
     u64 pos;
     u32 offset;
 };
+
+} // namespace XboxInternals

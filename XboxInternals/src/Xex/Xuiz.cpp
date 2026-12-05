@@ -3,6 +3,9 @@
 
 #include <memory>
 
+namespace XboxInternals
+{
+
 Xuiz::Xuiz(std::string filePath)
 {
     ownedIO = std::make_unique<FileIO>(filePath);
@@ -99,3 +102,5 @@ void Xuiz::Parse()
         files.push_back(entry);
     }
 }
+
+} // namespace XboxInternals

@@ -17,7 +17,7 @@ class SvodToolDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit SvodToolDialog(SVOD *svod, QWidget *parent = 0);
+    explicit SvodToolDialog(XboxInternals::SVOD *svod, QWidget *parent = 0);
     ~SvodToolDialog();
 
 private slots:
@@ -25,5 +25,5 @@ private slots:
 
 private:
     Ui::SvodToolDialog *ui;
-    SVOD *svod;
+    XboxInternals::SVOD *svod;
 };

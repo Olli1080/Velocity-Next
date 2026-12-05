@@ -7,6 +7,9 @@
 #include <iostream>
 #include <vector>
 
+namespace XboxInternals
+{
+
 struct GdfxHeader
 {
     u8 magic[0x14];   // MICROSOFT*XBOX*MEDIA
@@ -58,3 +61,5 @@ void GdfxWriteFileEntry(BaseIO *io, GdfxFileEntry *entry);
 
 // Order entries so directories come first
 int DirectoryFirstCompareGdfxEntries(const GdfxFileEntry &a, const GdfxFileEntry &b);
+
+} // namespace XboxInternals

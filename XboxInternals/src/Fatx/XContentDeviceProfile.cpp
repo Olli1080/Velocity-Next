@@ -2,6 +2,9 @@
 #include <XboxInternals/Utils.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
+namespace XboxInternals
+{
+
 XContentDeviceProfile::XContentDeviceProfile() :
     XContentDeviceItem()
 {
@@ -73,3 +76,5 @@ std::wstring XContentDeviceProfile::GetName()
 
     return gamertag;
 }
+
+} // namespace XboxInternals

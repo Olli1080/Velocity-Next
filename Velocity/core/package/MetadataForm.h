@@ -105,14 +105,14 @@ struct MetadataProblem
     QString message;
 };
 
-MetadataForm ReadMetadata(const XContentHeader &header, bool pec);
+MetadataForm ReadMetadata(const XboxInternals::XContentHeader &header, bool pec);
 
 // Checks every field and, only if all of them are valid, sets them in
 // `header` (which isn't written). Nothing to check in a PEC form.
-std::optional<MetadataProblem> ApplyMetadata(const MetadataForm &form, XContentHeader &header);
+std::optional<MetadataProblem> ApplyMetadata(const MetadataForm &form, XboxInternals::XContentHeader &header);
 
 // "1.2.300.4": major and minor up to 15, build up to 65535, revision up to 255.
-std::optional<Version> ParseVersion(const QString &text);
-QString VersionText(const Version &version);
+std::optional<XboxInternals::Version> ParseVersion(const QString &text);
+QString VersionText(const XboxInternals::Version &version);
 
 } // namespace PackageEditing

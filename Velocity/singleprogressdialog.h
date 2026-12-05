@@ -10,7 +10,7 @@
 
 #include <variant>
 
-class XContentDevice;
+namespace XboxInternals { class XContentDevice; }
 
 void UpdateProgress(void *arg, u32 cur, u32 total);
 
@@ -23,34 +23,34 @@ class SingleProgressDialog;
 // the dialog; start() runs on the calling thread.
 struct StfsReplaceJob
 {
-    StfsPackage *package;
+    XboxInternals::StfsPackage *package;
     QString pathInPackage;
     QString localFile;
 };
 
 struct StfsInjectJob
 {
-    StfsPackage *package;
+    XboxInternals::StfsPackage *package;
     QString pathInPackage;
     QString localFile;
 };
 
 struct SvodReplaceJob
 {
-    SVOD *svod;
+    XboxInternals::SVOD *svod;
     QString pathInSvod;
     QString localFile;
 };
 
 struct FatxBackupJob
 {
-    FatxDrive *drive;
+    XboxInternals::FatxDrive *drive;
     QString backupFile;
 };
 
 struct FatxRestoreJob
 {
-    FatxDrive *drive;
+    XboxInternals::FatxDrive *drive;
     QString backupFile;
 };
 
@@ -58,7 +58,7 @@ struct FatxRestoreJob
 // derived from the package header, not from the caller.
 struct DeviceCopyJob
 {
-    XContentDevice *device;
+    XboxInternals::XContentDevice *device;
     QString localFile;
 };
 

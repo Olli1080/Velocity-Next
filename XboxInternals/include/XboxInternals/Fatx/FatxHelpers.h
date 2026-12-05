@@ -6,6 +6,9 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 inline constexpr int FAT_SECTOR_SIZE = 0x200;
 
 // The start of the 512-byte sector an offset lies in, and the next sector
@@ -23,3 +26,5 @@ constexpr u64 UpToNearestSector(u64 offset)
 class XBOXINTERNALSSHARED_EXPORT FATXHelpers
 {
 };
+
+} // namespace XboxInternals

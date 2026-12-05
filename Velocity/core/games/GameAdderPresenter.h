@@ -48,16 +48,16 @@ public:
     // Nothing matches the search, so every game is shown.
     virtual void showSearchFailed(bool failed) = 0;
     // The selected game; nullopt for none or several.
-    virtual void showDetails(const std::optional<TitleEntry> &game) = 0;
+    virtual void showDetails(const std::optional<XboxInternals::TitleEntry> &game) = 0;
     virtual void setListingEnabled(bool enabled) = 0;
 
     virtual ReplaceAnswer askReplace(const QString &gameName) = 0;
-    virtual QString keyVaultPath(ConsoleType type) = 0;
+    virtual QString keyVaultPath(XboxInternals::ConsoleType type) = 0;
 
     // Downloads each game's GPD, its award GPD if it has avatar awards, and
     // its tile; reports every game once, through gameDownloaded() or
     // downloadFailed().
-    virtual void startDownloads(const std::vector<TitleEntry> &games) = 0;
+    virtual void startDownloads(const std::vector<XboxInternals::TitleEntry> &games) = 0;
     virtual void cancelDownloads() = 0;
     virtual void setBusy(bool busy) = 0;
     virtual void showProgress(int percent) = 0;
@@ -69,7 +69,7 @@ public:
 class GameAdderPresenter
 {
 public:
-    GameAdderPresenter(IGameAdderView &view, IUserPrompt &prompt, StfsPackage &profile,
+    GameAdderPresenter(IGameAdderView &view, IUserPrompt &prompt, XboxInternals::StfsPackage &profile,
             std::filesystem::path tempRoot = {});
     ~GameAdderPresenter();
 
@@ -97,23 +97,23 @@ public:
     // the games are being written.
     void cancel();
 
-    const std::vector<TitleEntry> &queued() const { return queue; }
+    const std::vector<XboxInternals::TitleEntry> &queued() const { return queue; }
 
 private:
     void show();
     void reported(u32 titleId);
     void finalize();
     void discardStaged();
-    const TitleEntry *find(const std::vector<TitleEntry> &games, u32 titleId) const;
+    const XboxInternals::TitleEntry *find(const std::vector<XboxInternals::TitleEntry> &games, u32 titleId) const;
 
     IGameAdderView &view;
     IUserPrompt &prompt;
-    StfsPackage &profile;
+    XboxInternals::StfsPackage &profile;
     std::filesystem::path tempRoot;
     std::unique_ptr<GameAdderSession> session;
 
-    std::vector<TitleEntry> available;      // by name
-    std::vector<TitleEntry> queue;          // in the order added, each batch by name
+    std::vector<XboxInternals::TitleEntry> available;      // by name
+    std::vector<XboxInternals::TitleEntry> queue;          // in the order added, each batch by name
     QString search;
     bool awardsOnly = false;
 

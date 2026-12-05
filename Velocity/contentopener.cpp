@@ -42,6 +42,8 @@
 #include <string>
 #include <vector>
 
+using namespace XboxInternals;
+
 using Type = Content::ContentType;
 
 namespace ContentOpener

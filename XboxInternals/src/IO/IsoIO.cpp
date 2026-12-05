@@ -2,6 +2,9 @@
 #include <XboxInternals/IO/IsoIO.h>
 #include <XboxInternals/Disc/ISO.h>
 
+namespace XboxInternals
+{
+
 IsoIO::IsoIO(BaseIO *isoIO, GdfxFileEntry *entry, XboxInternals::Iso::IsoImage *iso) :
     isoIO(isoIO), entry(entry), iso(iso), virtualPosition(0)
 {
@@ -85,3 +88,5 @@ void IsoIO::Close()
 {
     // Don't close the underlying ISO file
 }
+
+} // namespace XboxInternals

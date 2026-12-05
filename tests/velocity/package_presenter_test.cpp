@@ -8,6 +8,8 @@
 
 #include <fstream>
 
+using namespace XboxInternals;
+
 using namespace PackageEditing;
 using namespace VelocityTest;
 

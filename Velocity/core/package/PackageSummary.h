@@ -28,7 +28,7 @@ struct PackageSummary
     bool signedByMicrosoft = false;
 };
 
-PackageSummary ReadSummary(StfsPackage &package);
+PackageSummary ReadSummary(XboxInternals::StfsPackage &package);
 
 // Upper-case hex digits.
 std::string HexString(const u8 *bytes, size_t length);

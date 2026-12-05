@@ -14,6 +14,9 @@
 #include <string>
 #include <cstring>
 
+namespace XboxInternals
+{
+
 void StfsPackage::ReadFileListing()
 {
     fileListing.fileEntries.clear();
@@ -680,3 +683,5 @@ bool StfsPackage::MatchesFileName(const std::string &pattern, const std::string 
 
     return p == pattern.size();
 }
+
+} // namespace XboxInternals

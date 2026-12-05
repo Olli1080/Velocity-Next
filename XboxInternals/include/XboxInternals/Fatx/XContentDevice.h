@@ -14,6 +14,9 @@
 #include <XboxInternals/Utils.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT XContentDevice
 {
 public:
@@ -54,3 +57,5 @@ private:
     void GetAllContentItems(FatxFileEntry &titleFolder, std::vector<XContentDeviceItem> &itemsFound, void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
     void CleanupSharedFiles(std::vector<XContentDeviceSharedItem> *category);
 };
+
+} // namespace XboxInternals

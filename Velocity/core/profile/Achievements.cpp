@@ -6,6 +6,8 @@
 
 #include <algorithm>
 
+using namespace XboxInternals;
+
 namespace ProfileEditing
 {
 

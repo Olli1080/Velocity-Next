@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 
+namespace XboxInternals
+{
+
 namespace
 {
     // ASF GUIDs are stored little-endian in the first three fields.
@@ -124,3 +127,5 @@ bool XboxInternals::Asf::IsDrmProtected(BaseIO *io)
         return false;
     }
 }
+
+} // namespace XboxInternals

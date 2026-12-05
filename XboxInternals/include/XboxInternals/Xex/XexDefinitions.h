@@ -7,6 +7,9 @@
 #include <string>
 #include <vector>
 
+namespace XboxInternals
+{
+
 inline constexpr int XEX_HEADER_MAGIC = 0x58455832;    // 'XEX2'
 inline constexpr int XEX_HEADER_SIZE = 0x18;
 inline constexpr int XEX_OPTIONAL_HEADER_ENTRY_SIZE = 0x8;
@@ -305,3 +308,5 @@ struct XexCompressionBlock
     u32 size;
     u32 nullSize;
 };
+
+} // namespace XboxInternals

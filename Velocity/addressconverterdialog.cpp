@@ -1,6 +1,8 @@
 #include "addressconverterdialog.h"
 #include "ui_addressconverterdialog.h"
 
+using namespace XboxInternals;
+
 AddressConverterDialog::AddressConverterDialog(Xdbf *xdbf, QWidget *parent) : QDialog(parent),
     ui(new Ui::AddressConverterDialog), xdbf(xdbf)
 {

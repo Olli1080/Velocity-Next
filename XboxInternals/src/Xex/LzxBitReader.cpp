@@ -4,6 +4,9 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
+
 namespace XexLzx
 {
 
@@ -89,3 +92,5 @@ size_t BitReader::GetConsumedBytes() const
 }
 
 } // namespace XexLzx
+
+} // namespace XboxInternals

@@ -22,7 +22,7 @@ class FlashDriveConfigDataDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit FlashDriveConfigDataDialog(FlashDriveConfigurationData *configData, QStatusBar *statusBar,
+    explicit FlashDriveConfigDataDialog(XboxInternals::FlashDriveConfigurationData *configData, QStatusBar *statusBar,
             QWidget *parent = 0);
     ~FlashDriveConfigDataDialog();
 
@@ -32,5 +32,5 @@ private slots:
 private:
     Ui::FlashDriveConfigDataDialog *ui;
     QStatusBar *statusBar;
-    FlashDriveConfigurationData *configData;
+    XboxInternals::FlashDriveConfigurationData *configData;
 };

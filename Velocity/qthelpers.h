@@ -85,13 +85,13 @@ public:
 
     static bool VerifyHexStringBuffer(QString bytes);
 
-    static std::string GetKVPath(ConsoleType type, QWidget *parent = 0);
+    static std::string GetKVPath(XboxInternals::ConsoleType type, QWidget *parent = 0);
 
     // Asks for a keyvault and runs `resign` with it. Warns when nothing is
     // selected and shows an error when resigning fails, so a backend
     // exception can never escape into the Qt event loop.
     template <typename ResignFn>
-    static bool ResignWithKV(ConsoleType type, QWidget *parent, ResignFn &&resign)
+    static bool ResignWithKV(XboxInternals::ConsoleType type, QWidget *parent, ResignFn &&resign)
     {
         const std::string kvPath = GetKVPath(type, parent);
         if (kvPath.empty())
@@ -123,7 +123,7 @@ public:
         return false;
     }
 
-    static bool ParseVersionString(QString version, Version *out);
+    static bool ParseVersionString(QString version, XboxInternals::Version *out);
 
     static QString ExecutingDirectory();
 
@@ -140,7 +140,7 @@ public:
     static void CollapseAllChildren(QTreeWidgetItem *item);
 
     static void GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidgetItem &item,
-                            FileSystem fileSystem = FileSystem::STFS);
+                            XboxInternals::FileSystem fileSystem = XboxInternals::FileSystem::STFS);
 
     static void AddSubWindow(QMdiArea *mdiArea, QWidget *widget);
 

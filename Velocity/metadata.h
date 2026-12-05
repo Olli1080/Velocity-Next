@@ -34,7 +34,7 @@ class Metadata : public QDialog, private IUserPrompt, private PackageEditing::IM
     Q_OBJECT
 
 public:
-    explicit Metadata(QStatusBar *statusBar, XContentHeader *header, bool pec, QWidget *parent = 0);
+    explicit Metadata(QStatusBar *statusBar, XboxInternals::XContentHeader *header, bool pec, QWidget *parent = 0);
     ~Metadata();
 
 private:
@@ -57,7 +57,7 @@ private:
     static u32 ChosenValue(const QComboBox *combo);
 
     Ui::Metadata *ui;
-    XContentHeader *header;
+    XboxInternals::XContentHeader *header;
     QStatusBar *statusBar;
     PackageEditing::MetadataPresenter presenter;
     PackageEditing::MetadataForm shown;

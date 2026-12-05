@@ -95,6 +95,8 @@ bool QtHelpers::VerifyHexString(QString str)
 
 #include <QDebug>
 
+using namespace XboxInternals;
+
 std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
 {
     std::string kvName = ExecutingDirectory().toStdString() + "KV_";

@@ -18,8 +18,8 @@ namespace GameAdding
 // The games of the listing that are not in `played` yet, as title entries
 // for the dashboard GPD, last played at `lastPlayed`. Entries without a valid
 // title ID are left out; nullopt if the listing can't be read at all.
-std::optional<std::vector<TitleEntry>> ParseGameListing(const QByteArray &json,
-        const std::vector<TitleEntry> &played, FileTimePoint lastPlayed);
+std::optional<std::vector<XboxInternals::TitleEntry>> ParseGameListing(const QByteArray &json,
+        const std::vector<XboxInternals::TitleEntry> &played, XboxInternals::FileTimePoint lastPlayed);
 
 // "4D5307E6", as GPD names and the listing write title IDs.
 std::string TitleIdText(u32 titleId);

@@ -9,6 +9,8 @@
 #include <limits>
 #include <vector>
 
+using namespace XboxInternals;
+
 namespace PackageEditing
 {
 

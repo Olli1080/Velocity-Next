@@ -8,6 +8,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT AvatarAwardGpd : public GpdBase
 {
 public:
@@ -59,3 +62,4 @@ private:
     u16 getNextAwardIndex();
 };
 
+} // namespace XboxInternals

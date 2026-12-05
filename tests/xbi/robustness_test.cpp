@@ -11,6 +11,8 @@
 #include <fstream>
 #include <string>
 
+using namespace XboxInternals;
+
 using namespace XbiTest;
 
 TEST(Robustness, SafeExtractionPaths)

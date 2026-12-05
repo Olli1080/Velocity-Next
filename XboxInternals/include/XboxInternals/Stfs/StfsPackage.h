@@ -10,6 +10,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class StfsIO;
 
 struct StfsFileEntry
@@ -322,3 +325,4 @@ private:
         friend class StfsIO;
 };
 
+} // namespace XboxInternals

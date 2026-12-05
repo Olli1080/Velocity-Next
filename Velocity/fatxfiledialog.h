@@ -19,7 +19,7 @@ class FatxFileDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit FatxFileDialog(FatxDrive *drive, FatxFileEntry *entry, u32 clusterSize, QString type,
+    explicit FatxFileDialog(XboxInternals::FatxDrive *drive, XboxInternals::FatxFileEntry *entry, u32 clusterSize, QString type,
             QWidget *parent);
     ~FatxFileDialog();
 
@@ -29,12 +29,12 @@ private slots:
 
 private:
     Ui::FatxFileDialog *ui;
-    FatxFileEntry *entry;
+    XboxInternals::FatxFileEntry *entry;
     QString type;
-    FatxDrive *drive;
+    XboxInternals::FatxDrive *drive;
 
     QString msTimeToString(u32 time);
     QString getFileType(QString fileName);
     void WriteEntryBack();
-    u64 calculateDirectorySize(FatxFileEntry *directory, u32 clusterSize);
+    u64 calculateDirectorySize(XboxInternals::FatxFileEntry *directory, u32 clusterSize);
 };

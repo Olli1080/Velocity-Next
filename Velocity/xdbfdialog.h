@@ -33,7 +33,7 @@ class XdbfDialog;
 
 struct Entry
 {
-    EntryType type = EntryType::Undefined;
+    XboxInternals::EntryType type = XboxInternals::EntryType::Undefined;
     u32 index = 0;
 };
 
@@ -42,7 +42,7 @@ class XdbfDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpd, bool *modified = nullptr,
+    explicit XdbfDialog(QStatusBar *statusBar, std::unique_ptr<XboxInternals::GpdBase> gpd, bool *modified = nullptr,
             QWidget *parent = 0);
     ~XdbfDialog();
 
@@ -53,11 +53,11 @@ private slots:
 
 private:
     Ui::XdbfDialog *ui;
-    std::unique_ptr<GpdBase> gpd;
+    std::unique_ptr<XboxInternals::GpdBase> gpd;
     bool *modified;
     QStatusBar *statusBar;
 
-    void addEntriesToTable(std::vector<XdbfEntry> entries, QString type);
+    void addEntriesToTable(std::vector<XboxInternals::XdbfEntry> entries, QString type);
 
     std::optional<Entry> indexToEntry(u32 index);
 

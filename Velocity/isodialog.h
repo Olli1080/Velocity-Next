@@ -22,7 +22,7 @@ namespace XboxInternals::Iso {
     struct IsoEntry;
 }
 
-struct GdfxFileEntry;  // Forward declaration (defined in Gdfx.h, global namespace)
+namespace XboxInternals { struct GdfxFileEntry; }  // defined in Gdfx.h
 
 // Custom data roles for storing item metadata like Gualdimar does
 enum IsoTreeWidgetItemData {
@@ -41,7 +41,7 @@ public:
     bool loadIsoContents(const QString& path);
     // Load an image through an existing IO, which the image takes ownership of.
     // The caller must keep the backing device alive for the dialog's lifetime.
-    bool loadIsoContents(std::unique_ptr<BaseIO> io, const QString &displayName);
+    bool loadIsoContents(std::unique_ptr<XboxInternals::BaseIO> io, const QString &displayName);
 
 protected:
     void dragEnterEvent(QDragEnterEvent* event) override;
@@ -73,7 +73,7 @@ private:
     void finishLoading(const QString &displayName);
     void populateTree();
     void buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent, 
-                      const GdfxFileEntry& entry);
+                      const XboxInternals::GdfxFileEntry& entry);
     // Opens a file of the image in the viewer for type (a Content key).
     void openEntry(QTreeWidgetItem* item, const QString& type);
     QTreeWidgetItem* findOrCreateFolder(const QString& path);

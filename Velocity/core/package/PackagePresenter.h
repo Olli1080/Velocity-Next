@@ -54,7 +54,7 @@ public:
     virtual void showEntries(const QList<PackageRow> &rows) = 0;
 
     // Empty: none chosen.
-    virtual QString keyVaultPath(ConsoleType type) = 0;
+    virtual QString keyVaultPath(XboxInternals::ConsoleType type) = 0;
     // The name as given; the current one or empty: cancelled.
     virtual QString askNewName(const QString &current) = 0;
 };
@@ -66,7 +66,7 @@ public:
 class PackagePresenter
 {
 public:
-    PackagePresenter(IPackageView &view, IUserPrompt &prompt, StfsPackage &package);
+    PackagePresenter(IPackageView &view, IUserPrompt &prompt, XboxInternals::StfsPackage &package);
 
     void load();
     // Reads the listing from the package again.
@@ -74,7 +74,7 @@ public:
     // After the metadata dialog.
     void refreshHeader();
 
-    const StfsFileListing &listing() const { return files; }
+    const XboxInternals::StfsFileListing &listing() const { return files; }
     std::vector<u32> gpdTitleIds() const;
     std::vector<ExtractItem> allFiles() const;
     std::vector<ExtractItem> filesToExtract(const QStringList &paths) const;
@@ -100,8 +100,8 @@ private:
 
     IPackageView &view;
     IUserPrompt &prompt;
-    StfsPackage &package;
-    StfsFileListing files;
+    XboxInternals::StfsPackage &package;
+    XboxInternals::StfsFileListing files;
 };
 
 } // namespace PackageEditing

@@ -40,6 +40,9 @@
     #endif
 #endif
 
+namespace XboxInternals
+{
+
 namespace
 {
     // Data0000, Data0001, ...; FAT names are case-insensitive.
@@ -322,3 +325,5 @@ std::vector<std::filesystem::path> FatxDriveDetection::getLogicalDrives()
     return driveStrings;
 }
 #endif
+
+} // namespace XboxInternals

@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+using namespace XboxInternals;
+
 PartitionDialog::PartitionDialog(std::vector<PartitionInfo> infos, QWidget *parent) :
     QDialog(parent), ui(new Ui::PartitionDialog), partitions(std::move(infos))
 {

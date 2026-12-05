@@ -8,6 +8,9 @@
 
 #include <XboxInternals/IO/FileIO.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT MultiFileIO : public BaseIO
 {
 public:
@@ -48,3 +51,5 @@ private:
 
     void calculateLengthOfAllFiles();
 };
+
+} // namespace XboxInternals

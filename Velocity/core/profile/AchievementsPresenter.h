@@ -74,7 +74,7 @@ public:
 class AchievementsPresenter
 {
 public:
-    using Clock = std::function<FileTimePoint()>;
+    using Clock = std::function<XboxInternals::FileTimePoint()>;
 
     AchievementsPresenter(ProfileTitles &titles, IAchievementsView &view, IUserPrompt &prompt,
             Clock clock = {});
@@ -88,7 +88,7 @@ public:
     void changeState(UnlockState state);
     void changeUnlockTime(const QDateTime &time);
     void unlockAllInGame();     // asks first
-    void addAchievement(const AchievementEntry &entry, const QByteArray &png);
+    void addAchievement(const XboxInternals::AchievementEntry &entry, const QByteArray &png);
 
     // "Unlock Everything": every game without asking; `progress` runs after
     // each game with the number done so far.
@@ -96,7 +96,7 @@ public:
 
 private:
     GameTitle *current();
-    AchievementRow rowFor(const AchievementEntry &entry) const;
+    AchievementRow rowFor(const XboxInternals::AchievementEntry &entry) const;
     void showSummary(const GameTitle &game);
     void showDetails(GameTitle &game, size_t index);
     void reportError(const QString &action, const std::string &error);

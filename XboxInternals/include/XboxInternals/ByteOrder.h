@@ -9,6 +9,9 @@
 #include <concepts>
 #include <cstddef>
 
+namespace XboxInternals
+{
+
 static_assert(std::endian::native == std::endian::little,
         "XboxInternals converts between big-endian files and a little-endian host");
 
@@ -25,3 +28,5 @@ constexpr T Swap(T value)
 }
 
 } // namespace ByteOrder
+
+} // namespace XboxInternals

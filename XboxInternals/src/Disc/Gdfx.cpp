@@ -2,6 +2,9 @@
 #include <XboxInternals/Disc/Gdfx.h>
 #include <cstring>
 
+namespace XboxInternals
+{
+
 void GdfxReadHeader(BaseIO *io, GdfxHeader *header)
 {
     // make sure that the byte order is little endian
@@ -67,4 +70,4 @@ int DirectoryFirstCompareGdfxEntries(const GdfxFileEntry &a, const GdfxFileEntry
     return aDirectory && !bDirectory;
 }
 
-
+} // namespace XboxInternals

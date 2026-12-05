@@ -4,6 +4,8 @@
 #include <XboxInternals/Narrow.h>
 #include "ui_themecreationwizard.h"
 
+using namespace XboxInternals;
+
 ThemeCreationWizard::ThemeCreationWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::ThemeCreationWizard), statusBar(statusBar), imagesLoaded(0),
     consoleType(ConsoleType::Retail)

@@ -15,6 +15,9 @@
 #include <string_view>
 #include <vector>
 
+namespace XboxInternals
+{
+
 namespace Hex
 {
 
@@ -81,3 +84,5 @@ inline std::optional<u64> ParseDecimal(std::string_view text, u64 maximum = ~0ul
 }
 
 } // namespace Hex
+
+} // namespace XboxInternals

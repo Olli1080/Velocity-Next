@@ -13,6 +13,9 @@
 #include <iomanip>
 #include <vector>
 
+namespace XboxInternals
+{
+
 namespace Utils
 {
     // Paths held in a std::string are UTF-8 everywhere in XboxInternals (the
@@ -50,3 +53,5 @@ namespace Utils
     bool XBOXINTERNALS_EXPORT SafeJoin(const std::string &root, const std::string &relative,
             std::string &out);
 }
+
+} // namespace XboxInternals

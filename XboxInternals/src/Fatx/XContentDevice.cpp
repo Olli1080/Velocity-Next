@@ -6,6 +6,9 @@
 #include <filesystem>
 #include <memory>
 
+namespace XboxInternals
+{
+
 XContentDevice::XContentDevice(FatxDrive *drive) :
     drive(drive), content(nullptr)
 {
@@ -676,3 +679,5 @@ void XContentDevice::CleanupSharedFiles(std::vector<XContentDeviceSharedItem> *c
 
     category->clear();
 }
+
+} // namespace XboxInternals

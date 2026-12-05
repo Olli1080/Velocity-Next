@@ -48,7 +48,7 @@ private:
     Ui::ProfileCreatorWizard *ui;
     u64 profileID;
     QStatusBar *statusBar;
-    ConsoleType consoleType;
+    XboxInternals::ConsoleType consoleType;
 
     bool verifyGamertag(QString gamertag);
 };

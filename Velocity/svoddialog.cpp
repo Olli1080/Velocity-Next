@@ -8,6 +8,8 @@
 
 #include <cstring>
 
+using namespace XboxInternals;
+
 static QByteArray FileDigest(const QString &path)
 {
     QFile file(path);

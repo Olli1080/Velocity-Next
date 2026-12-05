@@ -2,6 +2,8 @@
 #include <XboxInternals/IO/XexBaseIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
+namespace XboxInternals
+{
 
 XexBaseIO::XexBaseIO(BaseIO *io, Xex *xex) :
     io(io), xex(xex), position(0)
@@ -32,3 +34,5 @@ void XexBaseIO::Close()
 {
     // don't want to close the XEX's IO so don't do anything
 }
+
+} // namespace XboxInternals

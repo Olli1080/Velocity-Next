@@ -5,6 +5,9 @@
 #include <cmath>
 #include <limits>
 
+namespace XboxInternals
+{
+
 AvatarAsset::AvatarAsset(std::string assetPath)
 {
     metadata.gender = AssetGender::Unknown;
@@ -277,4 +280,4 @@ AvatarAsset::~AvatarAsset(void)
     }
 }
 
-
+} // namespace XboxInternals

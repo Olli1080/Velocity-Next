@@ -20,7 +20,7 @@ class XuizDialog : public QDialog
     Q_OBJECT
 
 public:
-    XuizDialog(QStatusBar *statusBar, std::unique_ptr<Xuiz> xuiz, QWidget *parent = nullptr);
+    XuizDialog(QStatusBar *statusBar, std::unique_ptr<XboxInternals::Xuiz> xuiz, QWidget *parent = nullptr);
     ~XuizDialog();
 
 private slots:
@@ -29,5 +29,5 @@ private slots:
 private:
     Ui::XuizDialog *ui;
     QStatusBar *statusBar;
-    std::unique_ptr<Xuiz> xuiz;
+    std::unique_ptr<XboxInternals::Xuiz> xuiz;
 };

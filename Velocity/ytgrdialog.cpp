@@ -2,6 +2,8 @@
 #include "ui_ytgrdialog.h"
 #include "DateTime.h"
 
+using namespace XboxInternals;
+
 YtgrDialog::YtgrDialog(std::unique_ptr<Ytgr> header, QStatusBar *statusBar, QWidget *parent) :
     QDialog(parent), ui(new Ui::YtgrDialog), ytgr(std::move(header))
 {

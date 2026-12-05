@@ -25,12 +25,12 @@ struct AchievementSpec
 {
     u32 gamerscore = 10;
     UnlockState state = UnlockState::Locked;
-    std::optional<FileTimePoint> unlockTime{};    // written for online unlocks only
+    std::optional<XboxInternals::FileTimePoint> unlockTime{};    // written for online unlocks only
 };
 
 struct AwardSpec
 {
-    AssetGender gender = AssetGender::Both;
+    XboxInternals::AssetGender gender = XboxInternals::AssetGender::Both;
     UnlockState state = UnlockState::Locked;
 };
 
@@ -67,7 +67,7 @@ public:
     void reopen();
 
     ProfileEditing::ProfileTitles &titles() { return profileTitles; }
-    DashboardGpd &dashboard() { return *dashboardGpd; }
+    XboxInternals::DashboardGpd &dashboard() { return *dashboardGpd; }
 
     ProfileEditing::GameTitle &game(size_t index) { return profileTitles.games.at(index); }
     ProfileEditing::AwardTitle &awardGame(size_t index) { return profileTitles.awardGames.at(index); }
@@ -82,7 +82,7 @@ public:
     void close();
 
     // The int32 value of setting `id` in the GPD, or -1 if it is missing.
-    static long long Setting(const GpdBase &gpd, u64 id);
+    static long long Setting(const XboxInternals::GpdBase &gpd, u64 id);
 
 private:
     void build();
@@ -90,9 +90,9 @@ private:
     std::filesystem::path directory;
     std::vector<GameSpec> specs;
 
-    std::unique_ptr<DashboardGpd> dashboardGpd;
-    std::vector<std::unique_ptr<GameGpd>> gameGpds;           // by spec index
-    std::vector<std::unique_ptr<AvatarAwardGpd>> awardGpds;   // by spec index; null: no awards
+    std::unique_ptr<XboxInternals::DashboardGpd> dashboardGpd;
+    std::vector<std::unique_ptr<XboxInternals::GameGpd>> gameGpds;           // by spec index
+    std::vector<std::unique_ptr<XboxInternals::AvatarAwardGpd>> awardGpds;   // by spec index; null: no awards
     ProfileEditing::ProfileTitles profileTitles;
 };
 

@@ -9,6 +9,9 @@
 #include <string>
 #include <vector>
 
+namespace XboxInternals
+{
+
 inline constexpr int XUIZ_MAGIC = 0x5855495A;    // 'XUIZ'
 inline constexpr int XUIZ_HEADER_SIZE = 0x16;
 inline constexpr int XUIZ_COPY_BUFFER_SIZE = 0x100000;
@@ -43,3 +46,5 @@ private:
 
     void Parse();
 };
+
+} // namespace XboxInternals

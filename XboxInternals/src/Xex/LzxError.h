@@ -5,6 +5,9 @@
 
 #include <XboxInternals/Error.h>
 
+namespace XboxInternals
+{
+
 namespace XexLzx
 {
     [[noreturn]] inline void Throw(const char *message)
@@ -12,3 +15,5 @@ namespace XexLzx
         throw XboxInternals::Error(std::string("XEX LZX: ") + message);
     }
 }
+
+} // namespace XboxInternals

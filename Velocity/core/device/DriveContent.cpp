@@ -2,6 +2,8 @@
 
 #include <XboxInternals/IO/FatxIO.h>
 
+using namespace XboxInternals;
+
 namespace DeviceBrowsing
 {
 

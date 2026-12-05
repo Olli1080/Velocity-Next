@@ -1,6 +1,8 @@
 #include "stfstoolsdialog.h"
 #include "ui_stfstoolsdialog.h"
 
+using namespace XboxInternals;
+
 StfsToolsDialog::StfsToolsDialog(StfsPackage *package, QWidget *parent) : QDialog(parent),
     ui(new Ui::StfsToolsDialog), package(package)
 {

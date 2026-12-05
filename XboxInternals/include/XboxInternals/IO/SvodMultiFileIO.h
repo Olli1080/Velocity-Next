@@ -9,6 +9,9 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT SvodMultiFileIO : public BaseIO
 {
 public:
@@ -56,3 +59,5 @@ private:
     // get all the file names in the directory
     void loadDirectories(std::string path);
 };
+
+} // namespace XboxInternals

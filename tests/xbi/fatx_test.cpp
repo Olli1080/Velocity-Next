@@ -9,6 +9,8 @@
 #include <chrono>
 #include <vector>
 
+using namespace XboxInternals;
+
 using namespace XbiTest;
 
 TEST(Fatx, MSTimeRoundTrip)

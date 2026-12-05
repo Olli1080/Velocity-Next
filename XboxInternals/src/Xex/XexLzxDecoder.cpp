@@ -10,6 +10,9 @@
 #include <cstring>
 #include <vector>
 
+namespace XboxInternals
+{
+
 /* Ported from the validated prototype in tmp/lzx/xexlzx.cpp (see
  * tmp/lzx/REPORT.md for the byte-level evidence and the kernel dump
  * references). The algorithm is plain LZX; the XEX specifics are the per-chunk
@@ -625,3 +628,5 @@ int XexLzxDecoder::GetLeftoverBits() const
 {
     return impl->lastLeftoverBits;
 }
+
+} // namespace XboxInternals

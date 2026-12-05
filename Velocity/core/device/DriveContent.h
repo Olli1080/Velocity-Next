@@ -16,8 +16,8 @@ namespace DeviceBrowsing
 using Pump = std::function<void()>;
 
 // The name in Drive:\Content\name.txt, or "Hard Drive" / "Flash Drive".
-std::wstring ReadDriveName(FatxDrive &drive);
-std::wstring DefaultDriveName(FatxDriveType type);
+std::wstring ReadDriveName(XboxInternals::FatxDrive &drive);
+std::wstring DefaultDriveName(XboxInternals::FatxDriveType type);
 
 // The dashboard shows at most this many characters of a drive's name.
 constexpr size_t kMaxDriveNameLength = 26;
@@ -29,21 +29,21 @@ struct DriveSpace
 };
 
 // Sums every partition; the first call per partition scans its chain map.
-DriveSpace ReadDriveSpace(FatxDrive &drive, const Pump &pump = {});
+DriveSpace ReadDriveSpace(XboxInternals::FatxDrive &drive, const Pump &pump = {});
 
 // The entries of `folder` that aren't deleted, in on-disk order. Reads the
 // magic of each file when `readMagic` is set (for icons and "Open").
-std::vector<FatxFileEntry *> ListFolder(FatxDrive &drive, FatxFileEntry &folder, bool readMagic,
+std::vector<XboxInternals::FatxFileEntry *> ListFolder(XboxInternals::FatxDrive &drive, XboxInternals::FatxFileEntry &folder, bool readMagic,
         const Pump &pump = {});
 
 // The folders among them.
-std::vector<FatxFileEntry *> ListSubfolders(FatxDrive &drive, FatxFileEntry &folder);
+std::vector<XboxInternals::FatxFileEntry *> ListSubfolders(XboxInternals::FatxDrive &drive, XboxInternals::FatxFileEntry &folder);
 
 // Every file in `selection`, folders replaced by the files below them.
-std::vector<FatxFileEntry *> CollectFiles(FatxDrive &drive, const std::vector<FatxFileEntry *> &selection);
+std::vector<XboxInternals::FatxFileEntry *> CollectFiles(XboxInternals::FatxDrive &drive, const std::vector<XboxInternals::FatxFileEntry *> &selection);
 
-bool IsDirectory(const FatxFileEntry &entry);
+bool IsDirectory(const XboxInternals::FatxFileEntry &entry);
 // "Drive:\Partition\Folder\" for a folder, the full path for a file.
-std::string FullPath(const FatxFileEntry &entry);
+std::string FullPath(const XboxInternals::FatxFileEntry &entry);
 
 } // namespace DeviceBrowsing

@@ -8,6 +8,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT GameGpd : public GpdBase
 {
 public:
@@ -63,5 +66,4 @@ private:
     std::string filePath;
 };
 
-
-
+} // namespace XboxInternals

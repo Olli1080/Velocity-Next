@@ -12,8 +12,8 @@ namespace DeviceBrowsing
 // A drive's partition list (folder null) or a folder on it.
 struct Location
 {
-    FatxDrive *drive = nullptr;
-    FatxFileEntry *folder = nullptr;
+    XboxInternals::FatxDrive *drive = nullptr;
+    XboxInternals::FatxFileEntry *folder = nullptr;
 
     bool isPartitionList() const { return folder == nullptr; }
     bool operator==(const Location &other) const
@@ -42,7 +42,7 @@ public:
     void back();
 
     // Drops every location on `drive` (it was restored or removed).
-    void forgetDrive(FatxDrive *drive);
+    void forgetDrive(XboxInternals::FatxDrive *drive);
 
 private:
     std::vector<Location> locations;

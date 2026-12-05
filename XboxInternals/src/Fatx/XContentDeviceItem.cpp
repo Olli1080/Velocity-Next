@@ -1,5 +1,8 @@
 #include <XboxInternals/Fatx/XContentDeviceItem.h>
 
+namespace XboxInternals
+{
+
 XContentDeviceItem::XContentDeviceItem() :
     content()
 {
@@ -69,3 +72,5 @@ std::vector<std::string> XContentDeviceItem::GetContentFilePaths()
 {
     return contentFilePaths;
 }
+
+} // namespace XboxInternals

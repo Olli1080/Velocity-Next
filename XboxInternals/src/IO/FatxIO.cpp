@@ -9,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+namespace XboxInternals
+{
+
 FatxIO::FatxIO(BaseIO *device, FatxFileEntry *entry) :
     entry(entry), device(device), pos(0), maxReadConsecutive(0)
 {
@@ -757,4 +760,4 @@ bool compareRanges(Range a, Range b)
     return a.len > b.len;
 }
 
-
+} // namespace XboxInternals

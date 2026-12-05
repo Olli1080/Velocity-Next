@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+using namespace XboxInternals;
+
 using Type = Content::ContentType;
 using Content::Detect;
 

@@ -11,6 +11,9 @@
 #include <XboxInternals/Fatx/FatxHelpers.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT DeviceIO : public BaseIO
 {
 public:
@@ -56,3 +59,5 @@ private:
     u64 pos;
     bool readOnly;
 };
+
+} // namespace XboxInternals

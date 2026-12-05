@@ -9,6 +9,8 @@
 #include <XboxInternals/Stfs/StfsConstants.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
+using namespace XboxInternals;
+
 namespace
 {
     bool isHex(const std::string &text)

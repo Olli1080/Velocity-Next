@@ -9,6 +9,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT XeCrypt
 {
 public:
@@ -32,3 +35,5 @@ public:
                 std::iter_swap( (j - 1), j );
     }
 };
+
+} // namespace XboxInternals

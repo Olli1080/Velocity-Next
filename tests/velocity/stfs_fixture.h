@@ -16,8 +16,8 @@ namespace VelocityTest
 
 struct PackageContents
 {
-    Magic magic = Magic::CON;
-    ContentType contentType = ContentType::SavedGame;
+    XboxInternals::Magic magic = XboxInternals::Magic::CON;
+    XboxInternals::ContentType contentType = XboxInternals::ContentType::SavedGame;
     u32 titleId = 0x4D5307E6;
     std::wstring displayName = L"A Save";
     std::vector<u8> thumbnail;
@@ -35,7 +35,7 @@ public:
     TestPackage(const TestPackage &) = delete;
     TestPackage &operator=(const TestPackage &) = delete;
 
-    StfsPackage &package();
+    XboxInternals::StfsPackage &package();
     // Closes the package; package() opens the file again, so a test can check
     // what was written rather than what is cached.
     void reopen();
@@ -46,7 +46,7 @@ public:
 private:
     std::filesystem::path root;
     std::filesystem::path packagePath;
-    std::unique_ptr<StfsPackage> open;
+    std::unique_ptr<XboxInternals::StfsPackage> open;
 };
 
 std::vector<u8> Bytes(const std::string &text);

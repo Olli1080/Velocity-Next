@@ -14,6 +14,8 @@
 #include <type_traits>
 #include <utility>
 
+using namespace XboxInternals;
+
 namespace
 {
     // Thrown from the progress callback so a long copy stops at the next

@@ -8,6 +8,9 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Utils.h>
 
+namespace XboxInternals
+{
+
 LocalIndexableMultiFileIO::LocalIndexableMultiFileIO(std::string fileDirectory)
 {
     loadDirectories(std::move(fileDirectory));
@@ -36,3 +39,5 @@ std::unique_ptr<BaseIO> LocalIndexableMultiFileIO::openFile(std::string path)
 {
     return std::make_unique<FileIO>(std::move(path));
 }
+
+} // namespace XboxInternals

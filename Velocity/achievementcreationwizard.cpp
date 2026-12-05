@@ -1,6 +1,8 @@
 #include "achievementcreationwizard.h"
 #include "ui_achievementcreationwizard.h"
 
+using namespace XboxInternals;
+
 AchievementCreationWizard::AchievementCreationWizard(std::wstring gameName, QImage *achThumbnail,
         AchievementEntry *entry, QWidget *parent) : QWizard(parent), ui(new Ui::AchievementCreationWizard),
     achievement(entry), achThumbnail(achThumbnail)

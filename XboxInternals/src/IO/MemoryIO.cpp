@@ -3,6 +3,9 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
+
 MemoryIO::MemoryIO(u8 *data, size_t length) :
     BaseIO(), memory(data), length(length), pos(0)
 {
@@ -73,5 +76,4 @@ void MemoryIO::Flush()
 
 }
 
-
-
+} // namespace XboxInternals

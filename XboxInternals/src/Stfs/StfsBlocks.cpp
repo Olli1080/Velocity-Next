@@ -10,7 +10,8 @@
 #include <unordered_set>
 #include <cstring>
 
-using XboxInternals::ToUnderlying;
+namespace XboxInternals
+{
 
 void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 {
@@ -393,3 +394,5 @@ void StfsPackage::ClearCachedBlockChains()
     
     clearInListing(&fileListing);
 }
+
+} // namespace XboxInternals

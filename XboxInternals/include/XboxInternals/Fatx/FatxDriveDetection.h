@@ -9,6 +9,9 @@
 #include <XboxInternals/IO/DeviceError.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT FatxDriveDetection
 {
 public:
@@ -23,3 +26,5 @@ private:
     // formatted by the console keeps its Data0000, Data0001, ... files.
     static std::vector<std::filesystem::path> getLogicalDrives();
 };
+
+} // namespace XboxInternals

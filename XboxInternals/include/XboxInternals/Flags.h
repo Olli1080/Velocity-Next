@@ -11,14 +11,14 @@
 
 #include <type_traits>
 
+namespace XboxInternals
+{
+
 template <typename E>
 struct EnableFlags : std::false_type {};
 
 template <typename E>
 concept FlagEnum = std::is_enum_v<E> && EnableFlags<E>::value;
-
-namespace XboxInternals
-{
 
 // True if any of the bits in flags is set in value.
 template <FlagEnum E>
@@ -26,8 +26,6 @@ constexpr bool HasFlag(E value, E flags)
 {
     return (ToUnderlying(value) & ToUnderlying(flags)) != 0;
 }
-
-} // namespace XboxInternals
 
 template <FlagEnum E>
 constexpr E operator|(E a, E b)
@@ -70,3 +68,5 @@ constexpr E &operator^=(E &a, E b)
 {
     return a = a ^ b;
 }
+
+} // namespace XboxInternals

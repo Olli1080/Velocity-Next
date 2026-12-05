@@ -9,6 +9,9 @@
 #include <memory>
 #include <string>
 
+namespace XboxInternals
+{
+
 namespace
 {
     // The header flags a package opened with these flags reads its header with.
@@ -276,3 +279,5 @@ StfsPackage::~StfsPackage(void)
 {
     Cleanup();
 }
+
+} // namespace XboxInternals

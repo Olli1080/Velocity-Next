@@ -21,7 +21,7 @@ class FATXPathGenDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit FATXPathGenDialog(std::unique_ptr<StfsPackage> package, QWidget *parent = nullptr);
+    explicit FATXPathGenDialog(std::unique_ptr<XboxInternals::StfsPackage> package, QWidget *parent = nullptr);
     ~FATXPathGenDialog();
 
 private slots:
@@ -30,5 +30,5 @@ private slots:
 private:
     Ui::FATXPathGenDialog *ui;
 
-    std::unique_ptr<StfsPackage> package;
+    std::unique_ptr<XboxInternals::StfsPackage> package;
 };

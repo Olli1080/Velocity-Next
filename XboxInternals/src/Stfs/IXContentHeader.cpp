@@ -1,5 +1,11 @@
 #include <XboxInternals/Stfs/IXContentHeader.h>
 
+#include <XboxInternals/IO/FileIO.h>
+#include <XboxInternals/Utils.h>
+
+namespace XboxInternals
+{
+
 IXContentHeader::IXContentHeader()
     : metaData(nullptr), metadata(metaData)
 {
@@ -7,10 +13,6 @@ IXContentHeader::IXContentHeader()
 
 IXContentHeader::~IXContentHeader() = default;
 
-#include <XboxInternals/Stfs/IXContentHeader.h>
-
-#include <XboxInternals/IO/FileIO.h>
-#include <XboxInternals/Utils.h>
 
 FileSystem IXContentHeader::GetFileSystem(const std::string &filePath)
 {
@@ -36,3 +38,5 @@ std::string IXContentHeader::GetFatxFilePath()
 
     return "Drive:\\Content\\Content\\" + profileID + "\\" + titleID + "\\" + contentType + "\\";
 }
+
+} // namespace XboxInternals

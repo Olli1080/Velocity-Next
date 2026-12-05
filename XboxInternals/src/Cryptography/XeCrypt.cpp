@@ -7,6 +7,9 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
+
 void XeCrypt::BnQw_SwapDwQwLeBe(u8 *data, u32 length)
 {
     if (length % 8 != 0)
@@ -33,4 +36,4 @@ bool XeCrypt::Pkcs1Verify(u8 *pbMessage, u32 cbMessage, u8 *pbSignature, u32 cbS
     return verifier.verify_message(pbMessage, cbMessage, pbSignature, cbSignature);
 }
 
-
+} // namespace XboxInternals

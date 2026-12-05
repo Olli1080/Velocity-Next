@@ -60,23 +60,23 @@ public:
     };
 
     // Opens `profile`, which must outlive the session. Throws ProfileOpenError.
-    ProfileSession(StfsPackage &profile, Options options);
+    ProfileSession(XboxInternals::StfsPackage &profile, Options options);
     ~ProfileSession();
 
     ProfileSession(const ProfileSession &) = delete;
     ProfileSession &operator=(const ProfileSession &) = delete;
 
-    StfsPackage &profile() { return package; }
-    StfsPackage *pec() { return pecPackage.get(); }
-    Account &account() { return *accountFile; }
-    DashboardGpd &dashboard() { return *dashboardGpd; }
+    XboxInternals::StfsPackage &profile() { return package; }
+    XboxInternals::StfsPackage *pec() { return pecPackage.get(); }
+    XboxInternals::Account &account() { return *accountFile; }
+    XboxInternals::DashboardGpd &dashboard() { return *dashboardGpd; }
     ProfileTitles &titles() { return profileTitles; }
     const std::vector<UploadCopy> &uploadCopies() const { return copies; }
 
-    ConsoleType consoleType() const;
+    XboxInternals::ConsoleType consoleType() const;
     // The console type the profile (and PEC) are signed and the account is
     // encrypted for on save.
-    void setConsoleType(ConsoleType type);
+    void setConsoleType(XboxInternals::ConsoleType type);
 
     // Copies a game's GPD (from the profile) or award GPD (from the PEC), as
     // stored in the package, to `path`.
@@ -91,7 +91,7 @@ public:
     bool isSaved() const { return saved; }
 
 private:
-    std::string extract(StfsPackage &from, const std::string &name);
+    std::string extract(XboxInternals::StfsPackage &from, const std::string &name);
     void open();
     void openGames();
     void openPec();
@@ -99,13 +99,13 @@ private:
 
     // first, so it is removed after every file in it is closed
     std::optional<TempDirectory> temp;
-    StfsPackage &package;
+    XboxInternals::StfsPackage &package;
     Options options;
-    std::unique_ptr<Account> accountFile;
-    std::unique_ptr<DashboardGpd> dashboardGpd;
-    std::vector<std::unique_ptr<GameGpd>> gameGpds;
-    std::vector<std::unique_ptr<AvatarAwardGpd>> awardGpds;
-    std::unique_ptr<StfsPackage> pecPackage;
+    std::unique_ptr<XboxInternals::Account> accountFile;
+    std::unique_ptr<XboxInternals::DashboardGpd> dashboardGpd;
+    std::vector<std::unique_ptr<XboxInternals::GameGpd>> gameGpds;
+    std::vector<std::unique_ptr<XboxInternals::AvatarAwardGpd>> awardGpds;
+    std::unique_ptr<XboxInternals::StfsPackage> pecPackage;
     ProfileTitles profileTitles;
     std::vector<UploadCopy> copies;
     std::string accountPath;

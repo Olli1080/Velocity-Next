@@ -8,6 +8,9 @@
 #include "../Gpd/XdbfHelpers.h"
 #include "../Stfs/StfsConstants.h"
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT Ytgr
 {
 public:
@@ -37,3 +40,5 @@ private:
     // parse Ytgr header
     void Parse();
 };
+
+} // namespace XboxInternals

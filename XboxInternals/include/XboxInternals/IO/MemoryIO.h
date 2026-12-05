@@ -3,6 +3,9 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT MemoryIO : public BaseIO
 {
 public:
@@ -25,3 +28,5 @@ private:
 
     u64 pos;
 };
+
+} // namespace XboxInternals

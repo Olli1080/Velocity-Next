@@ -15,7 +15,7 @@ class ClusterToolDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit ClusterToolDialog(PartitionInfo partition, QWidget *parent = 0);
+    explicit ClusterToolDialog(XboxInternals::PartitionInfo partition, QWidget *parent = 0);
     ~ClusterToolDialog();
 
 private slots:
@@ -23,5 +23,5 @@ private slots:
 
 private:
     Ui::ClusterToolDialog *ui;
-    PartitionInfo part;
+    XboxInternals::PartitionInfo part;
 };

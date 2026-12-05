@@ -14,7 +14,7 @@ public:
     IGameModder() { }
     virtual ~IGameModder() { }
 
-    virtual void LoadPackage(StfsPackage * /*package*/, bool * /*ok*/ = nullptr,
+    virtual void LoadPackage(XboxInternals::StfsPackage * /*package*/, bool * /*ok*/ = nullptr,
             void * /*args*/ = nullptr) { }
     virtual QWidget* GetDialog()
     {

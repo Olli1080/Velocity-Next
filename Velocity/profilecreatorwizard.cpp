@@ -9,6 +9,8 @@
 
 #include <cstring>
 
+using namespace XboxInternals;
+
 ProfileCreatorWizard::ProfileCreatorWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::ProfileCreatorWizard), statusBar(statusBar), consoleType(ConsoleType::Retail)
 {

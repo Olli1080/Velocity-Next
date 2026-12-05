@@ -11,6 +11,8 @@
 
 #include <string>
 
+using namespace XboxInternals;
+
 using XexLzx::BitReader;
 using XexLzx::Huffman;
 

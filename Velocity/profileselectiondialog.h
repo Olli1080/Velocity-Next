@@ -16,11 +16,11 @@ class ProfileSelectionDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit ProfileSelectionDialog(std::vector<XContentDeviceProfile> *profiles,
+    explicit ProfileSelectionDialog(std::vector<XboxInternals::XContentDeviceProfile> *profiles,
                                     const QString &fileName, QWidget *parent = nullptr);
     ~ProfileSelectionDialog();
 
-    XContentDeviceProfile GetSelectedProfile();
+    XboxInternals::XContentDeviceProfile GetSelectedProfile();
     bool HasSelectedProfile();
 
 private slots:
@@ -31,7 +31,7 @@ private slots:
 
 private:
     Ui::ProfileSelectionDialog *ui;
-    std::vector<XContentDeviceProfile> *profiles;
-    XContentDeviceProfile selectedProfile;
+    std::vector<XboxInternals::XContentDeviceProfile> *profiles;
+    XboxInternals::XContentDeviceProfile selectedProfile;
     bool hasSelectedProfile;
 };

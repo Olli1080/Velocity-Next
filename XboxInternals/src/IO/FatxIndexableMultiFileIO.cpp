@@ -8,6 +8,9 @@
 #include <XboxInternals/Fatx/FatxDrive.h>
 #include <XboxInternals/IO/FatxIO.h>
 
+namespace XboxInternals
+{
+
 FatxIndexableMultiFileIO::FatxIndexableMultiFileIO(std::string fileDirectory, FatxDrive *drive)
     : drive(drive)
 {
@@ -50,3 +53,5 @@ std::unique_ptr<BaseIO> FatxIndexableMultiFileIO::openFile(std::string path)
     FatxFileEntry *entry = drive->GetFileEntry(path);
     return std::make_unique<FatxIO>(drive->GetFatxIO(entry));
 }
+
+} // namespace XboxInternals

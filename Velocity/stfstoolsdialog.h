@@ -15,7 +15,7 @@ class StfsToolsDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit StfsToolsDialog(StfsPackage *packge, QWidget *parent = 0);
+    explicit StfsToolsDialog(XboxInternals::StfsPackage *packge, QWidget *parent = 0);
     ~StfsToolsDialog();
 
 private slots:
@@ -24,5 +24,5 @@ private slots:
 
 private:
     Ui::StfsToolsDialog *ui;
-    StfsPackage *package;
+    XboxInternals::StfsPackage *package;
 };

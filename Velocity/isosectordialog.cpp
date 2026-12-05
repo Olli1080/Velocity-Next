@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <limits>
 
+using namespace XboxInternals;
+
 IsoSectorDialog::IsoSectorDialog(XboxInternals::Iso::IsoImage *iso, QWidget *parent)
     : QDialog(parent), ui(new Ui::IsoSectorDialog), iso_(iso)
 {

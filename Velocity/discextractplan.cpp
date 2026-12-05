@@ -8,6 +8,8 @@
 #include <set>
 #include <unordered_map>
 
+using namespace XboxInternals;
+
 namespace DiscExtract
 {
 

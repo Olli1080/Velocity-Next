@@ -22,14 +22,14 @@ namespace DeviceBrowsing
 
 struct PartitionRow
 {
-    Partition *partition = nullptr;
+    XboxInternals::Partition *partition = nullptr;
     QString name;
     u64 size = 0;
 };
 
 struct DriveRow
 {
-    FatxDrive *drive = nullptr;
+    XboxInternals::FatxDrive *drive = nullptr;
     QString name;
     bool harddrive = false;
     QList<PartitionRow> partitions;
@@ -37,7 +37,7 @@ struct DriveRow
 
 struct DriveHeader
 {
-    FatxDrive *drive = nullptr;
+    XboxInternals::FatxDrive *drive = nullptr;
     QString name;
     bool harddrive = false;
     u64 used = 0;
@@ -46,8 +46,8 @@ struct DriveHeader
 
 struct EntryRow
 {
-    FatxFileEntry *entry = nullptr;     // a partition row: the partition's root
-    Partition *partition = nullptr;     // set for a partition row
+    XboxInternals::FatxFileEntry *entry = nullptr;     // a partition row: the partition's root
+    XboxInternals::Partition *partition = nullptr;     // set for a partition row
     QString name;                       // as shown
     bool directory = false;
     u64 size = 0;                       // files and partitions
@@ -73,13 +73,13 @@ public:
 
     // The navigation tree: drives with their partitions.
     virtual void showDrives(const QList<DriveRow> &drives) = 0;
-    virtual void showDriveName(FatxDrive *drive, const QString &name) = 0;
+    virtual void showDriveName(XboxInternals::FatxDrive *drive, const QString &name) = 0;
     virtual void showDriveHeader(const DriveHeader &header) = 0;
 
     // The file list: a drive's partitions or a folder's entries.
     virtual void showEntries(const QList<EntryRow> &rows) = 0;
     virtual void appendEntry(const EntryRow &row) = 0;
-    virtual void removeEntry(FatxFileEntry *entry) = 0;
+    virtual void removeEntry(XboxInternals::FatxFileEntry *entry) = 0;
     virtual void updateEntry(const EntryRow &row) = 0;
 
     virtual void showPath(const QString &path) = 0;
@@ -106,17 +106,17 @@ public:
 
     // The drives to browse (they outlive the presenter or the next call);
     // shows the first one's partitions.
-    void setDrives(const std::vector<FatxDrive *> &drives);
+    void setDrives(const std::vector<XboxInternals::FatxDrive *> &drives);
 
-    FatxDrive *currentDrive() const;
+    XboxInternals::FatxDrive *currentDrive() const;
     // Null while a partition list is shown.
-    FatxFileEntry *currentFolder() const;
+    XboxInternals::FatxFileEntry *currentFolder() const;
     bool isLoading() const { return loading; }
 
-    void showPartitions(FatxDrive *drive);
+    void showPartitions(XboxInternals::FatxDrive *drive);
     // `reveal`: also select the folder in the navigation tree. False if the
     // folder couldn't be listed (or another listing is still running).
-    bool openFolder(FatxFileEntry *folder, bool reveal);
+    bool openFolder(XboxInternals::FatxFileEntry *folder, bool reveal);
     void goBack();
     void openTypedPath(const QString &text);
     void refresh();
@@ -125,18 +125,18 @@ public:
     void setFriendlyNames(bool enabled);
     // Labels changed (a title name arrived, a GPD was edited): shows them.
     void refreshNames();
-    void forgetLabel(const FatxFileEntry &file);
+    void forgetLabel(const XboxInternals::FatxFileEntry &file);
 
-    QString displayName(FatxFileEntry &entry);
+    QString displayName(XboxInternals::FatxFileEntry &entry);
     // For the navigation tree.
-    QList<EntryRow> subfolders(FatxFileEntry &folder);
+    QList<EntryRow> subfolders(XboxInternals::FatxFileEntry &folder);
 
     void renameDrive(const QString &name);
     void createFolder();
-    void renameEntry(FatxFileEntry *entry);
-    void deleteEntries(const std::vector<FatxFileEntry *> &entries);
+    void renameEntry(XboxInternals::FatxFileEntry *entry);
+    void deleteEntries(const std::vector<XboxInternals::FatxFileEntry *> &entries);
     // The files to copy for a selection, folders expanded.
-    std::vector<FatxFileEntry *> filesBelow(const std::vector<FatxFileEntry *> &selection);
+    std::vector<XboxInternals::FatxFileEntry *> filesBelow(const std::vector<XboxInternals::FatxFileEntry *> &selection);
 
     // After copying files to or from the drive.
     void updateSpace();
@@ -144,9 +144,9 @@ public:
     void reloadDrive();
 
 private:
-    EntryRow row(FatxFileEntry &entry);
-    QList<EntryRow> partitionRows(FatxDrive &drive);
-    void showHeader(FatxDrive &drive);
+    EntryRow row(XboxInternals::FatxFileEntry &entry);
+    QList<EntryRow> partitionRows(XboxInternals::FatxDrive &drive);
+    void showHeader(XboxInternals::FatxDrive &drive);
     void showLocation();
     void reportFailure(const QString &title, const QString &message, std::exception_ptr error);
 
@@ -155,11 +155,11 @@ private:
     ITitleNameSource &titleNames;
     Pump pump;
 
-    std::vector<FatxDrive *> drives;
-    FatxDrive *drive = nullptr;
+    std::vector<XboxInternals::FatxDrive *> drives;
+    XboxInternals::FatxDrive *drive = nullptr;
     FolderHistory history;
-    std::vector<FatxFileEntry *> shown;     // the folder's entries on screen
-    QHash<FatxDrive *, QString> driveNames;
+    std::vector<XboxInternals::FatxFileEntry *> shown;     // the folder's entries on screen
+    QHash<XboxInternals::FatxDrive *, QString> driveNames;
     ContentLabels labels;
     bool friendly = false;
     bool loading = false;

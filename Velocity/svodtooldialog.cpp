@@ -12,6 +12,8 @@
 #include <exception>
 #include <string>
 
+using namespace XboxInternals;
+
 SvodToolDialog::SvodToolDialog(SVOD *svod, QWidget *parent) :
     QDialog(parent), ui(new Ui::SvodToolDialog), svod(svod)
 {

@@ -56,7 +56,7 @@ class ProfileEditor : public QDialog,
     Q_OBJECT
 
 public:
-    explicit ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool dispose,
+    explicit ProfileEditor(QStatusBar *statusBar, XboxInternals::StfsPackage *profile, bool dispose,
             QWidget *parent = 0);
     ~ProfileEditor();
 
@@ -126,7 +126,7 @@ protected:
 
 private:
     Ui::ProfileEditor *ui;
-    StfsPackage *profile;
+    XboxInternals::StfsPackage *profile;
     QPushButton *unlockEverything;
     QNetworkAccessManager *gameBoxArtManager;
     QNetworkAccessManager *awardBoxArtManager;

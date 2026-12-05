@@ -11,6 +11,8 @@
 
 #include <cctype>
 
+using namespace XboxInternals;
+
 namespace DeviceBrowsing
 {
 

@@ -6,6 +6,9 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT FileIO : public BaseIO
 {
 public:
@@ -36,3 +39,4 @@ private:
     const std::string filePath;
 };
 
+} // namespace XboxInternals

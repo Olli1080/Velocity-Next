@@ -28,6 +28,8 @@ namespace
 #include "streambasedevice.h"
 #include "contentopener.h"
 
+using namespace XboxInternals;
+
 using namespace DeviceBrowsing;
 
 DeviceViewer::DeviceViewer(QStatusBar *statusBar, QList<QAction *> gpdActions,

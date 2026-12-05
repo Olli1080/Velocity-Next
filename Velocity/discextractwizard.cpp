@@ -22,6 +22,8 @@
 
 #include "qthelpers.h"
 
+using namespace XboxInternals;
+
 using DiscExtract::Target;
 
 namespace

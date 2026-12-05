@@ -8,6 +8,8 @@
 #include <array>
 #include <utility>
 
+using namespace XboxInternals;
+
 namespace Content
 {
 

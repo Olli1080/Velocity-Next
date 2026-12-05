@@ -1,5 +1,8 @@
 #include "LzxHuffman.h"
 
+namespace XboxInternals
+{
+
 namespace XexLzx
 {
 
@@ -86,3 +89,5 @@ int Huffman::Decode(BitReader &bits) const
 }
 
 } // namespace XexLzx
+
+} // namespace XboxInternals

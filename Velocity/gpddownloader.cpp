@@ -4,6 +4,8 @@
 #include <QDebug>
 #include <QDateTime>
 
+using namespace XboxInternals;
+
 // Constructor initializes the GpdDownloader object, setting up the network manager for handling requests
 GpdDownloader::GpdDownloader(TitleEntry entry, int index, bool hasAwards, QObject *parent)
     : QObject(parent), entry(std::move(entry)), indexIn(index), hasAwards(hasAwards) {

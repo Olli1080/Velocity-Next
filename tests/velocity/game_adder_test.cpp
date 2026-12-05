@@ -14,6 +14,8 @@
 #include <chrono>
 #include <fstream>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 using namespace GameAdding;
 using namespace VelocityTest;

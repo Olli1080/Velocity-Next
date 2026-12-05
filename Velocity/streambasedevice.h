@@ -15,7 +15,7 @@ class StreamBaseDevice : public QIODevice
 public:
     using ReadAt = std::function<void(u64 offset, u8 *data, u32 length)>;
 
-    StreamBaseDevice(std::vector<FileExtent> extents, u64 fileSize, ReadAt readAt,
+    StreamBaseDevice(std::vector<XboxInternals::FileExtent> extents, u64 fileSize, ReadAt readAt,
             QObject *parent = nullptr);
 
     bool isSequential() const override { return false; }
@@ -27,7 +27,7 @@ protected:
     qint64 writeData(const char *, qint64) override { return -1; }
 
 private:
-    std::vector<FileExtent> extents;
+    std::vector<XboxInternals::FileExtent> extents;
     u64 fileSize;
     ReadAt readAt;
 };

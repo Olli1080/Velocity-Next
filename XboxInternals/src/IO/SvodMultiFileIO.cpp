@@ -6,6 +6,9 @@
 #include <filesystem>
 #include <memory>
 
+namespace XboxInternals
+{
+
 SvodMultiFileIO::SvodMultiFileIO(std::string fileDirectory) :
     BaseIO(), addressInFile(0), fileIndex(0)
 {
@@ -173,3 +176,4 @@ u64 SvodMultiFileIO::Length()
     return currentIO->Length();
 }
 
+} // namespace XboxInternals

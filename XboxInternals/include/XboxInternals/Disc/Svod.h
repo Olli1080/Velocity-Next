@@ -9,6 +9,9 @@
 #include <XboxInternals/IO/SvodIO.h>
 #include <XboxInternals/Stfs/IXContentHeader.h>
 
+namespace XboxInternals
+{
+
 class BaseIO;
 class FatxDrive;
 class IndexableMultiFileIO;
@@ -60,3 +63,5 @@ private:
     FatxDrive *drive;
     bool didReadFileListing;
 };
+
+} // namespace XboxInternals

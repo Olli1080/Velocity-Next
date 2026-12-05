@@ -6,11 +6,15 @@
 
 #include <memory>
 
+namespace Botan { class BlockCipher; }
+
+namespace XboxInternals
+{
+
 class Xex;
 
 // Only a pointer is stored here; XexAesIO.cpp includes Botan's header and
 // defines the destructor, so users of this header need no Botan include path.
-namespace Botan { class BlockCipher; }
 
 class XexAesIO : public XexBaseIO
 {
@@ -32,3 +36,5 @@ private:
 
     void AesCbcDecrypt(const u8 *bufferEnc);
 };
+
+} // namespace XboxInternals

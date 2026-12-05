@@ -39,6 +39,8 @@
 #include <unistd.h>
 #endif
 
+using namespace XboxInternals;
+
 namespace vh = velocity::helper;
 
 namespace

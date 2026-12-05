@@ -1,6 +1,8 @@
 #include "clustertooldialog.h"
 #include "ui_clustertooldialog.h"
 
+using namespace XboxInternals;
+
 ClusterToolDialog::ClusterToolDialog(PartitionInfo partition, QWidget *parent) :
     QDialog(parent), ui(new Ui::ClusterToolDialog), part(std::move(partition))
 {

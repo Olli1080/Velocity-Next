@@ -8,6 +8,8 @@
 
 #include <QRegularExpression>
 
+using namespace XboxInternals;
+
 XeniaSaveExportWizard::XeniaSaveExportWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::XeniaSaveExportWizard), statusBar(statusBar)
 {

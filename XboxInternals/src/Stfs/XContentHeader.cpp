@@ -12,6 +12,9 @@
 #include <iostream>
 #include <sstream>
 
+namespace XboxInternals
+{
+
 XContentHeader::XContentHeader(BaseIO *io, XContentFlags flags) : installerType(InstallerType::None),
     flags(flags)
 {
@@ -823,3 +826,4 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 
 XContentHeader::~XContentHeader() = default;
 
+} // namespace XboxInternals

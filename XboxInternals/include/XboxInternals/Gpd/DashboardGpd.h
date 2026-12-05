@@ -8,6 +8,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT DashboardGpd : public GpdBase
 {
 public:
@@ -58,5 +61,4 @@ private:
     void init();
 };
 
-
-
+} // namespace XboxInternals

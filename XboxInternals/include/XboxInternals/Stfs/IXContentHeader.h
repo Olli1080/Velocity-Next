@@ -5,6 +5,9 @@
 #include <XboxInternals/Export.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
+namespace XboxInternals
+{
+
 // Lightweight mixin for STFS/SVOD containers that exposes common metadata helpers.
 class XBOXINTERNALS_EXPORT IXContentHeader
 {
@@ -25,3 +28,5 @@ public:
     // This is a reference to metaData so updates are reflected.
     XContentHeader *&metadata;
 };
+
+} // namespace XboxInternals

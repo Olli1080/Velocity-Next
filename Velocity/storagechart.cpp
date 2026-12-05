@@ -10,6 +10,8 @@
 
 #include <algorithm>
 
+using namespace XboxInternals;
+
 namespace
 {
     // Inner radius of the ring as a share of the outer radius.

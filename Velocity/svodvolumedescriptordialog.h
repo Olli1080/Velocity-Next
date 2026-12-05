@@ -19,7 +19,7 @@ class SvodVolumeDescriptorDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit SvodVolumeDescriptorDialog(QStatusBar *statusBar, SvodVolumeDescriptor *descriptor,
+    explicit SvodVolumeDescriptorDialog(QStatusBar *statusBar, XboxInternals::SvodVolumeDescriptor *descriptor,
             QWidget *parent = 0);
     ~SvodVolumeDescriptorDialog();
 
@@ -30,6 +30,6 @@ private slots:
 
 private:
     Ui::SvodVolumeDescriptorDialog *ui;
-    SvodVolumeDescriptor *descriptor;
+    XboxInternals::SvodVolumeDescriptor *descriptor;
     QStatusBar *statusBar;
 };

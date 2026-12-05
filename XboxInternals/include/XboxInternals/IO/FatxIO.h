@@ -10,6 +10,9 @@
 #include <vector>
 #include <algorithm>
 
+namespace XboxInternals
+{
+
 struct Range
 {
     u64 start;
@@ -99,3 +102,5 @@ private:
 };
 
 bool compareRanges(Range a, Range b);
+
+} // namespace XboxInternals

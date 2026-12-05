@@ -1,6 +1,8 @@
 #include "stfsvolumedescriptordialog.h"
 #include "ui_stfsvolumedescriptordialog.h"
 
+using namespace XboxInternals;
+
 StfsVolumeDescriptorDialog::StfsVolumeDescriptorDialog(QStatusBar *statusBar,
         StfsVolumeDescriptor *desc, QWidget *parent) :
     QDialog(parent), ui(new Ui::StfsVolumeDescriptorDialog), desc(desc), statusBar(statusBar)

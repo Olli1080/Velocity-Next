@@ -9,6 +9,9 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
+namespace XboxInternals
+{
+
 // Treats a directory of files as a single seekable data source with index support.
 class XBOXINTERNALS_EXPORT IndexableMultiFileIO : public BaseIO {
 public:
@@ -50,3 +53,5 @@ protected:
     virtual void loadDirectories(std::string path) = 0;
     virtual std::unique_ptr<BaseIO> openFile(std::string path) = 0;
 };
+
+} // namespace XboxInternals

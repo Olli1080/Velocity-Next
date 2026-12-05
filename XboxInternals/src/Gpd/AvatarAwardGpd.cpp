@@ -5,6 +5,9 @@
 #include <bit>
 #include <format>
 
+namespace XboxInternals
+{
+
 using std::stringstream;
 
 AvatarAwardGpd::AvatarAwardGpd(std::string gpdPath) : GpdBase(gpdPath)
@@ -203,4 +206,4 @@ u16 AvatarAwardGpd::getNextAwardIndex()
     return highest + 1;
 }
 
-
+} // namespace XboxInternals

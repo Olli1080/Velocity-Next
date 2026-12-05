@@ -5,6 +5,9 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
+
 Ytgr::Ytgr(std::string filePath) : ownedIo(std::make_unique<FileIO>(filePath)),
     io(ownedIo.get())
 {
@@ -83,4 +86,4 @@ void Ytgr::Parse()
     valid = valid && !memcmp(contentHash, calculatedHash, 0x14);
 }
 
-
+} // namespace XboxInternals

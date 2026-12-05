@@ -22,7 +22,7 @@ enum class UnlockState
     UnlockedOnline
 };
 
-UnlockState StateFromFlags(AchievementFlags flags);
+UnlockState StateFromFlags(XboxInternals::AchievementFlags flags);
 
 // "Locked", "Unlocked Offline" or "Unlocked Online".
 const char *StateName(UnlockState state);
@@ -31,8 +31,8 @@ const char *StateName(UnlockState state);
 // dashboard GPD.
 struct GameTitle
 {
-    GameGpd *gpd = nullptr;
-    TitleEntry *title = nullptr;
+    XboxInternals::GameGpd *gpd = nullptr;
+    XboxInternals::TitleEntry *title = nullptr;
     bool modified = false;      // the GPD has to go back into the profile on save
     std::string tempPath;       // the extracted copy gpd works on
     std::string gpdName;        // the file name inside the profile
@@ -42,9 +42,9 @@ struct GameTitle
 // holds the award images.
 struct AwardTitle
 {
-    GameGpd *gameGpd = nullptr;
-    TitleEntry *title = nullptr;
-    AvatarAwardGpd *gpd = nullptr;
+    XboxInternals::GameGpd *gameGpd = nullptr;
+    XboxInternals::TitleEntry *title = nullptr;
+    XboxInternals::AvatarAwardGpd *gpd = nullptr;
     bool modified = false;      // the award GPD has to go back into the PEC on save
     std::string tempPath;
     std::string gpdName;
@@ -52,7 +52,7 @@ struct AwardTitle
 
 struct ProfileTitles
 {
-    DashboardGpd *dashboard = nullptr;
+    XboxInternals::DashboardGpd *dashboard = nullptr;
     std::vector<GameTitle> games;
     std::vector<AwardTitle> awardGames;
 
@@ -68,14 +68,14 @@ struct ProfileTitles
 class GameGpdWriter
 {
 public:
-    explicit GameGpdWriter(GameGpd &gpd);
+    explicit GameGpdWriter(XboxInternals::GameGpd &gpd);
     ~GameGpdWriter();
 
     GameGpdWriter(const GameGpdWriter &) = delete;
     GameGpdWriter &operator=(const GameGpdWriter &) = delete;
 
 private:
-    GameGpd &gpd;
+    XboxInternals::GameGpd &gpd;
 };
 
 } // namespace ProfileEditing

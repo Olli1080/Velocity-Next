@@ -6,6 +6,9 @@
 #include <system_error>
 #include <vector>
 
+namespace XboxInternals
+{
+
 FileIO::FileIO(std::string path, bool truncate) :
     BaseIO(), filePath(path)
 {
@@ -167,4 +170,4 @@ FileIO::~FileIO(void)
         fstr->close();
 }
 
-
+} // namespace XboxInternals

@@ -1,5 +1,7 @@
 #include "profile/GpdCounters.h"
 
+using namespace XboxInternals;
+
 namespace ProfileEditing
 {
 

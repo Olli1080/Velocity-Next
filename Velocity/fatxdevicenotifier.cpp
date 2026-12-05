@@ -4,10 +4,12 @@
 
 #include "devicehelperclient.h"
 
+using namespace XboxInternals;
+
 FatxDeviceNotifier::FatxDeviceNotifier(QObject *parent) :
     QThread(parent), stop(false)
 {
-    qRegisterMetaType<QList<FatxDrive *>>("QList<FatxDrive *>");
+    qRegisterMetaType<QList<FatxDrive *>>();
 }
 
 FatxDeviceNotifier::~FatxDeviceNotifier()

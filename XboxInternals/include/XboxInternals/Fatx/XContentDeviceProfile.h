@@ -11,6 +11,9 @@
 #include <XboxInternals/Fatx/XContentDeviceTitle.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT XContentDeviceProfile : public XContentDeviceItem
 {
 public:
@@ -27,3 +30,5 @@ public:
 private:
     std::wstring gamertag;
 };
+
+} // namespace XboxInternals

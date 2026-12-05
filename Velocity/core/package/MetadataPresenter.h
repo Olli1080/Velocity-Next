@@ -21,7 +21,7 @@ public:
 class MetadataPresenter
 {
 public:
-    MetadataPresenter(IMetadataView &view, IUserPrompt &prompt, XContentHeader &header, bool pec);
+    MetadataPresenter(IMetadataView &view, IUserPrompt &prompt, XboxInternals::XContentHeader &header, bool pec);
 
     void load();
     // Checks the fields and writes the header; false (and the problem shown)
@@ -31,7 +31,7 @@ public:
 private:
     IMetadataView &view;
     IUserPrompt &prompt;
-    XContentHeader &header;
+    XboxInternals::XContentHeader &header;
     bool pec;
 };
 

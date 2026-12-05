@@ -8,6 +8,9 @@
 #include <cmath>
 #include <ctime>
 
+namespace XboxInternals
+{
+
 void ReadStfsVolumeDescriptorEx(StfsVolumeDescriptor *descriptor, BaseIO *io, u32 address)
 {
     // seek to the volume descriptor
@@ -359,4 +362,4 @@ XBOXINTERNALS_EXPORT std::string ContentTypeToString(ContentType type)
     }
 }
 
-
+} // namespace XboxInternals

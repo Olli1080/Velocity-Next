@@ -5,6 +5,9 @@
 #include <array>
 #include <cstring>
 
+namespace XboxInternals
+{
+
 XexZeroBasedCompressionIO::XexZeroBasedCompressionIO(BaseIO *io, Xex *xex) :
     XexBaseIO(io, xex)
 {
@@ -134,3 +137,5 @@ u64 XexZeroBasedCompressionIO::Length()
 
     return length;
 }
+
+} // namespace XboxInternals

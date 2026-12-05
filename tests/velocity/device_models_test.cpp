@@ -16,6 +16,8 @@
 #include <fstream>
 #include <iterator>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 using namespace DeviceBrowsing;
 using namespace VelocityTest;

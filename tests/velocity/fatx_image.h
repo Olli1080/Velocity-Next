@@ -26,7 +26,7 @@ public:
     FatxImage &operator=(const FatxImage &) = delete;
 
     // The drive on the image, opened on first use.
-    FatxDrive &drive();
+    XboxInternals::FatxDrive &drive();
     // Closes the drive; drive() opens the image again, so a test can check
     // what was written rather than what is cached.
     void reopen();
@@ -35,16 +35,16 @@ public:
     const std::filesystem::path &directory() const { return root; }
 
     // Helpers that work on drive().
-    Partition &content();
-    FatxFileEntry &contentRoot() { return content().root; }
-    FatxFileEntry *folder(FatxFileEntry &parent, const std::string &name);
-    void addFile(FatxFileEntry &parent, const std::string &name, const std::vector<u8> &data);
+    XboxInternals::Partition &content();
+    XboxInternals::FatxFileEntry &contentRoot() { return content().root; }
+    XboxInternals::FatxFileEntry *folder(XboxInternals::FatxFileEntry &parent, const std::string &name);
+    void addFile(XboxInternals::FatxFileEntry &parent, const std::string &name, const std::vector<u8> &data);
     std::vector<u8> read(const std::string &path);
 
 private:
     std::filesystem::path root;
     std::filesystem::path imagePath;
-    std::unique_ptr<FatxDrive> open;
+    std::unique_ptr<XboxInternals::FatxDrive> open;
     int scratch = 0;
 };
 

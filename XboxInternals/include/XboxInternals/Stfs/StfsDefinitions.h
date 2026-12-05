@@ -7,6 +7,9 @@
 #include <sstream>
 #include <chrono>
 
+namespace XboxInternals
+{
+
 // STFS block numbers are 24-bit on disk and held in a u32.
 // 0xFFFFFF ends a hash-entry chain and marks an empty file's start block.
 inline constexpr u32 kBlockChainTerminator = 0xFFFFFF;
@@ -126,3 +129,5 @@ XBOXINTERNALS_EXPORT MSTime LocalTimeToMSTime(std::chrono::local_seconds time);
 
 // The current local date and time.
 XBOXINTERNALS_EXPORT MSTime CurrentMSTime();
+
+} // namespace XboxInternals

@@ -16,6 +16,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 enum class XContentFlags : u32
 {
     IsPEC = 1,
@@ -187,5 +190,4 @@ private:
     void readMetadata();
 };
 
-
-
+} // namespace XboxInternals

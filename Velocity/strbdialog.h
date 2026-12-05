@@ -21,10 +21,10 @@ class StrbDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit StrbDialog(std::unique_ptr<AvatarAsset> asset, QWidget *parent = nullptr);
+    explicit StrbDialog(std::unique_ptr<XboxInternals::AvatarAsset> asset, QWidget *parent = nullptr);
     ~StrbDialog();
 
 private:
     Ui::StrbDialog *ui;
-    std::unique_ptr<AvatarAsset> asset;
+    std::unique_ptr<XboxInternals::AvatarAsset> asset;
 };

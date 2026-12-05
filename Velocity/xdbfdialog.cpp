@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+using namespace XboxInternals;
+
 XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bool *modified, QWidget *parent) :
     QDialog(parent), ui(new Ui::XdbfDialog), gpd(std::move(gpdIn)), modified(modified), statusBar(statusBar)
 {

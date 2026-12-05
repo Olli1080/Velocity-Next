@@ -27,7 +27,7 @@ signals:
 
 public:
     // `package` is the profile and must outlive the dialog.
-    explicit GameAdderDialog(StfsPackage *package, QWidget *parent = nullptr);
+    explicit GameAdderDialog(XboxInternals::StfsPackage *package, QWidget *parent = nullptr);
     ~GameAdderDialog();
 
     // false: the profile can't be read or there is no network; don't show it
@@ -59,11 +59,11 @@ private:
     // IGameAdderView
     void showGames(const QList<GameAdding::GameRow> &available, const QList<GameAdding::GameRow> &queue) override;
     void showSearchFailed(bool failed) override;
-    void showDetails(const std::optional<TitleEntry> &game) override;
+    void showDetails(const std::optional<XboxInternals::TitleEntry> &game) override;
     void setListingEnabled(bool enabled) override;
     GameAdding::ReplaceAnswer askReplace(const QString &gameName) override;
-    QString keyVaultPath(ConsoleType type) override;
-    void startDownloads(const std::vector<TitleEntry> &games) override;
+    QString keyVaultPath(XboxInternals::ConsoleType type) override;
+    void startDownloads(const std::vector<XboxInternals::TitleEntry> &games) override;
     void cancelDownloads() override;
     void setBusy(bool busy) override;
     void showProgress(int percent) override;
@@ -72,7 +72,7 @@ private:
     void requestListing();
     void listingFinished(QNetworkReply *reply);
     void tileFinished(QNetworkReply *reply);
-    void gpdDownloaded(QString gamePath, QString awardPath, TitleEntry entry, bool error, DownloadError details);
+    void gpdDownloaded(QString gamePath, QString awardPath, XboxInternals::TitleEntry entry, bool error, DownloadError details);
     void gameTileFinished(QNetworkReply *reply);
     void addSelectedToQueue();
     static QList<u32> SelectedIds(QTreeWidget *tree);

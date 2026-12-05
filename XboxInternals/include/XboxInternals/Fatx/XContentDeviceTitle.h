@@ -6,6 +6,9 @@
 #include <XboxInternals/Fatx/XContentDeviceItem.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT XContentDeviceTitle : public XContentDeviceItem
 {
 public:
@@ -23,3 +26,5 @@ public:
 private:
     std::string pathOnDevice;
 };
+
+} // namespace XboxInternals

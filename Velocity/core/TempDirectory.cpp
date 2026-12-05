@@ -7,6 +7,8 @@
 #include <random>
 #include <system_error>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 
 TempDirectory::TempDirectory(const fs::path &root, const std::string &prefix)

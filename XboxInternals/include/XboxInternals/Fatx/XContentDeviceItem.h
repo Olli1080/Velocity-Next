@@ -6,6 +6,9 @@
 #include <XboxInternals/Fatx/FatxDrive.h>
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT XContentDeviceItem
 {
 public:
@@ -36,3 +39,5 @@ private:
     std::string rawName;
     u64 fileSize = 0;
 };
+
+} // namespace XboxInternals

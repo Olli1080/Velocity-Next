@@ -73,7 +73,7 @@ private:
     void closeSocket();
 };
 
-class HelperDeviceIO : public BaseIO
+class HelperDeviceIO : public XboxInternals::BaseIO
 {
 public:
     HelperDeviceIO(std::shared_ptr<HelperClient> client, HelperDeviceHandle handle);

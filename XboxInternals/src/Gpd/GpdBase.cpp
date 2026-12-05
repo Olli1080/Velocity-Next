@@ -5,6 +5,8 @@
 #include <utility>
 #include <bit>
 
+namespace XboxInternals
+{
 
 GpdBase::GpdBase(std::shared_ptr<FileIO> io) : io(std::move(io))
 {
@@ -387,4 +389,4 @@ SettingEntry GpdBase::GetSetting(u64 id)
     return SettingEntry();
 }
 
-
+} // namespace XboxInternals

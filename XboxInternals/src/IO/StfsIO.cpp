@@ -6,6 +6,9 @@
 
 #include <XboxInternals/Stfs/StfsPackage.h>
 
+namespace XboxInternals
+{
+
 StfsIO::StfsIO(BaseIO *io, StfsPackage *package, StfsFileEntry entry) :
     io(io), package(package), entry(entry), didChangeSize(false)
 {
@@ -289,3 +292,5 @@ void StfsIO::Resize(u64 size)
     didChangeSize = true;
     Flush();
 }
+
+} // namespace XboxInternals

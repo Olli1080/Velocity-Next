@@ -33,6 +33,8 @@
 
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
+using namespace XboxInternals;
+
 bool DeviceContentViewer::OPEN = false;
 
 namespace
@@ -141,10 +143,10 @@ DeviceContentViewer::DeviceContentViewer(QStatusBar *statusBar, QWidget *parent)
             SLOT(showContextMenu(QPoint)));
 
     deviceNotifier = new FatxDeviceNotifier(this);
-    connect(deviceNotifier, SIGNAL(newDevicesDetected(QList<FatxDrive*>)), this,
-            SLOT(onNewDevicesDetected(QList<FatxDrive*>)));
-    connect(deviceNotifier, SIGNAL(helperRequired()), this,
-            SLOT(onHelperRequired()));
+    connect(deviceNotifier, &FatxDeviceNotifier::newDevicesDetected, this,
+            &DeviceContentViewer::onNewDevicesDetected);
+    connect(deviceNotifier, &FatxDeviceNotifier::helperRequired, this,
+            &DeviceContentViewer::onHelperRequired);
     deviceNotifier->start();
 
     progressBar = new QProgressBar(this);

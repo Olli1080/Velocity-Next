@@ -14,7 +14,7 @@
 class QIODevice;
 class QStatusBar;
 class QWidget;
-class SVOD;
+namespace XboxInternals { class SVOD; }
 
 // Opens a file in the viewer for its type, wherever the file lives: on a
 // device, inside a package or disc image, or on the local disk. The device
@@ -30,7 +30,7 @@ struct Source
     u64 size = 0;
 
     // A reader positioned anywhere in the file.
-    std::function<std::unique_ptr<BaseIO>()> openIO;
+    std::function<std::unique_ptr<XboxInternals::BaseIO>()> openIO;
 
     // Set when the file is on the local disk: viewers open it directly and
     // edits go straight to it.
@@ -56,7 +56,7 @@ struct Source
 
     // SVOD content is a header plus a data folder next to it, which only a
     // device or the local disk has.
-    std::function<SVOD *()> openSvod;
+    std::function<XboxInternals::SVOD *()> openSvod;
 };
 
 struct Context

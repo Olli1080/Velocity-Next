@@ -50,10 +50,10 @@ private slots:
 
 private:
     Ui::CreationWizard *ui;
-    Magic magic;
-    ContentType type;
+    XboxInternals::Magic magic;
+    XboxInternals::ContentType type;
     QString *fileName;
-    ConsoleType consoleType;
+    XboxInternals::ConsoleType consoleType;
 
     void openImage(QLabel *img);
     u32 getContentType();

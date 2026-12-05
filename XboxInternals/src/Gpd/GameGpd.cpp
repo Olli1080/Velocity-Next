@@ -3,6 +3,8 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
 
 GameGpd::GameGpd(std::string filePath) : GpdBase(filePath), filePath(filePath)
 {
@@ -237,4 +239,4 @@ void GameGpd::StopWriting()
     xdbf->io.reset();
 }
 
-
+} // namespace XboxInternals

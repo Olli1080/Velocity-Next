@@ -3,6 +3,9 @@
 
 #include <algorithm>
 
+namespace XboxInternals
+{
+
 bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
         u8 *signature)
 {
@@ -53,4 +56,4 @@ bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
     return XeCrypt::Pkcs1Verify(pbMessage, cbMessage, signature, 0x100, exponent2, modulus2);
 }
 
-
+} // namespace XboxInternals

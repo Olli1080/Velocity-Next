@@ -22,6 +22,9 @@
 #include <cmath>
 #include <memory>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALSSHARED_EXPORT FatxDrive
 {
 public:
@@ -172,3 +175,5 @@ private:
     FatxDriveType type;
     bool onlyVerify;
 };
+
+} // namespace XboxInternals

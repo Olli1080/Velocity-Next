@@ -2,6 +2,8 @@
 
 #include <XboxInternals/Error.h>
 
+using namespace XboxInternals;
+
 namespace ProfileEditing
 {
 

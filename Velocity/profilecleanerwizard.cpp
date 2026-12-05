@@ -3,6 +3,8 @@
 #include <XboxInternals/Error.h>
 #include "ui_profilecleanerwizard.h"
 
+using namespace XboxInternals;
+
 ProfileCleanerWizard::ProfileCleanerWizard(QWidget *parent) :
     QWizard(parent), ui(new Ui::ProfileCleanerWizard), profileOpened(false), op(Dust)
 {

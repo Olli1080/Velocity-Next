@@ -19,7 +19,7 @@ namespace Ui {
 class DeviceContentViewer;
 }
 
-Q_DECLARE_METATYPE(IXContentHeader*)
+Q_DECLARE_METATYPE(XboxInternals::IXContentHeader*)
 
 enum class ContentItemType : quint32
 {
@@ -47,39 +47,39 @@ private slots:
     void on_treeWidget_currentItemChanged(QTreeWidgetItem *current, QTreeWidgetItem *previous);
     void showContextMenu(const QPoint &pos);
     void on_btnViewPackage_clicked();
-    void onNewDevicesDetected(QList<FatxDrive*> newDrives);
+    void onNewDevicesDetected(QList<XboxInternals::FatxDrive*> newDrives);
     void onHelperRequired();
 
 protected:
     void resizeEvent(QResizeEvent *event) override;
 
 private:
-    void startContentLoad(const QList<XContentDevice *> &candidates);
+    void startContentLoad(const QList<XboxInternals::XContentDevice *> &candidates);
 
     // Dims the viewer and shows "Scanning for content...", with the busy bar in
     // the main window's status bar. The scan cannot be cancelled.
     void setScanning(bool scanning);
 
     Ui::DeviceContentViewer *ui;
-    QFutureWatcher<QList<XContentDevice *>> *loadWatcher = nullptr;
+    QFutureWatcher<QList<XboxInternals::XContentDevice *>> *loadWatcher = nullptr;
     QLabel *scanOverlay = nullptr;
     // Drives the overlay/busy bar explicitly. Comparing against
     // scanOverlay->isVisible() was wrong whenever the dialog itself was hidden
     // (minimised, or detection arriving while it is not on screen): the hide
     // branch then returned early, leaving the busy bar running.
     bool scanning = false;
-    QList<XContentDevice *> queuedContent;
+    QList<XboxInternals::XContentDevice *> queuedContent;
     QStatusBar *statusBar;
-    QList<XContentDevice*> devices;
-    IXContentHeader *currentPackage;
+    QList<XboxInternals::XContentDevice*> devices;
+    XboxInternals::IXContentHeader *currentPackage;
     QProgressBar *progressBar;
     FatxDeviceNotifier *deviceNotifier;
     std::shared_ptr<HelperClient> helperClient;
-    XContentDevice *currentDevice;
+    XboxInternals::XContentDevice *currentDevice;
 
     void LoadDevicesp();
     void LoadSharedItemCategory(const QString &category,
-                                std::vector<XContentDeviceSharedItem> *items,
+                                std::vector<XboxInternals::XContentDeviceSharedItem> *items,
                                 QTreeWidgetItem *parent, const QString &iconPath);
     void ClearSidePanel();
     void SetLabelText(QLabel *label, const QString &text);
@@ -92,5 +92,5 @@ private:
 
     // Validate the given files and inject them into the device, remapping the
     // profile of saved games when necessary.
-    void CopyFilesToDevice(XContentDevice *device, const QStringList &files);
+    void CopyFilesToDevice(XboxInternals::XContentDevice *device, const QStringList &files);
 };

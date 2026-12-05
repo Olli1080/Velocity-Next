@@ -21,7 +21,7 @@
 
 struct StfsExtractEntry
 {
-    StfsFileEntry entry;
+    XboxInternals::StfsFileEntry entry;
     // the folder below the output directory, with a trailing separator
     QString path;
 };
@@ -32,20 +32,20 @@ struct StfsExtractEntry
 // cancelProgressDialogs).
 struct StfsExtractJob
 {
-    StfsPackage *package;
+    XboxInternals::StfsPackage *package;
     std::vector<StfsExtractEntry> files;
 };
 
 struct SvodExtractJob
 {
-    SVOD *svod;
-    std::vector<GdfxFileEntry> files;
+    XboxInternals::SVOD *svod;
+    std::vector<XboxInternals::GdfxFileEntry> files;
 };
 
 struct FatxExtractJob
 {
-    FatxDrive *drive;
-    std::vector<FatxFileEntry> files;
+    XboxInternals::FatxDrive *drive;
+    std::vector<XboxInternals::FatxFileEntry> files;
     // File i goes to relativePaths[i] below the output directory when that is
     // given, otherwise to its FATX path below rootPath.
     QString rootPath;
@@ -54,9 +54,9 @@ struct FatxExtractJob
 
 struct FatxInjectJob
 {
-    FatxDrive *drive;
+    XboxInternals::FatxDrive *drive;
     QStringList localFiles;
-    FatxFileEntry *parentEntry;
+    XboxInternals::FatxFileEntry *parentEntry;
     // A local file below rootPath keeps its folders below parentEntry; with an
     // empty rootPath every file goes straight into parentEntry.
     QString rootPath;
@@ -100,7 +100,7 @@ signals:
 private:
     // Each returns the message to show the user, or an empty string on success.
     QString extractStfsFile(StfsExtractJob &job, StfsExtractEntry &entry);
-    QString extractSvodFile(SvodExtractJob &job, GdfxFileEntry &entry);
+    QString extractSvodFile(SvodExtractJob &job, XboxInternals::GdfxFileEntry &entry);
     QString copyFatxFile(FatxExtractJob &job, qsizetype index);
 
     MultiProgressDialog *dialog_;

@@ -5,6 +5,6 @@
 #include <XboxInternals/Fatx/FatxConstants.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 
-Q_DECLARE_METATYPE(FatxFileEntry*)
-Q_DECLARE_METATYPE(FatxDrive*)
-Q_DECLARE_METATYPE(Partition*)
+Q_DECLARE_METATYPE(XboxInternals::FatxFileEntry*)
+Q_DECLARE_METATYPE(XboxInternals::FatxDrive*)
+Q_DECLARE_METATYPE(XboxInternals::Partition*)

@@ -26,16 +26,16 @@ T AddClamped(T value, long long delta)
 }
 
 // Creates `setting` as an Int32 setting with value 0 if the GPD doesn't have it.
-void EnsureInt32Setting(GpdBase &gpd, SettingEntry &setting, u64 id);
+void EnsureInt32Setting(XboxInternals::GpdBase &gpd, XboxInternals::SettingEntry &setting, u64 id);
 
 // The gamercard totals (dashboard settings GamercardAchievementsEarned and
 // GamercardCred), created when missing.
-void AddToGamercardTotals(DashboardGpd &dashboard, int achievements, int gamerscore);
+void AddToGamercardTotals(XboxInternals::DashboardGpd &dashboard, int achievements, int gamerscore);
 
 // The per-title totals in a game GPD (GamercardTitleAchievementsEarned and
 // GamercardTitleCredEarned), created when missing. The GPD must be open for
 // writing.
-void AddToTitleSettings(GameGpd &gpd, int achievements, int gamerscore);
-void SetTitleSettings(GameGpd &gpd, u32 achievements, u32 gamerscore);
+void AddToTitleSettings(XboxInternals::GameGpd &gpd, int achievements, int gamerscore);
+void SetTitleSettings(XboxInternals::GameGpd &gpd, u32 achievements, u32 gamerscore);
 
 } // namespace ProfileEditing

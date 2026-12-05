@@ -66,7 +66,7 @@
 #include <XboxInternals/Xex/Xuiz.h>
 #include <XboxInternals/IO/DeviceIO.h>
 
-Q_DECLARE_METATYPE( StfsPackage* )
+Q_DECLARE_METATYPE( XboxInternals::StfsPackage* )
 
 namespace Ui
 {
@@ -75,7 +75,7 @@ class MainWindow;
 
 struct Arguments
 {
-    std::shared_ptr<StfsPackage> package;
+    std::shared_ptr<XboxInternals::StfsPackage> package;
     QString tempFilePath;
     bool fromPackageViewer;
 };
@@ -86,7 +86,7 @@ class MainWindow : public QMainWindow
 
 public:
     explicit MainWindow(QList<QUrl> arguments, QWidget *parent = 0);
-    void LoadPlugin(QString filename, bool addToMenu, StfsPackage *package = nullptr);
+    void LoadPlugin(QString filename, bool addToMenu, XboxInternals::StfsPackage *package = nullptr);
     void LoadAllPlugins();
     ~MainWindow();
 

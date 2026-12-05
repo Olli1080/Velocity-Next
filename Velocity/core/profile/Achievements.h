@@ -18,21 +18,21 @@ namespace ProfileEditing
 // Locks or unlocks achievement `index` of `game`. Unlocking online also sets
 // the unlock time and the game's last-played time to `now`. Setting the state
 // an achievement already has changes nothing.
-void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
-        UnlockState state, FileTimePoint now);
+void SetAchievementState(XboxInternals::DashboardGpd &dashboard, GameTitle &game, size_t index,
+        UnlockState state, XboxInternals::FileTimePoint now);
 
 // Sets the unlock time of achievement `index`. Returns false when the time is
 // already the stored one.
-bool SetAchievementUnlockTime(GameTitle &game, size_t index, FileTimePoint time);
+bool SetAchievementUnlockTime(GameTitle &game, size_t index, XboxInternals::FileTimePoint time);
 
 // Unlocks every locked achievement of `game` offline. Achievements unlocked
 // online stay online.
-void UnlockAllAchievements(DashboardGpd &dashboard, GameTitle &game);
+void UnlockAllAchievements(XboxInternals::DashboardGpd &dashboard, GameTitle &game);
 
 // Adds a new, locked achievement to `game` and returns its index. `png` may be
 // empty; otherwise it must be a PNG image. The game's totals only change once
 // the achievement has been written.
-size_t AddAchievement(DashboardGpd &dashboard, GameTitle &game, AchievementEntry entry,
+size_t AddAchievement(XboxInternals::DashboardGpd &dashboard, GameTitle &game, XboxInternals::AchievementEntry entry,
         const std::vector<u8> &png);
 
 } // namespace ProfileEditing

@@ -1,5 +1,8 @@
 #include <XboxInternals/Fatx/XContentDeviceTitle.h>
 
+namespace XboxInternals
+{
+
 XContentDeviceTitle::XContentDeviceTitle() :
     XContentDeviceItem()
 {
@@ -51,3 +54,5 @@ u8 *XContentDeviceTitle::GetProfileID()
         return nullptr;
     return titleSaves.at(0).content->metaData->profileID;
 }
+
+} // namespace XboxInternals

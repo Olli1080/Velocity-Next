@@ -6,6 +6,8 @@
 
 #include <QSignalBlocker>
 
+using namespace XboxInternals;
+
 ProfileEditor::ProfileEditor(QStatusBar *statusBar, StfsPackage *profile, bool dispose,
         QWidget *parent) :
     QDialog(parent), ui(new Ui::ProfileEditor), profile(profile), uploader(nullptr),

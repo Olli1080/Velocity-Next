@@ -8,6 +8,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 enum class XeKeysRsaKeys
 {
     PIRS = 0,
@@ -174,3 +177,5 @@ public:
             u8 *signature);
 
 };
+
+} // namespace XboxInternals

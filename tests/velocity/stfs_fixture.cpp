@@ -6,6 +6,8 @@
 #include <random>
 #include <stdexcept>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 
 namespace VelocityTest

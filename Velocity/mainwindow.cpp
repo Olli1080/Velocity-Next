@@ -10,6 +10,8 @@
 #include <QUrl>
 #include <QVersionNumber>
 
+using namespace XboxInternals;
+
 namespace
 {
 constexpr const char *kGitHubReleasesApi =

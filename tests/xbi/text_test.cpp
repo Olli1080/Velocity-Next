@@ -12,6 +12,8 @@
 
 #include <vector>
 
+using namespace XboxInternals;
+
 TEST(Hex, FormatsNumbersAndBytes)
 {
     EXPECT_EQ(Hex::Number(0x4D5307E6), "4D5307E6");

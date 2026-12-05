@@ -99,9 +99,9 @@ private:
     QStatusBar *statusBar;
 
     u8 imagesLoaded;
-    ConsoleType consoleType;
+    XboxInternals::ConsoleType consoleType;
 
     void openWallpaper(QLabel *imageViewer, QImage *saveImage);
 
-    void injectImage(StfsPackage *theme, QImage *image, QString fileName);
+    void injectImage(XboxInternals::StfsPackage *theme, QImage *image, QString fileName);
 };

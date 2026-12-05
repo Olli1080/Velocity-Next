@@ -26,6 +26,8 @@
 
 #include <memory>
 
+using namespace XboxInternals;
+
 namespace
 {
     constexpr qint64 kMaxTotalSize = 16LL * 1024 * 1024 * 1024; // 16 GiB

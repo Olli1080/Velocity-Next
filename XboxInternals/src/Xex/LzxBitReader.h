@@ -5,6 +5,9 @@
 
 #include <cstddef>
 
+namespace XboxInternals
+{
+
 namespace XexLzx
 {
     // 16-bit little-endian words, bits taken MSB-first. One reader covers one
@@ -28,3 +31,5 @@ namespace XexLzx
         int bitCount;
     };
 }
+
+} // namespace XboxInternals

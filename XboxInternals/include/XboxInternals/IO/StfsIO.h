@@ -3,6 +3,9 @@
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT StfsIO : public BaseIO
 {
 public:
@@ -35,3 +38,5 @@ private:
     bool didChangeSize;
     u32 blocksAllocated;
 };
+
+} // namespace XboxInternals

@@ -41,6 +41,8 @@
 #include <string>
 #include <vector>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 using namespace DiscExtract;
 using XboxInternals::Iso::IsoEntry;

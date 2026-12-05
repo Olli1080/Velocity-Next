@@ -10,19 +10,19 @@
 #include <chrono>
 #include <optional>
 
-inline QDateTime ToQDateTime(FileTimePoint time)
+inline QDateTime ToQDateTime(XboxInternals::FileTimePoint time)
 {
     const auto milliseconds = std::chrono::floor<std::chrono::milliseconds>(time.time_since_epoch());
     return QDateTime::fromMSecsSinceEpoch(milliseconds.count());
 }
 
 // No time is an invalid QDateTime.
-inline QDateTime ToQDateTime(const std::optional<FileTimePoint> &time)
+inline QDateTime ToQDateTime(const std::optional<XboxInternals::FileTimePoint> &time)
 {
     return time ? ToQDateTime(*time) : QDateTime();
 }
 
-inline FileTimePoint ToFileTimePoint(const QDateTime &time)
+inline XboxInternals::FileTimePoint ToFileTimePoint(const QDateTime &time)
 {
-    return FileTimePoint(std::chrono::milliseconds(time.toMSecsSinceEpoch()));
+    return XboxInternals::FileTimePoint(std::chrono::milliseconds(time.toMSecsSinceEpoch()));
 }

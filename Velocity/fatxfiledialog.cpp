@@ -1,6 +1,8 @@
 #include "fatxfiledialog.h"
 #include "ui_fatxfiledialog.h"
 
+using namespace XboxInternals;
+
 FatxFileDialog::FatxFileDialog(FatxDrive *drive, FatxFileEntry *entry, u32 clusterSize,
         QString type, QWidget *parent) :
     QDialog(parent), ui(new Ui::FatxFileDialog), entry(entry), type(type), drive(drive)

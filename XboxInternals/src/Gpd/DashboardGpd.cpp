@@ -3,6 +3,9 @@
 #include <sstream>
 #include <format>
 
+namespace XboxInternals
+{
+
 using std::stringstream;
 
 
@@ -237,4 +240,4 @@ DashboardGpd::~DashboardGpd(void)
 {
 }
 
-
+} // namespace XboxInternals

@@ -20,6 +20,8 @@
 #include <string>
 #include <vector>
 
+using namespace XboxInternals;
+
 using namespace XbiTest;
 
 TEST(Stfs, NameMatchingAndGeometry)

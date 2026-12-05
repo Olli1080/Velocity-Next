@@ -13,6 +13,9 @@
 #include <memory>
 #include <string>
 
+namespace XboxInternals
+{
+
 class XexBaseIO;
 class XexAesIO;
 class XexZeroBasedCompressionIO;
@@ -215,3 +218,5 @@ private:
     friend class XexAesIO;
     friend class XexZeroBasedCompressionIO;
 };
+
+} // namespace XboxInternals

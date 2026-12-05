@@ -4,6 +4,8 @@
 #include <XboxInternals/Narrow.h>
 #include "ui_gamerpicturepackdialog.h"
 
+using namespace XboxInternals;
+
 GamerPicturePackDialog::GamerPicturePackDialog(QStatusBar *statusBar, QWidget *parent) :
     QDialog(parent), ui(new Ui::GamerPicturePackDialog), statusBar(statusBar), isSearching(false),
     totalRequests(0), completedRequests(0), foundPictures(0), totalQueuedSearches(0), completedSearches(0),

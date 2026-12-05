@@ -15,7 +15,7 @@ class PropertiesDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit PropertiesDialog(StfsFileEntry *entry, QString location, bool *changed, QIcon icon,
+    explicit PropertiesDialog(XboxInternals::StfsFileEntry *entry, QString location, bool *changed, QIcon icon,
             bool hasChildren, QWidget *parent = 0);
     ~PropertiesDialog();
 
@@ -37,5 +37,5 @@ private:
 
     Ui::PropertiesDialog *ui;
     bool *changed;
-    StfsFileEntry *entry;
+    XboxInternals::StfsFileEntry *entry;
 };

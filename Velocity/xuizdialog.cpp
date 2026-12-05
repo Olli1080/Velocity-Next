@@ -4,6 +4,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
+using namespace XboxInternals;
+
 XuizDialog::XuizDialog(QStatusBar *statusBar, std::unique_ptr<Xuiz> openedXuiz, QWidget *parent) :
     QDialog(parent), ui(new Ui::XuizDialog), statusBar(statusBar), xuiz(std::move(openedXuiz))
 {

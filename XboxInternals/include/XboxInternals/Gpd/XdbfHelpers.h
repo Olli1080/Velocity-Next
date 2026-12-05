@@ -9,6 +9,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT XdbfHelpers
 {
 public:
@@ -42,4 +45,4 @@ public:
             std::initializer_list<std::reference_wrapper<const std::wstring>> strings);
 };
 
-
+} // namespace XboxInternals

@@ -28,14 +28,14 @@ namespace Ui
 class SvodDialog;
 }
 
-Q_DECLARE_METATYPE( GdfxFileEntry* )
+Q_DECLARE_METATYPE( XboxInternals::GdfxFileEntry* )
 
 class SvodDialog : public QDialog
 {
     Q_OBJECT
 
 public:
-    explicit SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent = 0,
+    explicit SvodDialog(XboxInternals::SVOD *svod, QStatusBar *statusBar, QWidget *parent = 0,
             bool disposeSvod = true);
     ~SvodDialog();
 
@@ -58,11 +58,11 @@ private slots:
 
 private:
     Ui::SvodDialog *ui;
-    SVOD *svod;
+    XboxInternals::SVOD *svod;
     bool disposeSvod;
     QStatusBar *statusBar;
 
-    void loadListing(QTreeWidgetItem *parent, std::vector<GdfxFileEntry> *files);
+    void loadListing(QTreeWidgetItem *parent, std::vector<XboxInternals::GdfxFileEntry> *files);
 
     friend void UpdateProgress(u32 cur, u32 total, void *arg);
 };

@@ -5,6 +5,8 @@
 #include <QImage>
 #include <QPixmap>
 
+using namespace XboxInternals;
+
 ProfileSelectionDialog::ProfileSelectionDialog(std::vector<XContentDeviceProfile> *profiles,
                                                const QString &fileName, QWidget *parent) :
     QDialog(parent), ui(new Ui::ProfileSelectionDialog), profiles(profiles),

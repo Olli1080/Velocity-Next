@@ -1,6 +1,8 @@
 #include "fatxpathgendialog.h"
 #include "ui_fatxpathgendialog.h"
 
+using namespace XboxInternals;
+
 FATXPathGenDialog::FATXPathGenDialog(std::unique_ptr<StfsPackage> openedPackage, QWidget *parent) :
     QDialog(parent), ui(new Ui::FATXPathGenDialog), package(std::move(openedPackage))
 {

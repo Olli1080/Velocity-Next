@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+using namespace XboxInternals;
+
 namespace DeviceBrowsing
 {
 

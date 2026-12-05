@@ -42,7 +42,7 @@
 
 #include <memory>
 
-Q_DECLARE_METATYPE( StfsFileEntry* )
+Q_DECLARE_METATYPE( XboxInternals::StfsFileEntry* )
 
 namespace Ui
 {
@@ -60,7 +60,7 @@ class PackageViewer : public QDialog,
     Q_OBJECT
 
 public:
-    explicit PackageViewer(QStatusBar *statusBar, StfsPackage *package, QList<QAction*> gpdActions,
+    explicit PackageViewer(QStatusBar *statusBar, XboxInternals::StfsPackage *package, QList<QAction*> gpdActions,
             QList<QAction*> gameActions, QWidget *parent = nullptr, bool disposePackage = true);
     ~PackageViewer();
 
@@ -98,7 +98,7 @@ private:
     // IPackageView
     void showHeader(const PackageEditing::PackageHeader &header) override;
     void showEntries(const QList<PackageEditing::PackageRow> &rows) override;
-    QString keyVaultPath(ConsoleType type) override;
+    QString keyVaultPath(XboxInternals::ConsoleType type) override;
     QString askNewName(const QString &current) override;
 
     void AddRows(const QList<PackageEditing::PackageRow> &rows, QTreeWidgetItem *parent);
@@ -108,7 +108,7 @@ private:
     void Extract(const std::vector<PackageEditing::ExtractItem> &files, const QString &destination);
     void OpenItem(QTreeWidgetItem *item, const QString &type);
 
-    StfsPackage *package;
+    XboxInternals::StfsPackage *package;
     bool disposePackage;
     std::unique_ptr<PackageEditing::PackagePresenter> presenter;
     QWidget *parent;

@@ -4,6 +4,9 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
+
 std::string AccountHelpers::CountryToString(XboxLiveCountry country)
 {
     return XdbfHelpers::RegionIDtoString(country);
@@ -82,4 +85,4 @@ std::string AccountHelpers::ConsoleLanguageToString(ConsoleLanguage language)
     }
 }
 
-
+} // namespace XboxInternals

@@ -1,5 +1,8 @@
 #include <XboxInternals/Fatx/XContentDeviceSharedItem.h>
 
+namespace XboxInternals
+{
+
 XContentDeviceSharedItem::XContentDeviceSharedItem() :
     XContentDeviceItem()
 {
@@ -18,3 +21,4 @@ XContentDeviceSharedItem::XContentDeviceSharedItem(std::string pathOnDevice, std
 
 }
 
+} // namespace XboxInternals

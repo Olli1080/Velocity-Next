@@ -9,6 +9,9 @@
 #include <optional>
 #include <ratio>
 
+namespace XboxInternals
+{
+
 // A FILETIME as its two 32-bit halves. The high half comes first here;
 // readers fill each half explicitly, so the order is not an on-disk layout.
 struct FileTime
@@ -26,9 +29,6 @@ using FileTimeTicks = std::chrono::duration<i64, std::ratio<1, 10'000'000>>;
 // so every valid FILETIME (1601 to 30828) fits; system_clock::time_point
 // itself counts nanoseconds on libstdc++ and cannot reach back to 1601.
 using FileTimePoint = std::chrono::sys_time<FileTimeTicks>;
-
-namespace XboxInternals
-{
 
 // FILETIME 0 (1601) counted in FileTimeTicks from 1970.
 inline constexpr u64 FileTimeUnixEpoch = 116'444'736'000'000'000ULL;

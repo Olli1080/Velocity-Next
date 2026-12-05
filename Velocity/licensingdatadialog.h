@@ -14,7 +14,7 @@
 struct LicenseTypeStruct
 {
     QString name;
-    LicenseType value;
+    XboxInternals::LicenseType value;
 };
 
 namespace Ui
@@ -27,7 +27,7 @@ class LicensingDataDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit LicensingDataDialog(QStatusBar *statusBar, LicenseEntry *entryTable, bool unlockable,
+    explicit LicensingDataDialog(QStatusBar *statusBar, XboxInternals::LicenseEntry *entryTable, bool unlockable,
             QWidget *parent = 0);
     ~LicensingDataDialog();
 
@@ -40,7 +40,7 @@ private slots:
 
 private:
     Ui::LicensingDataDialog *ui;
-    LicenseEntry *entryTable;
+    XboxInternals::LicenseEntry *entryTable;
     QStatusBar *statusBar;
 
     QComboBox *cmbxLicenseTypes[16];

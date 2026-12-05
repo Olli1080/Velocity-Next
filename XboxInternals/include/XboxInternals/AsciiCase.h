@@ -8,6 +8,9 @@
 #include <string>
 #include <string_view>
 
+namespace XboxInternals
+{
+
 namespace AsciiCase
 {
 
@@ -50,3 +53,5 @@ constexpr bool EndsWith(std::string_view text, std::string_view suffix)
 }
 
 } // namespace AsciiCase
+
+} // namespace XboxInternals

@@ -4,6 +4,9 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
 
+namespace XboxInternals
+{
+
 enum class StfsPackageFlags : u32
 {
     PEC = 1,
@@ -151,3 +154,5 @@ struct Version
 {
     u16 major, minor, build, revision;
 };
+
+} // namespace XboxInternals

@@ -10,6 +10,8 @@
 #include <QNetworkRequest>
 #include <QTimer>
 
+using namespace XboxInternals;
+
 using namespace GameAdding;
 
 namespace

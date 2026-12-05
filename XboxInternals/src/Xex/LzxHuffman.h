@@ -5,6 +5,9 @@
 
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 
+namespace XboxInternals
+{
+
 namespace XexLzx
 {
     struct Huffman
@@ -26,3 +29,5 @@ namespace XexLzx
         bool empty;
     };
 }
+
+} // namespace XboxInternals

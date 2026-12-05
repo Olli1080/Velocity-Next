@@ -4,6 +4,9 @@
 #include <algorithm>
 #include <memory>
 
+namespace XboxInternals
+{
+
 MultiFileIO::MultiFileIO(std::vector<std::string> filePaths) : pos(0), currentIOIndex(0)
 {
     files.reserve(filePaths.size());
@@ -148,4 +151,4 @@ void MultiFileIO::calculateLengthOfAllFiles()
         lengthOfFiles += files.at(i)->Length();
 }
 
-
+} // namespace XboxInternals

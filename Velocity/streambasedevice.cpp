@@ -6,6 +6,8 @@
 #include <exception>
 #include <string>
 
+using namespace XboxInternals;
+
 StreamBaseDevice::StreamBaseDevice(std::vector<FileExtent> extentsIn, u64 fileSizeIn,
         ReadAt readAtIn, QObject *parent) :
     QIODevice(parent), extents(std::move(extentsIn)), fileSize(fileSizeIn),

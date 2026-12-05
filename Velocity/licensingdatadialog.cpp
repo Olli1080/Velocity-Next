@@ -1,6 +1,8 @@
 #include "licensingdatadialog.h"
 #include "ui_licensingdatadialog.h"
 
+using namespace XboxInternals;
+
 LicenseTypeStruct licenseTypes[] =
 {
     { "Unused", LicenseType::Unused },

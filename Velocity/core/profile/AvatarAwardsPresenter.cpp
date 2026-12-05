@@ -8,6 +8,8 @@
 
 #include <exception>
 
+using namespace XboxInternals;
+
 namespace ProfileEditing
 {
 

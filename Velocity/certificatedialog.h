@@ -20,7 +20,7 @@ class CertificateDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit CertificateDialog(QStatusBar *statusBar, Certificate *cert, QWidget *parent,
+    explicit CertificateDialog(QStatusBar *statusBar, XboxInternals::Certificate *cert, QWidget *parent,
             bool readOnly = false);
     ~CertificateDialog();
 
@@ -31,7 +31,7 @@ private slots:
 
 private:
     Ui::CertificateDialog *ui;
-    Certificate *cert;
+    XboxInternals::Certificate *cert;
     QStatusBar *statusBar;
 
     QComboBox *cmbxConsoleType;

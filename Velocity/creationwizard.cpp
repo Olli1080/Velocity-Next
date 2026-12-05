@@ -3,6 +3,8 @@
 #include <XboxInternals/Error.h>
 #include "ui_creationwizard.h"
 
+using namespace XboxInternals;
+
 CreationWizard::CreationWizard(QString *fileName, QWidget *parent) :
     QWizard(parent), ui(new Ui::CreationWizard), magic(Magic::CON), fileName(fileName), consoleType(ConsoleType::Retail)
 {

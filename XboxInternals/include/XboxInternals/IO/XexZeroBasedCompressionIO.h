@@ -3,6 +3,9 @@
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/XexBaseIO.h>
 
+namespace XboxInternals
+{
+
 class Xex;
 
 class XexZeroBasedCompressionIO : public XexBaseIO
@@ -16,3 +19,5 @@ public:
 
     u64 Length() override;
 };
+
+} // namespace XboxInternals

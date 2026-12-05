@@ -30,11 +30,11 @@ public:
     void SetHelperClient(std::shared_ptr<HelperClient> client);
 
 signals:
-    void newDevicesDetected(QList<FatxDrive*> newDevices);
+    void newDevicesDetected(QList<XboxInternals::FatxDrive*> newDevices);
     void helperRequired();
 
 private:
-    std::vector<std::unique_ptr<FatxDrive>> cachedDrives;
+    std::vector<std::unique_ptr<XboxInternals::FatxDrive>> cachedDrives;
     std::atomic<bool> stop;
     std::mutex helperMutex;
     std::shared_ptr<HelperClient> helper;
@@ -42,6 +42,6 @@ private:
     void run() override;
 
     // Uses a client created on the GUI thread; the worker only opens/reads.
-    std::vector<std::unique_ptr<FatxDrive>> loadDrivesThroughHelper(
+    std::vector<std::unique_ptr<XboxInternals::FatxDrive>> loadDrivesThroughHelper(
             const std::shared_ptr<HelperClient> &client);
 };

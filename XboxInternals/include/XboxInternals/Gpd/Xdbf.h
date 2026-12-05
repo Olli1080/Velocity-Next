@@ -10,6 +10,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT Xdbf
 {
 public:
@@ -123,4 +126,4 @@ private:
 
 bool compareEntries(XdbfEntry a, XdbfEntry b);
 
-
+} // namespace XboxInternals

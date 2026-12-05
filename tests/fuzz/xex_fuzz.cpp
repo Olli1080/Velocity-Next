@@ -15,6 +15,8 @@
 #include <string>
 #include <vector>
 
+using namespace XboxInternals;
+
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
 {
     std::vector<u8> buffer(data, data + size);

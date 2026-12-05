@@ -1,6 +1,9 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 
+namespace XboxInternals
+{
+
 std::string AssetHelpers::AssetSubcategoryToString(AssetSubcategory category)
 {
     switch (category)
@@ -218,4 +221,4 @@ std::string AssetHelpers::BinaryAssetTypeToString(BinaryAssetType type)
     }
 }
 
-
+} // namespace XboxInternals

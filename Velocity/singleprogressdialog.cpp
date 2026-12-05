@@ -12,6 +12,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/XContentDevice.h>
 
+using namespace XboxInternals;
+
 namespace
 {
     template <typename... Ts>

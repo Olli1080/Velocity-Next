@@ -23,7 +23,7 @@ class PartitionDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit PartitionDialog(std::vector<PartitionInfo> infos, QWidget *parent = 0);
+    explicit PartitionDialog(std::vector<XboxInternals::PartitionInfo> infos, QWidget *parent = 0);
     ~PartitionDialog();
 
 private slots:
@@ -33,6 +33,6 @@ private slots:
 
 private:
     Ui::PartitionDialog *ui;
-    std::vector<PartitionInfo> partitions;
+    std::vector<XboxInternals::PartitionInfo> partitions;
 
 };

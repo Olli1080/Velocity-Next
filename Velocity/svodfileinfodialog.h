@@ -19,7 +19,7 @@ class SvodFileInfoDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit SvodFileInfoDialog(SVOD *svod, GdfxFileEntry *entry, QString type, QWidget *parent = 0);
+    explicit SvodFileInfoDialog(XboxInternals::SVOD *svod, XboxInternals::GdfxFileEntry *entry, QString type, QWidget *parent = 0);
     ~SvodFileInfoDialog();
 
 private slots:
@@ -31,8 +31,8 @@ private slots:
 
 private:
     Ui::SvodFileInfoDialog *ui;
-    GdfxFileEntry *entry;
-    SVOD *svod;
+    XboxInternals::GdfxFileEntry *entry;
+    XboxInternals::SVOD *svod;
     QString type;
 
     QString getFileType(QString fileName);

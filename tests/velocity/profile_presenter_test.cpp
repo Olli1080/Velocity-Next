@@ -10,6 +10,8 @@
 #include <chrono>
 #include <fstream>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 using namespace ProfileEditing;
 using namespace VelocityTest;

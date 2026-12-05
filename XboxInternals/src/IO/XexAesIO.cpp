@@ -6,6 +6,8 @@
 
 #include <cstring>
 
+namespace XboxInternals
+{
 
 XexAesIO::XexAesIO(BaseIO *io, Xex *xex, const u8 *key) :
     XexBaseIO(io, xex), curAesBlockAddress(0)
@@ -114,3 +116,5 @@ void XexAesIO::AesCbcDecrypt(const u8 *bufferEnc)
         curIV[x] = bufferEnc[x];
     }
 }
+
+} // namespace XboxInternals

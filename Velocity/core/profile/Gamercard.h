@@ -23,7 +23,7 @@ struct Gamercard
     bool recovering = false;
     bool passcodeEnabled = false;
     std::array<u8, 4> passcode{};
-    XboxLiveServiceProvider serviceProvider = XboxLiveServiceProvider::Disabled;
+    XboxInternals::XboxLiveServiceProvider serviceProvider = XboxInternals::XboxLiveServiceProvider::Disabled;
 
     // Dashboard GPD
     std::wstring name;
@@ -38,13 +38,13 @@ struct Gamercard
 
 // Creates the gamercard settings the dashboard GPD lacks, with empty values,
 // so they can be written later.
-void EnsureGamercardSettings(DashboardGpd &dashboard);
+void EnsureGamercardSettings(XboxInternals::DashboardGpd &dashboard);
 
-Gamercard ReadGamercard(Account &account, const DashboardGpd &dashboard);
+Gamercard ReadGamercard(XboxInternals::Account &account, const XboxInternals::DashboardGpd &dashboard);
 
 // Writes `card` into the account (in memory until Account::Save) and the
 // dashboard GPD. The service provider is only changed to production or
 // PartnerNet; any other value leaves the account's provider as it is.
-void WriteGamercard(Account &account, DashboardGpd &dashboard, const Gamercard &card);
+void WriteGamercard(XboxInternals::Account &account, XboxInternals::DashboardGpd &dashboard, const Gamercard &card);
 
 } // namespace ProfileEditing

@@ -22,7 +22,7 @@ class XexDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit XexDialog(std::unique_ptr<Xex> xex, QWidget *parent = nullptr);
+    explicit XexDialog(std::unique_ptr<XboxInternals::Xex> xex, QWidget *parent = nullptr);
     ~XexDialog();
 
 private slots:
@@ -34,7 +34,7 @@ private slots:
 
 private:
     Ui::XexDialog *ui;
-    std::unique_ptr<Xex> xex;
+    std::unique_ptr<XboxInternals::Xex> xex;
     BoxArtRetriever *boxArtRetriever;
 
     void AddExecutableProperty(QString name, u32 value);

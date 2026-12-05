@@ -7,6 +7,9 @@
 #include <botan/mac.h>
 #include <botan/stream_cipher.h>
 
+namespace XboxInternals
+{
+
 namespace
 {
     // The gamertag field holds 0x20 bytes of UTF-16, terminator included.
@@ -445,4 +448,4 @@ Account::~Account(void)
     remove(outPath.c_str());
 }
 
-
+} // namespace XboxInternals

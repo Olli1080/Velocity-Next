@@ -8,6 +8,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT AccountHelpers
 {
 public:
@@ -20,3 +23,4 @@ public:
     static std::string XboxLiveServiceProviderToString(XboxLiveServiceProvider provider);
 };
 
+} // namespace XboxInternals

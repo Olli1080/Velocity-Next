@@ -14,7 +14,7 @@ public:
     IGPDModder() { }
     virtual ~IGPDModder() { }
 
-    virtual void LoadGPD(GameGpd * /* gpd*/, bool */*ok */= nullptr, void * /*args*/ = nullptr) { }
+    virtual void LoadGPD(XboxInternals::GameGpd * /* gpd*/, bool */*ok */= nullptr, void * /*args*/ = nullptr) { }
     virtual QWidget* GetDialog()
     {
         return nullptr;

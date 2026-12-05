@@ -11,7 +11,8 @@
 #include <cstring>
 #include <vector>
 
-using XboxInternals::ToUnderlying;
+namespace XboxInternals
+{
 
 namespace
 {
@@ -687,3 +688,5 @@ u32 StfsPackage::ComputeAllocatedBlocksForSize(u64 sizeBytes)
 {
     return ComputeNumberOfDataBlocks((sizeBytes + 0xFFF) / 0x1000);
 }
+
+} // namespace XboxInternals

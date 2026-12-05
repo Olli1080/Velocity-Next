@@ -11,6 +11,8 @@
 #include <exception>
 #include <system_error>
 
+using namespace XboxInternals;
+
 namespace fs = std::filesystem;
 
 namespace GameAdding

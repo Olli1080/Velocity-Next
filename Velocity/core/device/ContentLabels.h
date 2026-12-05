@@ -30,16 +30,16 @@ class ContentLabels
 {
 public:
     // nullptr: nothing found.
-    const ContentLabel *titleFolder(FatxDrive &drive, const FatxFileEntry &folder);
-    const ContentLabel *dataFile(FatxDrive &drive, FatxFileEntry &file);
-    const ContentLabel *gpd(FatxDrive &drive, FatxFileEntry &file);
+    const ContentLabel *titleFolder(XboxInternals::FatxDrive &drive, const XboxInternals::FatxFileEntry &folder);
+    const ContentLabel *dataFile(XboxInternals::FatxDrive &drive, XboxInternals::FatxFileEntry &file);
+    const ContentLabel *gpd(XboxInternals::FatxDrive &drive, XboxInternals::FatxFileEntry &file);
 
     // The cached label of title `titleId`, if one was found.
     const ContentLabel *cachedTitle(const std::string &titleId) const;
-    const ContentLabel *cachedDataFile(const FatxFileEntry &file) const;
+    const ContentLabel *cachedDataFile(const XboxInternals::FatxFileEntry &file) const;
 
     // Drops what is known about `file`, after it was changed.
-    void forget(const FatxFileEntry &file);
+    void forget(const XboxInternals::FatxFileEntry &file);
 
 private:
     std::map<std::string, ContentLabel> titles;     // by title ID

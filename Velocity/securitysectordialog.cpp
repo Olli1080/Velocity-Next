@@ -3,6 +3,8 @@
 #include <XboxInternals/Error.h>
 #include "ui_securitysectordialog.h"
 
+using namespace XboxInternals;
+
 SecuritySectorDialog::SecuritySectorDialog(FatxDrive *drive, QWidget *parent) :
     QDialog(parent), ui(new Ui::SecuritySectorDialog), drive(drive)
 {

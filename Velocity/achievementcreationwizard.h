@@ -22,7 +22,7 @@ class AchievementCreationWizard : public QWizard
     Q_OBJECT
 
 public:
-    explicit AchievementCreationWizard(std::wstring gameName, QImage *achThumbnail, AchievementEntry *entry,
+    explicit AchievementCreationWizard(std::wstring gameName, QImage *achThumbnail, XboxInternals::AchievementEntry *entry,
             QWidget *parent = 0);
     ~AchievementCreationWizard();
 
@@ -43,6 +43,6 @@ private slots:
 
 private:
     Ui::AchievementCreationWizard *ui;
-    AchievementEntry *achievement;
+    XboxInternals::AchievementEntry *achievement;
     QImage *achThumbnail;
 };

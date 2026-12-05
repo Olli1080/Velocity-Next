@@ -19,7 +19,7 @@ class SecuritySectorDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit SecuritySectorDialog(FatxDrive *drive, QWidget *parent = 0);
+    explicit SecuritySectorDialog(XboxInternals::FatxDrive *drive, QWidget *parent = 0);
     ~SecuritySectorDialog();
 
 private slots:
@@ -29,5 +29,5 @@ private slots:
 
 private:
     Ui::SecuritySectorDialog *ui;
-    FatxDrive *drive;
+    XboxInternals::FatxDrive *drive;
 };

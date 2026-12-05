@@ -15,7 +15,7 @@ class AddressConverterDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit AddressConverterDialog(Xdbf *xdbf, QWidget *parent = 0);
+    explicit AddressConverterDialog(XboxInternals::Xdbf *xdbf, QWidget *parent = 0);
     ~AddressConverterDialog();
 
 private slots:
@@ -25,5 +25,5 @@ private slots:
 
 private:
     Ui::AddressConverterDialog *ui;
-    Xdbf *xdbf;
+    XboxInternals::Xdbf *xdbf;
 };

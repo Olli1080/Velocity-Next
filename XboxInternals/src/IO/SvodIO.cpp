@@ -3,6 +3,9 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Disc/SvodLayout.h>
 
+namespace XboxInternals
+{
+
 namespace
 {
     bool IsEnhanced(const XContentHeader *metadata)
@@ -214,4 +217,4 @@ void SvodIO::Flush()
     io->Flush();
 }
 
-
+} // namespace XboxInternals

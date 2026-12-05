@@ -6,6 +6,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 enum class EndianType
 {
     Big,
@@ -91,3 +94,5 @@ public:
 protected:
     EndianType byteOrder;
 };
+
+} // namespace XboxInternals

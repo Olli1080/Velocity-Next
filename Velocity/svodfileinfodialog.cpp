@@ -5,6 +5,8 @@
 
 #include <QMessageBox>
 
+using namespace XboxInternals;
+
 SvodFileInfoDialog::SvodFileInfoDialog(SVOD *svod, GdfxFileEntry *entry, QString type,
         QWidget *parent) :
     QDialog(parent), ui(new Ui::SvodFileInfoDialog), entry(entry), svod(svod), type(type)

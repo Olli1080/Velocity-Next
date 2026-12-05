@@ -5,6 +5,9 @@
 #include <XboxInternals/Export.h>
 #include <XboxInternals/IO/IndexableMultiFileIO.h>
 
+namespace XboxInternals
+{
+
 class FatxDrive;
 
 // FATX-aware implementation that exposes device segments as an indexed stream.
@@ -20,3 +23,5 @@ protected:
 private:
     FatxDrive *drive;
 };
+
+} // namespace XboxInternals

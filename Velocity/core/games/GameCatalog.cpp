@@ -11,6 +11,8 @@
 #include <format>
 #include <set>
 
+using namespace XboxInternals;
+
 namespace GameAdding
 {
 

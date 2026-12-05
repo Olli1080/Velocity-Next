@@ -11,6 +11,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 // Description: different types of entries in an Xdbf file
 enum class EntryType : u16
 {
@@ -467,4 +470,4 @@ enum class AvatarComponentMasks : u32
 template <>
 struct EnableFlags<AvatarComponentMasks> : std::true_type {};
 
-
+} // namespace XboxInternals

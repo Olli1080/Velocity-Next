@@ -46,7 +46,7 @@ private slots:
 private:
     Ui::ProfileCleanerWizard *ui;
     bool profileOpened;
-    std::unique_ptr<StfsPackage> profile;
+    std::unique_ptr<XboxInternals::StfsPackage> profile;
     QString directory;
     QString profilePath;
     u64 initialSize;
@@ -54,7 +54,7 @@ private:
     CleanOperation op;
 
     void clean();
-    void extractAll(StfsFileListing *f, QString parentDirectory);
+    void extractAll(XboxInternals::StfsFileListing *f, QString parentDirectory);
     void deleteAllRecursive(QDir directory);
-    void injectAll(StfsPackage *profile, QDir currentDirectory, QString currentStfsDir);
+    void injectAll(XboxInternals::StfsPackage *profile, QDir currentDirectory, QString currentStfsDir);
 };

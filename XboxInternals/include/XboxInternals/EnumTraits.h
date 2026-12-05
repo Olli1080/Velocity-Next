@@ -6,13 +6,13 @@
 #include <type_traits>
 #include <utility>
 
+namespace XboxInternals
+{
+
 // Enums read from files specialize this next to their definition. ReadEnum()
 // uses it, so a raw value can never be turned into an unchecked enumerator.
 template <typename E>
 struct EnumTraits;
-
-namespace XboxInternals
-{
 
 // The value of an enumerator as a number (std::to_underlying from C++23).
 template <typename E>
@@ -21,8 +21,6 @@ constexpr std::underlying_type_t<E> ToUnderlying(E value)
 {
     return static_cast<std::underlying_type_t<E>>(value);
 }
-
-} // namespace XboxInternals
 
 // True if a raw value read from a file lies between two enumerators
 // (inclusive), compared as numbers whatever the enum's underlying type.
@@ -47,3 +45,5 @@ constexpr E RawOneOf(u64 raw, std::initializer_list<E> known, E fallback)
     }
     return fallback;
 }
+
+} // namespace XboxInternals

@@ -1,6 +1,8 @@
 #include "propertiesdialog.h"
 #include "ui_propertiesdialog.h"
 
+using namespace XboxInternals;
+
 PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool *changed,
         QIcon icon, bool hasChildren, QWidget *parent) :
     QDialog(parent),

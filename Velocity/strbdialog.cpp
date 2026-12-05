@@ -3,6 +3,8 @@
 #include <XboxInternals/Error.h>
 #include "ui_strbdialog.h"
 
+using namespace XboxInternals;
+
 StrbDialog::StrbDialog(std::unique_ptr<AvatarAsset> openedAsset, QWidget *parent) : QDialog(parent),
     ui(new Ui::StrbDialog), asset(std::move(openedAsset))
 {

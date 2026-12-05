@@ -16,15 +16,15 @@ namespace ProfileEditing
 // Locks or unlocks award `index` of `game`. Unlocking online also sets the
 // unlock time and the game's last-played time to `now`. Setting the state an
 // award already has changes nothing.
-void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index,
-        UnlockState state, FileTimePoint now);
+void SetAvatarAwardState(XboxInternals::DashboardGpd &dashboard, AwardTitle &game, size_t index,
+        UnlockState state, XboxInternals::FileTimePoint now);
 
 // Sets the unlock time of award `index`. Returns false when the time is already
 // the stored one.
-bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, FileTimePoint time);
+bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, XboxInternals::FileTimePoint time);
 
 // Unlocks every award of `game` offline.
-void UnlockAllAvatarAwards(DashboardGpd &dashboard, AwardTitle &game);
+void UnlockAllAvatarAwards(XboxInternals::DashboardGpd &dashboard, AwardTitle &game);
 
 // Stores `png` as image `imageId` in the game GPD, unless an image with that ID
 // is already there. Returns true when it added the image.

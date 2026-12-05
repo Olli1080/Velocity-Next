@@ -10,6 +10,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT Account
 {
 public:
@@ -136,3 +139,4 @@ private:
     void encryptAccount(std::string decryptedPath, ConsoleType consoleType, std::string *encryptedPathOut = nullptr);
 };
 
+} // namespace XboxInternals

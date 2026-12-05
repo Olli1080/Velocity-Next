@@ -34,6 +34,8 @@
     #include <unistd.h>
 #endif
 
+namespace XboxInternals
+{
 
 FatxDrive::FatxDrive(std::string drivePath, FatxDriveType type)  : type(type)
 {
@@ -1382,3 +1384,5 @@ bool FatxDrive::ValidFileName(std::string fileName)
 
     return true;
 }
+
+} // namespace XboxInternals

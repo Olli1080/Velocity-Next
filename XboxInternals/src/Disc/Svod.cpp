@@ -21,6 +21,9 @@
 
 #include <cstdio>
 
+namespace XboxInternals
+{
+
 namespace {
 bool SvodNameEquals(const std::string &a, const std::string &b)
 {
@@ -576,3 +579,5 @@ void SVOD::GetFileListing()
         ReadFileListing(&root, header.rootSector, header.rootSize, "/", 0, visited);
     }
 }
+
+} // namespace XboxInternals

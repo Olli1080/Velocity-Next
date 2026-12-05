@@ -5,6 +5,9 @@
 #include <XboxInternals/Narrow.h>
 #include <sstream>
 
+namespace XboxInternals
+{
+
 using std::stringstream;
 
 std::string XdbfHelpers::EntryTypeToString(EntryType type)
@@ -509,4 +512,4 @@ std::string XdbfHelpers::RegionIDtoString(XboxLiveCountry id)
     }
 }
 
-
+} // namespace XboxInternals

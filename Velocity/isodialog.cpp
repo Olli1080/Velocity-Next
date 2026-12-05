@@ -45,6 +45,8 @@
 #include "XboxInternals/Iso/IsoImage.h"
 #include "XboxInternals/Disc/Gdfx.h"
 
+using namespace XboxInternals;
+
 namespace
 {
     // Thrown from the per-file progress callback so the destructor can join a

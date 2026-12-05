@@ -24,7 +24,7 @@ namespace GameAdding
 // GPD. The session removes both files once it has used them.
 struct DownloadedGame
 {
-    TitleEntry title;
+    XboxInternals::TitleEntry title;
     std::string gameGpd;
     std::string awardGpd;       // empty: no awards
 };
@@ -40,16 +40,16 @@ class GameAdderSession
 public:
     // Reads the dashboard GPD of `profile`, which must outlive the session.
     // Throws std::string.
-    explicit GameAdderSession(StfsPackage &profile, const std::filesystem::path &tempRoot = {});
+    explicit GameAdderSession(XboxInternals::StfsPackage &profile, const std::filesystem::path &tempRoot = {});
     ~GameAdderSession();
 
     GameAdderSession(const GameAdderSession &) = delete;
     GameAdderSession &operator=(const GameAdderSession &) = delete;
 
-    const std::vector<TitleEntry> &played() const { return dashboard->gamesPlayed; }
+    const std::vector<XboxInternals::TitleEntry> &played() const { return dashboard->gamesPlayed; }
     // Whether the profile holds the game's GPD already.
     bool hasGame(u32 titleId) const;
-    ConsoleType consoleType() const;
+    XboxInternals::ConsoleType consoleType() const;
 
     // Opens a copy of the profile's PEC for the award GPDs, or a new one.
     // Returns false if the PEC was unusable (fewer than 3 blocks) and is
@@ -77,12 +77,12 @@ public:
 private:
     void ensureTitlesPlayedSetting();
 
-    StfsPackage &profile;
+    XboxInternals::StfsPackage &profile;
     TempDirectory temp;     // before the files in it, so it goes after them
     std::string dashboardPath;
     std::string pecPath;
-    std::unique_ptr<DashboardGpd> dashboard;
-    std::unique_ptr<StfsPackage> pec;
+    std::unique_ptr<XboxInternals::DashboardGpd> dashboard;
+    std::unique_ptr<XboxInternals::StfsPackage> pec;
     int addedCount = 0;
     bool finished = false;
 };

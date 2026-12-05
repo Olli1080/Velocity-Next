@@ -7,6 +7,9 @@
 #include <random>
 #include <utility>
 
+namespace XboxInternals
+{
+
 Xdbf::Xdbf(const std::string &gpdPath) : Xdbf(std::make_shared<FileIO>(gpdPath))
 {
 }
@@ -990,3 +993,4 @@ bool compareEntries(XdbfEntry a, XdbfEntry b)
         return a.id < b.id;
 }
 
+} // namespace XboxInternals

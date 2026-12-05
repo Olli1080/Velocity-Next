@@ -22,12 +22,12 @@ namespace VelocityTest
 struct ProfileSpec
 {
     std::vector<GameSpec> games;
-    ConsoleType consoleType = ConsoleType::Retail;
-    ContentType contentType = ContentType::Profile;
+    XboxInternals::ConsoleType consoleType = XboxInternals::ConsoleType::Retail;
+    XboxInternals::ContentType contentType = XboxInternals::ContentType::Profile;
 
     std::wstring gamertag = L"Tester";
     bool liveEnabled = true;
-    XboxLiveServiceProvider serviceProvider = XboxLiveServiceProvider::ProductionNet;
+    XboxInternals::XboxLiveServiceProvider serviceProvider = XboxInternals::XboxLiveServiceProvider::ProductionNet;
     u64 xuid = 0x0009000012345678;
     std::wstring motto = L"Motto";
     u32 region = 0;             // 0: no region setting
@@ -49,7 +49,7 @@ public:
     TestProfilePackage &operator=(const TestProfilePackage &) = delete;
 
     // The profile, opened on first use; closePackage() writes it out.
-    StfsPackage &package();
+    XboxInternals::StfsPackage &package();
     void closePackage();
 
     const std::filesystem::path &path() const { return profilePath; }
@@ -60,10 +60,10 @@ public:
     bool contains(const std::string &name);
     std::filesystem::path extract(const std::string &name);
     std::filesystem::path extractFromPec(const std::string &name);
-    std::unique_ptr<Account> account(ConsoleType type);
-    std::unique_ptr<DashboardGpd> dashboard();
-    std::unique_ptr<GameGpd> gameGpd(u32 titleId);
-    std::unique_ptr<AvatarAwardGpd> awardGpd(u32 titleId);
+    std::unique_ptr<XboxInternals::Account> account(XboxInternals::ConsoleType type);
+    std::unique_ptr<XboxInternals::DashboardGpd> dashboard();
+    std::unique_ptr<XboxInternals::GameGpd> gameGpd(u32 titleId);
+    std::unique_ptr<XboxInternals::AvatarAwardGpd> awardGpd(u32 titleId);
 
     static std::string GpdName(u32 titleId);
 
@@ -74,7 +74,7 @@ private:
     TestProfile gpds;
     std::filesystem::path profilePath;
     std::filesystem::path sessionRoot;
-    std::unique_ptr<StfsPackage> open;
+    std::unique_ptr<XboxInternals::StfsPackage> open;
     int extracted = 0;
 };
 

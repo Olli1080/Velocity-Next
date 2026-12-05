@@ -18,6 +18,9 @@
 #include <memory>
 #include <vector>
 
+namespace XboxInternals
+{
+
 namespace fs = std::filesystem;
 
 namespace
@@ -1284,3 +1287,5 @@ BaseIO *Xex::GetRawDataIO()
         return rawDataIO.get();
     }
 }
+
+} // namespace XboxInternals

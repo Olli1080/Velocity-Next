@@ -4,6 +4,9 @@
 
 #include <ios>
 
+namespace XboxInternals
+{
+
 class Xex;
 
 inline constexpr int XEX_NULL_BUFFER_SIZE = 0x10000;
@@ -27,3 +30,5 @@ protected:
     Xex *xex;
     u64 position;
 };
+
+} // namespace XboxInternals

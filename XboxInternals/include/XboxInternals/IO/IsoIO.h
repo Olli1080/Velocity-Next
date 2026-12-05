@@ -10,6 +10,9 @@ namespace XboxInternals::Iso {
     class IsoImage;
 }
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT IsoIO : public BaseIO
 {
 public:
@@ -33,3 +36,5 @@ private:
     XboxInternals::Iso::IsoImage *iso;
     u64 virtualPosition;
 };
+
+} // namespace XboxInternals

@@ -1,5 +1,7 @@
 #include "profile/ProfileTitles.h"
 
+using namespace XboxInternals;
+
 namespace ProfileEditing
 {
 

@@ -1,6 +1,8 @@
 #include "flashdriveconfigdatadialog.h"
 #include "ui_flashdriveconfigdatadialog.h"
 
+using namespace XboxInternals;
+
 FlashDriveConfigDataDialog::FlashDriveConfigDataDialog(FlashDriveConfigurationData *configData,
         QStatusBar *statusBar, QWidget *parent) :
     QDialog(parent), ui(new Ui::FlashDriveConfigDataDialog), statusBar(statusBar),

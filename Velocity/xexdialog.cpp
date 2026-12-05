@@ -5,6 +5,8 @@
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 #include <XboxInternals/Utils.h>
 
+using namespace XboxInternals;
+
 XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
     QDialog(parent), ui(new Ui::XexDialog), xex(std::move(executable))
 {

@@ -22,14 +22,14 @@ struct DownloadError {
 
 // Register DownloadError with Qt's meta-object system for use in signals/slots
 Q_DECLARE_METATYPE(DownloadError)
-Q_DECLARE_METATYPE(TitleEntry)
+Q_DECLARE_METATYPE(XboxInternals::TitleEntry)
 
 class GpdDownloader : public QObject {
     Q_OBJECT
 
 public:
     // Constructor
-    explicit GpdDownloader(TitleEntry entry, int index, bool hasAwards, QObject *parent = nullptr);
+    explicit GpdDownloader(XboxInternals::TitleEntry entry, int index, bool hasAwards, QObject *parent = nullptr);
 
     // Start the download process
     void BeginDownload();
@@ -41,7 +41,7 @@ public:
     [[nodiscard]] int index() const noexcept { return indexIn; }
 
 signals:
-    void FinishedDownloading(QString gamePath, QString awardPath, TitleEntry entry, bool error, DownloadError errorDetails = DownloadError());
+    void FinishedDownloading(QString gamePath, QString awardPath, XboxInternals::TitleEntry entry, bool error, DownloadError errorDetails = DownloadError());
     void ProgressUpdated(qint64 bytesReceived, qint64 bytesTotal, double speedBytesPerSec, int secondsRemaining);
 
 private slots:
@@ -71,7 +71,7 @@ private:
     static constexpr int MAX_RETRY_ATTEMPTS = 5;
     static constexpr int INITIAL_RETRY_DELAY_MS = 1000; // 1 second
 
-    TitleEntry entry;
+    XboxInternals::TitleEntry entry;
     int indexIn;
     bool hasAwards;
     bool gpdWritten = false;

@@ -7,6 +7,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT AvatarAsset
 {
 public:
@@ -58,5 +61,4 @@ private:
     u32 roundUpToBlockAlignment(u32 valueToRound);
 };
 
-
-
+} // namespace XboxInternals

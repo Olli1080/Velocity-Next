@@ -5,6 +5,9 @@
 
 #include <XboxInternals/Export.h>
 
+namespace XboxInternals
+{
+
 class XBOXINTERNALS_EXPORT AssetHelpers
 {
 public:
@@ -19,5 +22,4 @@ public:
     static std::string BlockIDToString(STRRBBlockId id);
 };
 
-
-
+} // namespace XboxInternals

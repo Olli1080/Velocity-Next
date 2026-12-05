@@ -11,6 +11,9 @@
 #include <vector>
 #include <string>
 
+namespace XboxInternals
+{
+
 void StfsPackage::ExtractBlock(u32 blockNum, u8* data, u32 length)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
@@ -630,3 +633,5 @@ void StfsPackage::ReplaceFile(std::string path, std::string pathInPackage, void 
     StfsFileEntry entry = GetFileEntry(pathInPackage, false, nullptr, false);
     ReplaceFile(path, &entry, pathInPackage, replaceProgress, arg);
 }
+
+} // namespace XboxInternals

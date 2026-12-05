@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <string>
 
+using namespace XboxInternals;
+
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size)
 {
     XexLzxDecoder decoder;

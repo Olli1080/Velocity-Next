@@ -9,7 +9,7 @@
 #include <vector>
 #include <unordered_set>
 
-class IsoIO;
+namespace XboxInternals { class IsoIO; }
 
 namespace XboxInternals::Iso {
 

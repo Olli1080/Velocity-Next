@@ -4,6 +4,8 @@
 #include <QUrlQuery>
 #include <memory>
 
+using namespace XboxInternals;
+
 GpdUploader::GpdUploader(QStringList gamePaths, QStringList avatarPaths, QStringList titleIDs,
         bool deleteGpds, QObject *parent = 0) : QObject(parent), gamePaths(gamePaths),
     avatarPaths(avatarPaths), titleIDs(titleIDs), deleteGpds(deleteGpds)

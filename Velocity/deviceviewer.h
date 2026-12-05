@@ -89,7 +89,7 @@ private slots:
 
 private:
     Ui::DeviceViewer *ui;
-    std::vector<std::unique_ptr<FatxDrive>> loadedDrives;
+    std::vector<std::unique_ptr<XboxInternals::FatxDrive>> loadedDrives;
     QList<QAction *> gpdActions, gameActions;
     QStatusBar *statusBar;
     QProgressBar *progressBar;
@@ -115,7 +115,7 @@ private:
         std::shared_ptr<HelperClient> client;
         HelperDeviceHandle handle;
     };
-    QHash<FatxDrive *, HelperDriveSource> helperSources;
+    QHash<XboxInternals::FatxDrive *, HelperDriveSource> helperSources;
 
     // IUserPrompt
     void showStatus(const QString &message) override;
@@ -126,11 +126,11 @@ private:
 
     // IDeviceBrowserView
     void showDrives(const QList<DeviceBrowsing::DriveRow> &drives) override;
-    void showDriveName(FatxDrive *drive, const QString &name) override;
+    void showDriveName(XboxInternals::FatxDrive *drive, const QString &name) override;
     void showDriveHeader(const DeviceBrowsing::DriveHeader &header) override;
     void showEntries(const QList<DeviceBrowsing::EntryRow> &rows) override;
     void appendEntry(const DeviceBrowsing::EntryRow &row) override;
-    void removeEntry(FatxFileEntry *entry) override;
+    void removeEntry(XboxInternals::FatxFileEntry *entry) override;
     void updateEntry(const DeviceBrowsing::EntryRow &row) override;
     void showPath(const QString &path) override;
     void setBackEnabled(bool enabled) override;
@@ -144,10 +144,10 @@ private:
     void requestTitleName(const QString &titleId) override;
 
     void FillEntryItem(QTreeWidgetItem *item, const DeviceBrowsing::EntryRow &row);
-    QTreeWidgetItem *FindEntryItem(FatxFileEntry *entry);
-    void SelectNavigationItem(FatxFileEntry *entry);
-    QTreeWidgetItem *FindNavigationDriveItem(FatxDrive *drive);
-    QTreeWidgetItem *FindNavigationChild(QTreeWidgetItem *parent, FatxFileEntry *entry,
+    QTreeWidgetItem *FindEntryItem(XboxInternals::FatxFileEntry *entry);
+    void SelectNavigationItem(XboxInternals::FatxFileEntry *entry);
+    QTreeWidgetItem *FindNavigationDriveItem(XboxInternals::FatxDrive *drive);
+    QTreeWidgetItem *FindNavigationChild(QTreeWidgetItem *parent, XboxInternals::FatxFileEntry *entry,
             const std::string &name);
     void ToggleFriendlyNames();
     void RefreshTreeNames();
@@ -155,8 +155,8 @@ private:
     bool eventFilter(QObject *watched, QEvent *event) override;
     void LoadFolderTree(QTreeWidgetItem *item);
     void GetSubFilesLocal(QString parent, QStringList &files);
-    FatxFileEntry* GetFatxFileEntry(QTreeWidgetItem *item);
-    std::vector<FatxFileEntry *> SelectedEntries();
+    XboxInternals::FatxFileEntry* GetFatxFileEntry(QTreeWidgetItem *item);
+    std::vector<XboxInternals::FatxFileEntry *> SelectedEntries();
     // Opens a row with the viewer for its detected type. Returns false for
     // directories and unknown types.
     bool OpenFileEntry(QTreeWidgetItem *item);

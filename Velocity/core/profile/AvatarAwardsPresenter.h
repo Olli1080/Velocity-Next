@@ -72,7 +72,7 @@ public:
 class AvatarAwardsPresenter
 {
 public:
-    using Clock = std::function<FileTimePoint()>;
+    using Clock = std::function<XboxInternals::FileTimePoint()>;
 
     AvatarAwardsPresenter(ProfileTitles &titles, IAvatarAwardsView &view, IUserPrompt &prompt,
             Clock clock = {});

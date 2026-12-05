@@ -1,6 +1,8 @@
 #include "certificatedialog.h"
 #include "ui_certificatedialog.h"
 
+using namespace XboxInternals;
+
 CertificateDialog::CertificateDialog(QStatusBar *statusBar, Certificate *cert, QWidget *parent,
         bool readOnly) :
     QDialog(parent), ui(new Ui::CertificateDialog), cert(cert), statusBar(statusBar)

@@ -4,6 +4,9 @@
 #include <XboxInternals/EnumTraits.h>
 #include <vector>
 
+namespace XboxInternals
+{
+
 // Fixed to u32: award entries hold values outside the list (the dashboard
 // writes 0xFFFFFFFF for unlocked awards), which an enum without a fixed
 // underlying type can't represent.
@@ -258,4 +261,4 @@ struct STRBBlock
     u32 dataAddress;
 };
 
-
+} // namespace XboxInternals

@@ -5,6 +5,9 @@
 #include <vector>
 #include <bit>
 
+namespace XboxInternals
+{
+
 BaseIO::BaseIO() :
     byteOrder(EndianType::Big)
 {
@@ -283,3 +286,4 @@ void BaseIO::SwapEndian()
         byteOrder = EndianType::Little;
 }
 
+} // namespace XboxInternals

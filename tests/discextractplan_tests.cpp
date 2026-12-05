@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+using namespace XboxInternals;
+
 using namespace DiscExtract;
 using XboxInternals::Iso::IsoEntry;
 using XboxInternals::Iso::IsoEntryType;

@@ -6,6 +6,9 @@
 #include <cstddef>
 #include <memory>
 
+namespace XboxInternals
+{
+
 /* LZX decoder for XEX compression type 2 ("XCompress"/"basic" compression,
  * XexpLoadCompressedImage 0x800A5938).
  *
@@ -74,3 +77,5 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 };
+
+} // namespace XboxInternals

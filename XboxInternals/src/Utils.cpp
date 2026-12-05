@@ -10,6 +10,9 @@
 #include <filesystem>
 #include <random>
 
+namespace XboxInternals
+{
+
 namespace fs = std::filesystem;
 
 
@@ -195,3 +198,5 @@ bool Utils::SafeJoin(const std::string &root, const std::string &relative, std::
     }
     return true;
 }
+
+} // namespace XboxInternals

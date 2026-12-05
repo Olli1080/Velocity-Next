@@ -15,6 +15,9 @@
 #include <vector>
 #include <iostream>
 
+namespace XboxInternals
+{
+
 // Bytes per entry in the cluster chain map.
 inline constexpr int FAT32 = 4;
 inline constexpr int FAT16 = 2;
@@ -325,3 +328,5 @@ struct UsbSizes
     static const i64 SystemAuxiliary = 0x8000000;
     static const i64 SystemExtended = 0xDFFFC00;
 };
+
+} // namespace XboxInternals

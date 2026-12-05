@@ -91,7 +91,7 @@ public:
 
     // Opens `profile` (which must outlive the presenter) and shows it; on
     // failure tells the user why and returns false.
-    bool open(StfsPackage &profile, ProfileSession::Options options);
+    bool open(XboxInternals::StfsPackage &profile, ProfileSession::Options options);
     ProfileSession *session() { return current.get(); }
 
     void setLiveEnabled(bool enabled);

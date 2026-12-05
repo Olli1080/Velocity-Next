@@ -261,6 +261,15 @@
   (`0x100000`). `EnumTraits.h` adds `ToUnderlying`, `RawInRange` and
   `RawOneOf`, which check a raw value read from a file against an enum without
   converting the enumerators to `u64`.
+- Everything XboxInternals declares is in `namespace XboxInternals`
+  (`XboxInternals::StfsPackage`, `XboxInternals::Hex`, `XboxInternals::Utils`);
+  only the fixed-width aliases in `Types.h` (`u8` … `u64`) stay global. The
+  existing `Iso`, `Asf`, `SvodLayout` and `Disc` namespaces are nested in it as
+  before. Velocity's headers qualify the names, its sources and the tests have
+  `using namespace XboxInternals;`, and plugins must be rebuilt against the new
+  interface headers. The device list connected its signal by string
+  (`SIGNAL(newDevicesDetected(QList<FatxDrive*>))`), which would have stopped
+  matching at run time; it connects through member pointers now.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of

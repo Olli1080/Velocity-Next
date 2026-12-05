@@ -3,6 +3,8 @@
 
 #include <QMessageBox>
 
+using namespace XboxInternals;
+
 using namespace PackageEditing;
 
 namespace

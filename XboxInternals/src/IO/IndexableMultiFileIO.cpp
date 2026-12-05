@@ -4,6 +4,9 @@
 
 #include <algorithm>
 
+namespace XboxInternals
+{
+
 IndexableMultiFileIO::IndexableMultiFileIO()
     : addressInFile(0), fileIndex(0), currentIO(nullptr) {}
 
@@ -153,3 +156,5 @@ u64 IndexableMultiFileIO::GetPosition()
 {
     throw XboxInternals::Error("MultiFileIO: Unused function has been called.\n");
 }
+
+} // namespace XboxInternals

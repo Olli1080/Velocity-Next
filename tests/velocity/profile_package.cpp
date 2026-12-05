@@ -7,6 +7,8 @@
 #include <fstream>
 #include <stdexcept>
 
+using namespace XboxInternals;
+
 namespace VelocityTest
 {
 

@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <exception>
 
+using namespace XboxInternals;
+
 namespace PackageEditing
 {
 

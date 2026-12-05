@@ -1,6 +1,8 @@
 #include "svodvolumedescriptordialog.h"
 #include "ui_svodvolumedescriptordialog.h"
 
+using namespace XboxInternals;
+
 SvodVolumeDescriptorDialog::SvodVolumeDescriptorDialog(QStatusBar *statusBar,
         SvodVolumeDescriptor *descriptor, QWidget *parent) :
     QDialog(parent), ui(new Ui::SvodVolumeDescriptorDialog), descriptor(descriptor),

@@ -11,6 +11,8 @@
 #include <chrono>
 #include <map>
 
+using namespace XboxInternals;
+
 using namespace ProfileEditing;
 using namespace VelocityTest;
 
