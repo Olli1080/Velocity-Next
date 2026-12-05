@@ -1,0 +1,28 @@
+#pragma once
+
+// Between the FILETIME points in time XboxInternals reads and the QDateTime
+// the views show, in local time and to the millisecond (QDateTime's unit).
+
+#include <XboxInternals/FileTime.h>
+
+#include <QDateTime>
+
+#include <chrono>
+#include <optional>
+
+inline QDateTime ToQDateTime(FileTimePoint time)
+{
+    const auto milliseconds = std::chrono::floor<std::chrono::milliseconds>(time.time_since_epoch());
+    return QDateTime::fromMSecsSinceEpoch(milliseconds.count());
+}
+
+// No time is an invalid QDateTime.
+inline QDateTime ToQDateTime(const std::optional<FileTimePoint> &time)
+{
+    return time ? ToQDateTime(*time) : QDateTime();
+}
+
+inline FileTimePoint ToFileTimePoint(const QDateTime &time)
+{
+    return FileTimePoint(std::chrono::milliseconds(time.toMSecsSinceEpoch()));
+}

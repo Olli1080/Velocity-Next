@@ -7,7 +7,7 @@
 
 #include <gtest/gtest.h>
 
-#include <ctime>
+#include <chrono>
 
 using namespace ProfileEditing;
 using namespace VelocityTest;
@@ -15,7 +15,7 @@ using namespace VelocityTest;
 namespace
 {
     constexpr u32 kTitleId = 0x4D5307E6;
-    constexpr time_t kNow = 1700000000;
+    constexpr FileTimePoint kNow = std::chrono::sys_seconds{ std::chrono::seconds{ 1700000000 } };
 
     // One game with one achievement and three awards: a locked male award, a
     // locked female award and an offline award for both.
@@ -53,7 +53,7 @@ TEST(AvatarAwards, UnlockOnlineSetsTheTimes)
     profile.reopen();
     const AvatarAwardData &award = profile.awardGame(0).gpd->avatarAwards[0];
     EXPECT_EQ(StateFromFlags(award.flags), UnlockState::UnlockedOnline);
-    EXPECT_EQ(award.unlockTime, static_cast<unsigned int>(kNow));
+    EXPECT_EQ(award.unlockTime, kNow);
     EXPECT_EQ(profile.awardGame(0).title->lastPlayed, kNow);
 }
 
@@ -88,12 +88,12 @@ TEST(AvatarAwards, UnlockAllSetsTheTotals)
 TEST(AvatarAwards, UnlockTimeIsWrittenOnlyWhenItChanges)
 {
     TestProfile profile = AwardProfile();
-    EXPECT_FALSE(SetAvatarAwardUnlockTime(profile.awardGame(0), 0, 0, 0));
-    EXPECT_TRUE(SetAvatarAwardUnlockTime(profile.awardGame(0), 0, 1650000000, 500));
+    const FileTimePoint time = FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1650000000 } }) + std::chrono::milliseconds(500);
+    EXPECT_TRUE(SetAvatarAwardUnlockTime(profile.awardGame(0), 0, time));
+    EXPECT_FALSE(SetAvatarAwardUnlockTime(profile.awardGame(0), 0, time));
 
     profile.reopen();
-    EXPECT_EQ(profile.awardGame(0).gpd->avatarAwards[0].unlockTime, 1650000000u);
-    EXPECT_EQ(profile.awardGame(0).gpd->avatarAwards[0].unlockTimeMilliseconds, 500u);
+    EXPECT_EQ(profile.awardGame(0).gpd->avatarAwards[0].unlockTime, time);
 }
 
 TEST(AvatarAwards, AwardImagesAreAddedOnce)

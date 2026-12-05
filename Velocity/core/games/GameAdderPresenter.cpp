@@ -6,7 +6,6 @@
 #include "games/GameCatalog.h"
 
 #include <algorithm>
-#include <ctime>
 
 namespace GameAdding
 {
@@ -76,7 +75,7 @@ bool GameAdderPresenter::open()
 void GameAdderPresenter::listingReceived(const QByteArray &json)
 {
     std::optional<std::vector<TitleEntry>> games =
-            ParseGameListing(json, session->played(), std::time(nullptr));
+            ParseGameListing(json, session->played(), XboxInternals::FileTimeNow());
     if (!games)
     {
         view.setListingEnabled(false);

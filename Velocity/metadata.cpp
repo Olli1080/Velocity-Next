@@ -197,7 +197,7 @@ void Metadata::showMetadata(const MetadataForm &form)
         setText(installer + 3, form.bytesProcessed);
 
         insertRow(installer + 4, "Last Modified");
-        lastModified = new QDateTimeEdit(QDateTime::fromSecsSinceEpoch(form.lastModified), this);
+        lastModified = new QDateTimeEdit(form.lastModified, this);
         ui->tableWidget->setCellWidget(installer + 4, 0, lastModified);
     }
 }
@@ -261,7 +261,7 @@ MetadataForm Metadata::readForm() const
         form.currentFileIndex = text(installer + 1);
         form.currentFileOffset = text(installer + 2);
         form.bytesProcessed = text(installer + 3);
-        form.lastModified = lastModified->dateTime().toSecsSinceEpoch();
+        form.lastModified = lastModified->dateTime();
     }
     return form;
 }

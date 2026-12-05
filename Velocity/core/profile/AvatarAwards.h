@@ -3,11 +3,12 @@
 
 // Avatar award edits on an opened profile: the award in its GPD (inside the
 // PEC) and the award counters of the game's title entry in the dashboard GPD.
-// Errors from XboxInternals are thrown as std::string.
+// Errors from XboxInternals are thrown as XboxInternals::Error.
 
 #include "profile/ProfileTitles.h"
 
-#include <ctime>
+#include <XboxInternals/FileTime.h>
+
 #include <vector>
 
 namespace ProfileEditing
@@ -17,12 +18,11 @@ namespace ProfileEditing
 // unlock time and the game's last-played time to `now`. Setting the state an
 // award already has changes nothing.
 void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index,
-        UnlockState state, time_t now);
+        UnlockState state, FileTimePoint now);
 
 // Sets the unlock time of award `index`. Returns false when the time is already
 // the stored one.
-bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, time_t seconds,
-        unsigned int milliseconds);
+bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, FileTimePoint time);
 
 // Unlocks every award of `game` offline.
 void UnlockAllAvatarAwards(DashboardGpd &dashboard, AwardTitle &game);

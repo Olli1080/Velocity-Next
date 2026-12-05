@@ -377,7 +377,7 @@ void XContentHeader::readMetadata()
                 FileTime time;
                 time.highDateTime = io->ReadDword();
                 time.lowDateTime = io->ReadDword();
-                lastModified = XdbfHelpers::FILETIMEtoTimeT(time);
+                lastModified = XboxInternals::ToTimePoint(time);
 
                 io->ReadBytes(cabResumeData, 0x15D0);
                 break;
@@ -591,7 +591,7 @@ void XContentHeader::WriteMetaData()
                 io->Write(currentFileOffset);
                 io->Write(bytesProcessed);
 
-                FileTime time = XdbfHelpers::TimeTtoFILETIME(lastModified);
+                const FileTime time = XboxInternals::ToFileTime(lastModified);
                 io->Write(time.highDateTime);
                 io->Write(time.lowDateTime);
 

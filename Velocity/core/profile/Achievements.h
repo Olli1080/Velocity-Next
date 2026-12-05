@@ -5,11 +5,12 @@
 // step: the achievement in the game GPD, the game's counters (its title entry
 // in the dashboard GPD and two settings in the game GPD) and the gamercard
 // totals in the dashboard GPD. Errors from XboxInternals are thrown as
-// std::string, as everywhere else.
+// XboxInternals::Error.
 
 #include "profile/ProfileTitles.h"
 
-#include <ctime>
+#include <XboxInternals/FileTime.h>
+
 #include <vector>
 
 namespace ProfileEditing
@@ -19,12 +20,11 @@ namespace ProfileEditing
 // the unlock time and the game's last-played time to `now`. Setting the state
 // an achievement already has changes nothing.
 void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
-        UnlockState state, time_t now);
+        UnlockState state, FileTimePoint now);
 
 // Sets the unlock time of achievement `index`. Returns false when the time is
 // already the stored one.
-bool SetAchievementUnlockTime(GameTitle &game, size_t index, time_t seconds,
-        unsigned int milliseconds);
+bool SetAchievementUnlockTime(GameTitle &game, size_t index, FileTimePoint time);
 
 // Unlocks every locked achievement of `game` offline. Achievements unlocked
 // online stay online.

@@ -6,6 +6,7 @@
 
 #include <XboxInternals/Stfs/StfsPackage.h>
 
+#include <QDateTime>
 #include <QList>
 #include <QString>
 
@@ -95,7 +96,7 @@ struct MetadataForm
     QString currentFileIndex;
     QString currentFileOffset;
     QString bytesProcessed;
-    qint64 lastModified = 0;    // seconds since the epoch
+    QDateTime lastModified;
 };
 
 // Why a form can't be saved, worded for a message box.

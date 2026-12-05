@@ -1,5 +1,6 @@
 #include "ytgrdialog.h"
 #include "ui_ytgrdialog.h"
+#include "DateTime.h"
 
 YtgrDialog::YtgrDialog(std::unique_ptr<Ytgr> header, QStatusBar *statusBar, QWidget *parent) :
     QDialog(parent), ui(new Ui::YtgrDialog), ytgr(std::move(header))
@@ -14,7 +15,7 @@ YtgrDialog::YtgrDialog(std::unique_ptr<Ytgr> header, QStatusBar *statusBar, QWid
             QString::number(ytgr->XSignerMinimumVersion.minor) + "." +
             QString::number(ytgr->XSignerMinimumVersion.build) + "." +
             QString::number(ytgr->XSignerMinimumVersion.revision));
-    ui->lblAddedToServer->setText(QDateTime::fromSecsSinceEpoch(ytgr->dateAddedToServer).toString());
+    ui->lblAddedToServer->setText(ToQDateTime(ytgr->dateAddedToServer).toString());
     ui->lblContentLength->setText("0x" + QString::number(ytgr->contentLength, 16).toUpper());
     ui->lblValid->setText((ytgr->valid) ? "Yes" : "No");
     ui->txtContentHash->setText(QtHelpers::ByteArrayToString(ytgr->contentHash, 0x14, true));

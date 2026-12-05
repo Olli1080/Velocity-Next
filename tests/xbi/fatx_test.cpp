@@ -6,7 +6,7 @@
 
 #include "test_helpers.h"
 
-#include <ctime>
+#include <chrono>
 #include <vector>
 
 using namespace XbiTest;
@@ -21,17 +21,10 @@ TEST(Fatx, MSTimeRoundTrip)
 
     for (int year : years)
     {
-        std::tm tm{};
-        tm.tm_year = year - 1900;
-        tm.tm_mon = 5;
-        tm.tm_mday = 15;
-        tm.tm_hour = 13;
-        tm.tm_min = 37;
-        tm.tm_sec = 20;
-        tm.tm_isdst = -1;
-
-        const std::time_t t = std::mktime(&tm);
-        const MSTime back = DWORDToMSTime(MSTimeToDWORD(TimetToMSTime(t)));
+        using namespace std::chrono;
+        const local_seconds local = local_days(std::chrono::year(year) / June / 15) +
+                hours(13) + minutes(37) + seconds(20);
+        const MSTime back = DWORDToMSTime(MSTimeToDWORD(LocalTimeToMSTime(local)));
 
         CHECK(back.year == year && back.month == 6 && back.monthDay == 15 &&
               back.hours == 13 && back.minutes == 37 && back.seconds == 20,

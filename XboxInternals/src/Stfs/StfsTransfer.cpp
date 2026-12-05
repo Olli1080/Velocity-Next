@@ -10,7 +10,6 @@
 #include <unordered_set>
 #include <vector>
 #include <string>
-#include <ctime>
 
 void StfsPackage::ExtractBlock(u32 blockNum, u8* data, u32 length)
 {
@@ -333,7 +332,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = kBlockChainTerminator;
     entry.blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
-    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
+    entry.createdTimeStamp = MSTimeToDWORD(CurrentMSTime());
     entry.accessTimeStamp = entry.createdTimeStamp;
 
     // update the progress if needed

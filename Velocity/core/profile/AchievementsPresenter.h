@@ -3,12 +3,13 @@
 
 #include "profile/ProfileTitles.h"
 
+#include <XboxInternals/FileTime.h>
+
 #include <QByteArray>
 #include <QDateTime>
 #include <QList>
 #include <QString>
 
-#include <ctime>
 #include <functional>
 
 class IUserPrompt;
@@ -74,7 +75,7 @@ public:
 class AchievementsPresenter
 {
 public:
-    using Clock = std::function<time_t()>;
+    using Clock = std::function<FileTimePoint()>;
 
     AchievementsPresenter(ProfileTitles &titles, IAchievementsView &view, IUserPrompt &prompt,
             Clock clock = {});

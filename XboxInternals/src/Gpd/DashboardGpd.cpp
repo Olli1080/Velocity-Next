@@ -130,10 +130,7 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
 
     // read the last time played
     FileTime time = { io->ReadDword(), io->ReadDword() };
-    if (time.highDateTime == 0 && time.lowDateTime == 0)
-        toReturn.lastPlayed = 0;
-    else
-        toReturn.lastPlayed = XdbfHelpers::FILETIMEtoTimeT(time);
+    toReturn.lastPlayed = XboxInternals::ToOptionalTimePoint(time);
 
     // read the game name
     toReturn.gameName = io->ReadWString();
@@ -185,15 +182,11 @@ void DashboardGpd::WriteTitleEntry(TitleEntry *entry)
     io->Write(entry->femaleAvatarAwardCount);
     io->Write(entry->flags);
 
-    // Write the time last played
-    if (entry->lastPlayed == 0)
-        io->SetPosition(xdbf->GetRealAddress(entry->entry.addressSpecifier) + 0x28);
-    else
-    {
-        FileTime time = XdbfHelpers::TimeTtoFILETIME(entry->lastPlayed);
-        io->Write(time.highDateTime);
-        io->Write(time.lowDateTime);
-    }
+    // Write the time last played; never is FILETIME 0. It used to skip the
+    // field instead, which left whatever the entry's memory held before.
+    const FileTime time = XboxInternals::ToFileTime(entry->lastPlayed);
+    io->Write(time.highDateTime);
+    io->Write(time.lowDateTime);
 
     io->Write(entry->gameName);
 

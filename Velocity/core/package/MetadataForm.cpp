@@ -1,10 +1,10 @@
 #include "package/MetadataForm.h"
 
 #include "package/PackageSummary.h"
+#include "DateTime.h"
 
 #include <XboxInternals/Hex.h>
 
-#include <ctime>
 #include <functional>
 #include <limits>
 #include <vector>
@@ -193,7 +193,9 @@ namespace
                     !c.number(form.bytesProcessed, "Bytes Processed", header.bytesProcessed))
                 return false;
             c.set(header.resumeState, static_cast<OnlineContentResumeState>(form.resumeState));
-            c.set(header.lastModified, static_cast<time_t>(form.lastModified));
+            // keep the stored 100 ns ticks unless the shown time was changed
+            if (form.lastModified != ToQDateTime(header.lastModified))
+                c.set(header.lastModified, ToFileTimePoint(form.lastModified));
         }
 
         c.set(header.magic, static_cast<Magic>(form.magic));
@@ -379,7 +381,7 @@ MetadataForm ReadMetadata(const XContentHeader &header, bool pec)
         form.currentFileIndex = QString::number(header.currentFileIndex);
         form.currentFileOffset = QString::number(header.currentFileOffset);
         form.bytesProcessed = QString::number(header.bytesProcessed);
-        form.lastModified = static_cast<qint64>(header.lastModified);
+        form.lastModified = ToQDateTime(header.lastModified);
     }
     return form;
 }

@@ -1,7 +1,6 @@
 #ifndef Ytgr_H
 #define Ytgr_H
 
-#include <ctime>
 #include <iostream>
 #include <memory>
 
@@ -23,7 +22,7 @@ public:
     u32 magic;
     Version XSignerMinimumVersion;
     u32 structSize;
-    time_t dateAddedToServer;
+    FileTimePoint dateAddedToServer;
     u32 contentLength;
     u32 reserved;
     u8 contentHash[0x14];

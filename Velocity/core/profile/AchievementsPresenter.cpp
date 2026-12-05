@@ -4,8 +4,8 @@
 
 #include "profile/Achievements.h"
 #include "UserPrompt.h"
+#include "DateTime.h"
 
-#include <ctime>
 #include <exception>
 
 namespace ProfileEditing
@@ -13,20 +13,16 @@ namespace ProfileEditing
 
 namespace
 {
-    time_t SystemClock()
+    // The edit box shows 1970 for no time, as it always has.
+    QDateTime UnlockTime(const std::optional<FileTimePoint> &time)
     {
-        return static_cast<time_t>(QDateTime::currentSecsSinceEpoch());
-    }
-
-    QDateTime UnlockTime(unsigned int seconds, unsigned int milliseconds)
-    {
-        return QDateTime::fromSecsSinceEpoch(seconds).addMSecs(milliseconds);
+        return ToQDateTime(time.value_or(FileTimePoint{}));
     }
 }
 
 AchievementsPresenter::AchievementsPresenter(ProfileTitles &titles, IAchievementsView &view,
         IUserPrompt &prompt, Clock clock) :
-    titles(titles), view(view), prompt(prompt), clock(clock ? std::move(clock) : Clock(SystemClock))
+    titles(titles), view(view), prompt(prompt), clock(clock ? std::move(clock) : Clock(XboxInternals::FileTimeNow))
 {
 }
 
@@ -79,8 +75,7 @@ void AchievementsPresenter::showSummary(const GameTitle &game)
     GameSummary summary;
     summary.name = QString::fromStdWString(title.gameName);
     summary.titleId = QString::number(title.titleID, 16).toUpper();
-    if (title.lastPlayed != 0)
-        summary.lastPlayed = QDateTime::fromSecsSinceEpoch(title.lastPlayed);
+    summary.lastPlayed = ToQDateTime(title.lastPlayed);
     summary.achievementsUnlocked = title.achievementsUnlocked;
     summary.achievementCount = title.achievementCount;
     summary.gamerscoreUnlocked = title.gamerscoreUnlocked;
@@ -99,7 +94,7 @@ void AchievementsPresenter::showDetails(GameTitle &game, size_t index)
     details.type = QString::fromStdString(GameGpd::GetAchievementType(&entry));
     details.gamerscore = entry.gamerscore;
     details.state = StateFromFlags(entry.flags);
-    details.unlockTime = UnlockTime(entry.unlockTime, entry.unlockTimeMilliseconds);
+    details.unlockTime = UnlockTime(entry.unlockTime);
 
     ImageEntry image;
     if (game.gpd->GetAchievementThumbnail(&entry, &image) && !image.image.empty())
@@ -138,7 +133,7 @@ void AchievementsPresenter::changeState(UnlockState state)
     }
 
     view.setAchievementState(achievementIndex, StateFromFlags(entry.flags));
-    view.showAchievementUnlockTime(UnlockTime(entry.unlockTime, entry.unlockTimeMilliseconds),
+    view.showAchievementUnlockTime(UnlockTime(entry.unlockTime),
             state == UnlockState::UnlockedOnline);
     showSummary(*game);
     view.showGamerscore(titles.dashboard->gamerscoreUnlocked.int32);
@@ -152,10 +147,13 @@ void AchievementsPresenter::changeUnlockTime(const QDateTime &time)
         return;
 
     const size_t index = static_cast<size_t>(achievementIndex);
+    // The view shows times to the millisecond, and 1970 for none: a time it
+    // only echoes back is not an edit.
+    if (time == UnlockTime(game->gpd->achievements[index].unlockTime))
+        return;
     try
     {
-        if (!SetAchievementUnlockTime(*game, index, static_cast<time_t>(time.toSecsSinceEpoch()),
-                static_cast<unsigned int>(time.time().msec())))
+        if (!SetAchievementUnlockTime(*game, index, ToFileTimePoint(time)))
             return;
     }
     catch (const XboxInternals::Error &error)

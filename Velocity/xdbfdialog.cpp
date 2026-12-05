@@ -3,6 +3,7 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Narrow.h>
 #include "ui_xdbfdialog.h"
+#include "DateTime.h"
 
 #include <utility>
 #include <vector>
@@ -372,8 +373,7 @@ void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
                 }
                 case TimeStamp:
                     QMessageBox::about(this, "Setting",
-                            "<html><center><h3>Timestamp Setting</h3><br />" + QDateTime::fromSecsSinceEpoch(
-                                setting.timeStamp).toString() + "</center></html>");
+                            "<html><center><h3>Timestamp Setting</h3><br />" + ToQDateTime(setting.timeStamp).toString() + "</center></html>");
                     break;
                 default:
                     statusBar->showMessage("Cannot view this type of entry", 3000);

@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-#include <ctime>
+#include <chrono>
 #include <map>
 
 using namespace ProfileEditing;
@@ -16,7 +16,7 @@ using namespace VelocityTest;
 
 namespace
 {
-    constexpr time_t kNow = 1700000000;
+    constexpr FileTimePoint kNow = std::chrono::sys_seconds{ std::chrono::seconds{ 1700000000 } };
 
     class FakeAchievementsView : public IAchievementsView
     {
@@ -146,11 +146,11 @@ TEST(AchievementsPresenter, OnlineUnlockMakesTheTimeEditable)
     f.presenter.changeState(UnlockState::UnlockedOnline);
 
     EXPECT_TRUE(f.view.timeEditable);
-    EXPECT_EQ(f.view.unlockTime, QDateTime::fromSecsSinceEpoch(kNow));
+    EXPECT_EQ(f.view.unlockTime, QDateTime::fromSecsSinceEpoch(1700000000));
 
-    f.presenter.changeUnlockTime(QDateTime::fromSecsSinceEpoch(kNow + 60).addMSecs(5));
-    EXPECT_EQ(f.profile.game(0).gpd->achievements[0].unlockTime, static_cast<unsigned int>(kNow + 60));
-    EXPECT_EQ(f.profile.game(0).gpd->achievements[0].unlockTimeMilliseconds, 5u);
+    f.presenter.changeUnlockTime(QDateTime::fromSecsSinceEpoch(1700000060).addMSecs(5));
+    EXPECT_EQ(f.profile.game(0).gpd->achievements[0].unlockTime,
+            kNow + std::chrono::seconds(60) + std::chrono::milliseconds(5));
 }
 
 TEST(AchievementsPresenter, ReselectingTheCurrentStateIsNotAnEdit)

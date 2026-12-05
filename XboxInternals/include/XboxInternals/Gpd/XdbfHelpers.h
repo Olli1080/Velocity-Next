@@ -2,7 +2,6 @@
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Gpd/XdbfDefinitions.h>
-#include <ctime>
 #include <functional>
 #include <initializer_list>
 #include <iostream>
@@ -19,14 +18,6 @@ public:
     static std::string SettingEntryTypeToString(SettingEntryType type);
 
     static bool CompareEntries(XdbfEntry a, XdbfEntry b);
-
-    static std::time_t FILETIMEtoTimeT(FileTime time);
-
-    static unsigned int FILETIMEtoMilliseconds(FileTime time);
-
-    static FileTime TimeTtoFILETIME(std::time_t time);
-
-    static FileTime TimeTtoFILETIME(std::time_t time, unsigned int milliseconds);
 
     static std::string AchievementTypeToString(AchievementFlags type);
 

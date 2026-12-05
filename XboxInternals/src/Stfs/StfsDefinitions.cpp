@@ -4,6 +4,7 @@
 #include <XboxInternals/Export.h>
 #include <XboxInternals/Narrow.h>
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 
@@ -130,28 +131,42 @@ XBOXINTERNALS_EXPORT MSTime DWORDToMSTime(u32 winTime)
     return time;
 }
 
-XBOXINTERNALS_EXPORT MSTime TimetToMSTime(std::time_t time)
+XBOXINTERNALS_EXPORT MSTime LocalTimeToMSTime(std::chrono::local_seconds time)
 {
-    // std::localtime returns a buffer shared by all threads; the _s/_r
-    // variants fill our own.
-    std::tm timeInfo {};
+    const std::chrono::local_days day = std::chrono::floor<std::chrono::days>(time);
+    const std::chrono::year_month_day date(day);
+    const std::chrono::hh_mm_ss<std::chrono::seconds> clock(time - day);
+
+    // a valid date keeps month and day in range, and the clock below 24 hours
+    MSTime toReturn;
+    toReturn.year = XboxInternals::Narrow<u16>(static_cast<int>(date.year()), "STFS: The year");
+    toReturn.month = static_cast<u8>(static_cast<unsigned>(date.month()));
+    toReturn.monthDay = static_cast<u8>(static_cast<unsigned>(date.day()));
+    toReturn.hours = static_cast<u8>(clock.hours().count());
+    toReturn.minutes = static_cast<u8>(clock.minutes().count());
+    toReturn.seconds = static_cast<u8>(clock.seconds().count());
+    return toReturn;
+}
+
+XBOXINTERNALS_EXPORT MSTime CurrentMSTime()
+{
+    // The local time zone. std::chrono::current_zone() would do this, but
+    // libstdc++ has it only from GCC 14 on; localtime_s/_r fill our own
+    // std::tm, where std::localtime would return one shared by all threads.
+    const std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm local {};
 #ifdef _WIN32
-    localtime_s(&timeInfo, &time);
+    localtime_s(&local, &now);
 #else
-    localtime_r(&time, &timeInfo);
+    localtime_r(&now, &local);
 #endif
 
-    // std::tm keeps its fields in range (seconds up to 60, months 0 to 11);
-    // only the year needs a check.
-    MSTime toReturn;
-    toReturn.year = XboxInternals::Narrow<u16>(timeInfo.tm_year + 1900, "STFS: The year");
-    toReturn.month = static_cast<u8>(timeInfo.tm_mon + 1);
-    toReturn.monthDay = static_cast<u8>(timeInfo.tm_mday);
-    toReturn.hours = static_cast<u8>(timeInfo.tm_hour);
-    toReturn.minutes = static_cast<u8>(timeInfo.tm_min);
-    toReturn.seconds = static_cast<u8>(timeInfo.tm_sec);
-
-    return toReturn;
+    using namespace std::chrono;
+    const local_days day(year(local.tm_year + 1900) / month(static_cast<unsigned>(local.tm_mon + 1)) /
+            static_cast<unsigned>(local.tm_mday));
+    // tm_sec is 60 during a leap second; MSTime stores two-second units anyway
+    return LocalTimeToMSTime(day + hours(local.tm_hour) + minutes(local.tm_min) +
+            seconds(std::min(local.tm_sec, 59)));
 }
 
 void WriteStfsVolumeDescriptorEx(StfsVolumeDescriptor *descriptor, BaseIO *io, u32 address)

@@ -12,7 +12,6 @@
 #include <cctype>
 #include <cerrno>
 #include <cstring>
-#include <ctime>
 #include <filesystem>
 #include <unordered_set>
 #include <vector>
@@ -251,7 +250,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
     newEntry->path = parent->path + parent->name + "\\";
 
     // set the times
-    u32 currentTime = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
+    u32 currentTime = MSTimeToDWORD(CurrentMSTime());
     newEntry->creationDate = currentTime;
     newEntry->lastAccessDate = currentTime;
     newEntry->lastWriteDate = currentTime;

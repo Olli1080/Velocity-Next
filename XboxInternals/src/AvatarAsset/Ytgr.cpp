@@ -43,7 +43,7 @@ void Ytgr::Parse()
     FileTime fileTime;
     fileTime.lowDateTime = io->ReadDword();
     fileTime.highDateTime = io->ReadDword();
-    dateAddedToServer = XdbfHelpers::FILETIMEtoTimeT(fileTime);
+    dateAddedToServer = XboxInternals::ToTimePoint(fileTime);
 
     contentLength = io->ReadDword();
     reserved = io->ReadDword();

@@ -7,6 +7,7 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <fstream>
 
 namespace fs = std::filesystem;
@@ -63,7 +64,7 @@ namespace
     {
         ProfileSpec spec;
         spec.games = {
-            { kGame, L"A Game", { {10, UnlockState::UnlockedOnline, 1000}, {20} }, {} },
+            { kGame, L"A Game", { {10, UnlockState::UnlockedOnline, FileTimePoint(std::chrono::seconds(1000))}, {20} }, {} },
             { kAwardGame, L"An Award Game", {}, { {Both} } },
         };
         spec.region = kUnitedKingdom;

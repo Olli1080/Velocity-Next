@@ -11,6 +11,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 
 namespace fs = std::filesystem;
@@ -41,7 +42,7 @@ namespace
         title.achievementCount = 3;
         title.totalGamerscore = 50;
         title.avatarAwardCount = awards;
-        title.lastPlayed = 1700000000;
+        title.lastPlayed = FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1700000000 } });
         return title;
     }
 
@@ -122,7 +123,7 @@ namespace
 TEST(GameCatalog, ListsTheGamesAProfileLacks)
 {
     const std::vector<TitleEntry> played = {NewTitle(kHad, L"Had")};
-    const auto games = ParseGameListing(Listing(), played, 1234);
+    const auto games = ParseGameListing(Listing(), played, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1234 } }));
     ASSERT_TRUE(games);
     ASSERT_EQ(games->size(), 3u);
 
@@ -131,7 +132,7 @@ TEST(GameCatalog, ListsTheGamesAProfileLacks)
     EXPECT_EQ(zeta.gameName, L"Zeta");
     EXPECT_EQ(zeta.achievementCount, 12u);
     EXPECT_EQ(zeta.totalGamerscore, 200u);
-    EXPECT_EQ(zeta.lastPlayed, 1234);
+    EXPECT_EQ(zeta.lastPlayed, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1234 } }));
     EXPECT_EQ(zeta.achievementsUnlocked, 0u);
 
     // counts are clamped to their fields
@@ -145,10 +146,10 @@ TEST(GameCatalog, ListsTheGamesAProfileLacks)
 
 TEST(GameCatalog, RejectsListingsItCantRead)
 {
-    EXPECT_FALSE(ParseGameListing("not json", {}, 0));
-    EXPECT_FALSE(ParseGameListing("[1, 2]", {}, 0));
-    EXPECT_FALSE(ParseGameListing(R"({"items": []})", {}, 0));
-    EXPECT_TRUE(ParseGameListing(R"({"games": []})", {}, 0));
+    EXPECT_FALSE(ParseGameListing("not json", {}, FileTimePoint{}));
+    EXPECT_FALSE(ParseGameListing("[1, 2]", {}, FileTimePoint{}));
+    EXPECT_FALSE(ParseGameListing(R"({"items": []})", {}, FileTimePoint{}));
+    EXPECT_TRUE(ParseGameListing(R"({"games": []})", {}, FileTimePoint{}));
 }
 
 TEST(GameCatalog, NamesTitles)

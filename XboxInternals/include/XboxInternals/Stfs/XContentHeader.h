@@ -10,7 +10,6 @@
 #include "../Gpd/XdbfHelpers.h"
 #include "../Cryptography/XeCrypt.h"
 
-#include <ctime>
 #include <iostream>
 #include <vector>
 
@@ -176,7 +175,7 @@ public:
     u32 currentFileIndex{};
     u64 currentFileOffset{};
     u64 bytesProcessed{};
-    time_t lastModified{};
+    FileTimePoint lastModified{};
     u8 cabResumeData[5584]{};
 
     // installer update data

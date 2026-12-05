@@ -6,7 +6,7 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <iostream>
 #include <sstream>
-#include <ctime>
+#include <chrono>
 
 // STFS block numbers are 24-bit on disk and held in a u32.
 // 0xFFFFFF ends a hash-entry chain and marks an empty file's start block.
@@ -133,7 +133,12 @@ XBOXINTERNALS_EXPORT MSTime DWORDToMSTime(u32 winTime);
 
 XBOXINTERNALS_EXPORT u32 MSTimeToDWORD(MSTime time);
 
-XBOXINTERNALS_EXPORT MSTime TimetToMSTime(std::time_t time);
+// The calendar fields of a local date and time; throws XboxInternals::Error
+// for a year MSTime cannot hold.
+XBOXINTERNALS_EXPORT MSTime LocalTimeToMSTime(std::chrono::local_seconds time);
+
+// The current local date and time.
+XBOXINTERNALS_EXPORT MSTime CurrentMSTime();
 
 #endif // STFSDEFINITIONS_H
 

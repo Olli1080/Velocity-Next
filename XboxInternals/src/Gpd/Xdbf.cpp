@@ -268,7 +268,7 @@ SyncData Xdbf::readSyncData(XdbfEntry entry)
     data.lastSyncID = io->ReadUInt64();
 
     FileTime time = { io->ReadDword(), io->ReadDword() };
-    data.lastSyncedTime = XdbfHelpers::FILETIMEtoTimeT(time);
+    data.lastSyncedTime = XboxInternals::ToTimePoint(time);
 
     io->SetPosition(pos);
 
@@ -284,7 +284,7 @@ void Xdbf::WriteSyncData(SyncData *data)
     io->Write(data->lastSyncID);
 
     // Write the last time synced
-    FileTime lastSynced = XdbfHelpers::TimeTtoFILETIME(data->lastSyncedTime);
+    const FileTime lastSynced = XboxInternals::ToFileTime(data->lastSyncedTime);
     io->Write(lastSynced.highDateTime);
     io->Write(lastSynced.lowDateTime);
 }
@@ -808,7 +808,7 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
     {
         group->syncData.entry = CreateEntry(entry->type, (entry->type == AvatarAward) ? 2 : 0x200000000,
                 0x18);
-        group->syncData.lastSyncedTime = 0;
+        group->syncData.lastSyncedTime = FileTimePoint{};     // 1970, as before
         group->syncData.lastSyncID = 0;
         group->syncData.nextSyncID = 1;
     }

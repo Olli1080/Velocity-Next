@@ -5,7 +5,6 @@
 #include "profile/GpdCounters.h"
 
 #include <algorithm>
-#include <ctime>
 
 namespace ProfileEditing
 {
@@ -28,7 +27,7 @@ namespace
 }
 
 void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
-        UnlockState state, time_t now)
+        UnlockState state, FileTimePoint now)
 {
     AchievementEntry &achievement = AchievementAt(game, index);
     const UnlockState current = StateFromFlags(achievement.flags);
@@ -75,8 +74,7 @@ void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
     if (state == UnlockState::UnlockedOnline)
     {
         achievement.flags |= UnlockedOnline;
-        achievement.unlockTime = static_cast<unsigned int>(now);
-        achievement.unlockTimeMilliseconds = 0;
+        achievement.unlockTime = now;
         title.lastPlayed = now;
     }
 
@@ -87,17 +85,14 @@ void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
     game.modified = true;
 }
 
-bool SetAchievementUnlockTime(GameTitle &game, size_t index, time_t seconds,
-        unsigned int milliseconds)
+bool SetAchievementUnlockTime(GameTitle &game, size_t index, FileTimePoint time)
 {
     AchievementEntry &achievement = AchievementAt(game, index);
-    if (achievement.unlockTime == static_cast<unsigned int>(seconds) &&
-            achievement.unlockTimeMilliseconds == milliseconds)
+    if (achievement.unlockTime == time)
         return false;
 
     GameGpdWriter writer(*game.gpd);
-    achievement.unlockTime = static_cast<unsigned int>(seconds);
-    achievement.unlockTimeMilliseconds = milliseconds;
+    achievement.unlockTime = time;
     game.gpd->WriteAchievementEntry(&achievement);
     game.modified = true;
     return true;

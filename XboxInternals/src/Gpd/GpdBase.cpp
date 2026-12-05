@@ -135,7 +135,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
         case TimeStamp:
         {
             FileTime time = { io->ReadDword(), io->ReadDword() };
-            toReturn.timeStamp = XdbfHelpers::FILETIMEtoTimeT(time);
+            toReturn.timeStamp = XboxInternals::ToTimePoint(time);
             break;
         }
     }
@@ -281,7 +281,7 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
             break;
         case TimeStamp:
         {
-            FileTime time = XdbfHelpers::TimeTtoFILETIME(setting.timeStamp);
+            const FileTime time = XboxInternals::ToFileTime(setting.timeStamp);
             io->Write(time.highDateTime);
             io->Write(time.lowDateTime);
             break;

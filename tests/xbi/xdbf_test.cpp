@@ -9,6 +9,7 @@
 
 #include "test_helpers.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -59,36 +60,39 @@ TEST(Xdbf, Corrupt)
 
 TEST(Xdbf, FileTimeConversion)
 {
-    // A FILETIME is 100 ns ticks since 1601; time_t is seconds since 1970.
-    FileTime zero = {0, 0};
-    CHECK(XdbfHelpers::FILETIMEtoTimeT(zero) == -11644473600LL,
-          "FILETIME 0 decodes to 1601-01-01");
-    CHECK(XdbfHelpers::FILETIMEtoMilliseconds(zero) == 0,
-          "FILETIME 0 has zero milliseconds");
+    using namespace std::chrono;
+    using XboxInternals::ToFileTime;
+    using XboxInternals::ToTimePoint;
 
-    FileTime tick = {0, 1};
-    CHECK(XdbfHelpers::FILETIMEtoTimeT(tick) == -11644473600LL,
-          "a sub-second pre-1970 time floors");
-    CHECK(XdbfHelpers::FILETIMEtoMilliseconds(tick) == 0,
-          "a sub-second pre-1970 time has no milliseconds");
+    // A FILETIME is 100 ns ticks since 1601-01-01 UTC.
+    CHECK(ToTimePoint(FileTime{ 0, 0 }) == sys_days(year(1601) / January / 1),
+          "FILETIME 0 is 1601-01-01");
+    CHECK(ToTimePoint(FileTime{ 0x019DB1DE, 0xD53E8000 }) == sys_days(year(1970) / January / 1),
+          "the Unix epoch in FILETIME");
 
-    FileTime in2009 = {0x01C9C380, 0};
-    CHECK(XdbfHelpers::FILETIMEtoTimeT(in2009) == 1240428288LL,
-          "a 2009 timestamp decodes");
-    CHECK(static_cast<unsigned int>(XdbfHelpers::FILETIMEtoTimeT(zero)) == 1240428288u,
-          "an unset FILETIME truncates to the 2009 value");
+    const FileTimePoint in2009 = ToTimePoint(FileTime{ 0x01C9C380, 0 });
+    CHECK(floor<seconds>(in2009) == sys_seconds(seconds(1240428288)), "a 2009 timestamp decodes");
 
-    FileTime withMs = XdbfHelpers::TimeTtoFILETIME(1234567890, 123);
-    CHECK(XdbfHelpers::FILETIMEtoTimeT(withMs) == 1234567890LL,
-          "seconds round-trip through FILETIME");
-    CHECK(XdbfHelpers::FILETIMEtoMilliseconds(withMs) == 123,
-          "milliseconds round-trip through FILETIME");
+    // every tick survives the trip, also before 1970 and past the last valid
+    // FILETIME (the top bit set, which only a damaged file holds)
+    const FileTime samples[] = { { 0, 1 }, { 0x01C9C380, 0x12345677 }, { 0x019DB1DE, 0xD53E7FFF },
+                                 { 0x7FFFFFFF, 0xFFFFFFFF }, { 0xFFFFFFFF, 0xFFFFFFFF } };
+    for (const FileTime &sample : samples)
+    {
+        const FileTime back = ToFileTime(ToTimePoint(sample));
+        CHECK(back.highDateTime == sample.highDateTime && back.lowDateTime == sample.lowDateTime,
+              "a FILETIME round-trips through FileTimePoint");
+    }
 
-    FileTime pre1970 = XdbfHelpers::TimeTtoFILETIME(-1, 0);
-    CHECK(XdbfHelpers::FILETIMEtoTimeT(pre1970) == -1LL,
-          "pre-1970 seconds round-trip");
-    CHECK(XdbfHelpers::FILETIMEtoMilliseconds(pre1970) == 0,
-          "pre-1970 milliseconds are not negative");
+    const FileTimePoint withMs = sys_seconds(seconds(1234567890)) + milliseconds(123);
+    CHECK(ToTimePoint(ToFileTime(withMs)) == withMs, "milliseconds round-trip through FILETIME");
+    const FileTimePoint pre1970 = sys_seconds(seconds(-1)) + FileTimeTicks(1);
+    CHECK(ToTimePoint(ToFileTime(pre1970)) == pre1970, "a time before 1970 round-trips");
+
+    // GPDs store 0 for "no time"
+    CHECK(!XboxInternals::ToOptionalTimePoint(FileTime{ 0, 0 }), "FILETIME 0 is no time");
+    const FileTime none = ToFileTime(std::optional<FileTimePoint>());
+    CHECK(none.highDateTime == 0 && none.lowDateTime == 0, "no time is written as 0");
 }
 
 TEST(Xdbf, SettingTypesMatchTheStoredByte)

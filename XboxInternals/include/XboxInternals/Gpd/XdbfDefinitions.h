@@ -2,22 +2,13 @@
 
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
+#include <XboxInternals/FileTime.h>
 #include "../AvatarAsset/AvatarAssetDefinitions.h"
-#include <ctime>
 #include <iostream>
+#include <optional>
 #include <vector>
 
 #include <XboxInternals/Export.h>
-
-// A 64-bit Windows FILETIME (100 ns ticks since 1601-01-01 UTC) as the two
-// 32-bit halves GPD, XContent, GDFX and YTGR store. The high half comes first
-// here; readers fill each half explicitly, so the order is not an on-disk layout.
-struct FileTime
-{
-    u32 highDateTime;
-    u32 lowDateTime;
-};
-static_assert(sizeof(FileTime) == 8, "FileTime must be 8 bytes");
 
 // Description: different types of entries in an Xdbf file
 enum EntryType
@@ -74,7 +65,7 @@ struct SyncList
 struct SyncData
 {
     u64 nextSyncID = 0, lastSyncID = 0;
-    time_t lastSyncedTime = 0;
+    FileTimePoint lastSyncedTime{};
 
     XdbfEntry entry{};
 };
@@ -129,7 +120,7 @@ struct SettingEntry
     float floatData = 0.0f;
     std::vector<u8> binaryData;
     std::wstring str;
-    time_t timeStamp = 0;
+    FileTimePoint timeStamp{};
 };
 
 struct StringEntry
@@ -173,8 +164,7 @@ struct AchievementEntry
     u32 imageID;
     u32 gamerscore;
     u32 flags;
-    unsigned int unlockTime;
-    unsigned int unlockTimeMilliseconds;
+    std::optional<FileTimePoint> unlockTime;     // none: locked or unlocked offline
     std::wstring name;
     std::wstring lockedDescription;
     std::wstring unlockedDescription;
@@ -206,7 +196,7 @@ struct TitleEntry
     u8 femaleAvatarAwardsEarned;
     u8 femaleAvatarAwardCount;
     u32 flags;
-    time_t lastPlayed;
+    std::optional<FileTimePoint> lastPlayed;     // none: never played
     std::wstring gameName;
 };
 
@@ -439,8 +429,7 @@ struct AvatarAwardData
     u32 titleID;
     u32 imageID;
     u32 flags;
-    unsigned int unlockTime;
-    unsigned int unlockTimeMilliseconds;
+    std::optional<FileTimePoint> unlockTime;     // none: locked or unlocked offline
     AssetSubcategory subcategory;
     u32 colorizable;
     std::wstring name;

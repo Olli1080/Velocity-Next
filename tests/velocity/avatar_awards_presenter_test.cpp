@@ -7,14 +7,14 @@
 
 #include <gtest/gtest.h>
 
-#include <ctime>
+#include <chrono>
 
 using namespace ProfileEditing;
 using namespace VelocityTest;
 
 namespace
 {
-    constexpr time_t kNow = 1700000000;
+    constexpr FileTimePoint kNow = std::chrono::sys_seconds{ std::chrono::seconds{ 1700000000 } };
     constexpr u32 kTitleId = 0x4D5307E6;
 
     struct ImageRequest
@@ -96,7 +96,7 @@ TEST(AvatarAwardsPresenter, ChangingTheStateUpdatesRowAndSummary)
     EXPECT_EQ(f.view.rows[0].state, UnlockState::UnlockedOnline);
     EXPECT_EQ(f.view.summary.awardsEarned, 2u);
     EXPECT_TRUE(f.view.timeEditable);
-    EXPECT_EQ(f.view.unlockTime, QDateTime::fromSecsSinceEpoch(kNow));
+    EXPECT_EQ(f.view.unlockTime, QDateTime::fromSecsSinceEpoch(1700000000));
     EXPECT_EQ(f.prompt.statuses.size(), 1);
 
     f.presenter.changeState(UnlockState::Locked);

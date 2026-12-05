@@ -6,6 +6,8 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
+
 using namespace PackageEditing;
 using namespace VelocityTest;
 
@@ -181,19 +183,19 @@ TEST(MetadataForm, ProgressCachesKeepTheChosenTime)
     Fixture f;
     f.header().installerType = TitleContentProgressCache;
     f.header().resumeState = NewFolder;
-    f.header().lastModified = 1000;
+    f.header().lastModified = FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1000 } });
 
     MetadataForm form = ReadMetadata(f.header(), false);
     EXPECT_EQ(form.installer, InstallerFields::ProgressCache);
-    EXPECT_EQ(form.lastModified, 1000);
+    EXPECT_EQ(form.lastModified, QDateTime::fromSecsSinceEpoch(1000));
     EXPECT_EQ(WithCurrent(ResumeStateChoices(), form.resumeState).size(), 6);
 
     // it used to store the current time instead
-    form.lastModified = 1600000000;
+    form.lastModified = QDateTime::fromSecsSinceEpoch(1600000000);
     form.resumeState = NewFolderResumeAttempt2;
     form.bytesProcessed = "4096";
     EXPECT_FALSE(ApplyMetadata(form, f.header()));
-    EXPECT_EQ(f.header().lastModified, 1600000000);
+    EXPECT_EQ(f.header().lastModified, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1600000000 } }));
     EXPECT_EQ(f.header().resumeState, NewFolderResumeAttempt2);
     EXPECT_EQ(f.header().bytesProcessed, 4096u);
 }

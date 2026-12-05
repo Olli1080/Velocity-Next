@@ -9,9 +9,11 @@
 #include "profile/ProfileTitles.h"
 
 #include <XboxInternals/AvatarAsset/AvatarAssetDefinitions.h>
+#include <XboxInternals/FileTime.h>
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,7 +26,7 @@ struct AchievementSpec
 {
     u32 gamerscore = 10;
     UnlockState state = UnlockState::Locked;
-    unsigned int unlockTime = 0;    // written for online unlocks only
+    std::optional<FileTimePoint> unlockTime{};    // written for online unlocks only
 };
 
 struct AwardSpec

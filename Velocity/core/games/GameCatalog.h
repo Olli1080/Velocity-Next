@@ -9,7 +9,6 @@
 #include <QByteArray>
 #include <QString>
 
-#include <ctime>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,7 +20,7 @@ namespace GameAdding
 // for the dashboard GPD, last played at `lastPlayed`. Entries without a valid
 // title ID are left out; nullopt if the listing can't be read at all.
 std::optional<std::vector<TitleEntry>> ParseGameListing(const QByteArray &json,
-        const std::vector<TitleEntry> &played, std::time_t lastPlayed);
+        const std::vector<TitleEntry> &played, FileTimePoint lastPlayed);
 
 // "4D5307E6", as GPD names and the listing write title IDs.
 std::string TitleIdText(u32 titleId);

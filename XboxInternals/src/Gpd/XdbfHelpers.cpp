@@ -3,29 +3,9 @@
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 #include <XboxInternals/Hex.h>
 #include <XboxInternals/Narrow.h>
-#include <ctime>
 #include <sstream>
 
 using std::stringstream;
-
-namespace
-{
-    constexpr u64 kUnixEpochTicks = 116444736000000000ULL;
-    constexpr u64 kTicksPerSecond = 10000000ULL;
-
-    u64 FileTimeTicks(FileTime time)
-    {
-        return (static_cast<u64>(time.highDateTime) << 32) | time.lowDateTime;
-    }
-
-    FileTime FileTimeFromTicks(u64 ticks)
-    {
-        FileTime time;
-        time.lowDateTime = static_cast<u32>(ticks);         // the two halves of the 64-bit value
-        time.highDateTime = static_cast<u32>(ticks >> 32);
-        return time;
-    }
-}
 
 std::string XdbfHelpers::EntryTypeToString(EntryType type)
 {
@@ -51,38 +31,6 @@ bool XdbfHelpers::CompareEntries(XdbfEntry a, XdbfEntry b)
         return a.type < b.type;
     else
         return a.id < b.id;
-}
-
-time_t XdbfHelpers::FILETIMEtoTimeT(FileTime time)
-{
-    const u64 ticks = FileTimeTicks(time);
-    if (ticks >= kUnixEpochTicks)
-        return static_cast<time_t>((ticks - kUnixEpochTicks) / kTicksPerSecond);
-
-    // Floor, so a time before 1970 does not round toward zero.
-    return -static_cast<time_t>((kUnixEpochTicks - ticks + kTicksPerSecond - 1) / kTicksPerSecond);
-}
-
-unsigned int XdbfHelpers::FILETIMEtoMilliseconds(FileTime time)
-{
-    // The epoch offset is a whole number of seconds, so the remainder is the
-    // sub-second part for dates on both sides of 1970.
-    return static_cast<unsigned int>((FileTimeTicks(time) % kTicksPerSecond) / 10000);
-}
-
-FileTime XdbfHelpers::TimeTtoFILETIME(time_t time)
-{
-    return TimeTtoFILETIME(time, 0);
-}
-
-FileTime XdbfHelpers::TimeTtoFILETIME(time_t time, unsigned int millis)
-{
-    millis = millis % 1000; // make sure 0-999 ms
-
-    // A time before 1970 is negative; the unsigned arithmetic wraps it to the
-    // right tick count for any date after 1601.
-    const u64 ticks = static_cast<u64>(time) * kTicksPerSecond + u64{millis} * 10000 + kUnixEpochTicks;
-    return FileTimeFromTicks(ticks);
 }
 
 std::string XdbfHelpers::GetAchievementState(AchievementEntry *entry)

@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 
-#include <ctime>
+#include <chrono>
 
 using namespace ProfileEditing;
 using namespace VelocityTest;
@@ -17,7 +17,7 @@ using namespace VelocityTest;
 namespace
 {
     constexpr u32 kTitleId = 0x41560817;
-    constexpr time_t kNow = 1700000000;
+    constexpr FileTimePoint kNow = std::chrono::sys_seconds{ std::chrono::seconds{ 1700000000 } };
 
     // One game: a locked 10G, an offline 20G and an online 30G achievement.
     TestProfile MixedProfile()
@@ -25,7 +25,7 @@ namespace
         return TestProfile({ { kTitleId, L"Test Game",
             { { 10, UnlockState::Locked },
               { 20, UnlockState::UnlockedOffline },
-              { 30, UnlockState::UnlockedOnline, 1600000000 } },
+              { 30, UnlockState::UnlockedOnline, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1600000000 } }) } },
             {} } });
     }
 
@@ -89,7 +89,7 @@ TEST(Achievements, UnlockOnlineSetsTheTimes)
     profile.reopen();
     const AchievementEntry &achievement = profile.game(0).gpd->achievements[0];
     EXPECT_EQ(StateFromFlags(achievement.flags), UnlockState::UnlockedOnline);
-    EXPECT_EQ(achievement.unlockTime, static_cast<unsigned int>(kNow));
+    EXPECT_EQ(achievement.unlockTime, kNow);
     EXPECT_EQ(profile.game(0).title->lastPlayed, kNow);
     EXPECT_EQ(Read(profile).titleOnline, 2u);
 }
@@ -180,13 +180,13 @@ TEST(Achievements, AFailedWriteLeavesTheCountersAlone)
 TEST(Achievements, UnlockTimeIsWrittenOnlyWhenItChanges)
 {
     TestProfile profile = MixedProfile();
-    EXPECT_FALSE(SetAchievementUnlockTime(profile.game(0), 2, 1600000000, 0));
+    EXPECT_FALSE(SetAchievementUnlockTime(profile.game(0), 2, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1600000000 } })));
     EXPECT_FALSE(profile.game(0).modified);
 
-    EXPECT_TRUE(SetAchievementUnlockTime(profile.game(0), 2, 1650000000, 250));
+    const FileTimePoint time = FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1650000000 } }) + std::chrono::milliseconds(250);
+    EXPECT_TRUE(SetAchievementUnlockTime(profile.game(0), 2, time));
     profile.reopen();
-    EXPECT_EQ(profile.game(0).gpd->achievements[2].unlockTime, 1650000000u);
-    EXPECT_EQ(profile.game(0).gpd->achievements[2].unlockTimeMilliseconds, 250u);
+    EXPECT_EQ(profile.game(0).gpd->achievements[2].unlockTime, time);
 }
 
 TEST(Achievements, UnlockAllAddsToTheGamercardTotals)

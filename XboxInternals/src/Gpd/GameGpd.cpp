@@ -43,11 +43,7 @@ AchievementEntry GameGpd::readAchievementEntry(XdbfEntry entry)
     toReturn.flags = io->ReadDword();
 
     FileTime timeStamp = { io->ReadDword(), io->ReadDword() };
-    const bool hasTime = timeStamp.highDateTime != 0 || timeStamp.lowDateTime != 0;
-    toReturn.unlockTime = hasTime
-            ? static_cast<unsigned int>(XdbfHelpers::FILETIMEtoTimeT(timeStamp)) : 0;
-    toReturn.unlockTimeMilliseconds = hasTime
-            ? XdbfHelpers::FILETIMEtoMilliseconds(timeStamp) : 0;
+    toReturn.unlockTime = XboxInternals::ToOptionalTimePoint(timeStamp);
 
     toReturn.name = io->ReadWString();
     toReturn.unlockedDescription = io->ReadWString();
@@ -84,19 +80,10 @@ void GameGpd::WriteAchievementEntry(AchievementEntry *entry)
     // Write the unlocked time
     if (entry->flags & UnlockedOnline)
     {
-        if (entry->unlockTime == 0)
-            /*
-              Not worrying about whether the milliseconds are 0,
-              because a timestamp of 0000-00-00 00:00:00.123
-              surely wouldn't be suspicious.
-            */
-            io->Write(u64{0});
-        else
-        {
-            FileTime time = XdbfHelpers::TimeTtoFILETIME(entry->unlockTime, entry->unlockTimeMilliseconds);
-            io->Write(time.highDateTime);
-            io->Write(time.lowDateTime);
-        }
+        // no time is written as FILETIME 0
+        const FileTime time = XboxInternals::ToFileTime(entry->unlockTime);
+        io->Write(time.highDateTime);
+        io->Write(time.lowDateTime);
     }
     else
         io->SetPosition(xdbf->GetRealAddress(entry->entry.addressSpecifier) + 0x1C);

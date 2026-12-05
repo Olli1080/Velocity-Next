@@ -207,8 +207,8 @@ TEST(ProfileSession, SaveWritesEveryChangeBack)
     {
         ProfileSession session(profile.package(), OptionsFor(profile));
         ProfileTitles &titles = session.titles();
-        SetAchievementState(session.dashboard(), titles.games[0], 0, UnlockState::UnlockedOffline, 0);
-        SetAvatarAwardState(session.dashboard(), titles.awardGames[1], 1, UnlockState::UnlockedOffline, 0);
+        SetAchievementState(session.dashboard(), titles.games[0], 0, UnlockState::UnlockedOffline, FileTimePoint{});
+        SetAvatarAwardState(session.dashboard(), titles.awardGames[1], 1, UnlockState::UnlockedOffline, FileTimePoint{});
 
         Gamercard card = ReadGamercard(session.account(), session.dashboard());
         card.gamertag = L"Renamed";
@@ -263,8 +263,8 @@ TEST(ProfileSession, FailedResigningKeepsTheOldPec)
     {
         ProfileSession session(profile.package(), OptionsFor(profile));
         ProfileTitles &titles = session.titles();
-        SetAchievementState(session.dashboard(), titles.games[0], 0, UnlockState::UnlockedOffline, 0);
-        SetAvatarAwardState(session.dashboard(), titles.awardGames[1], 0, UnlockState::UnlockedOffline, 0);
+        SetAchievementState(session.dashboard(), titles.games[0], 0, UnlockState::UnlockedOffline, FileTimePoint{});
+        SetAvatarAwardState(session.dashboard(), titles.awardGames[1], 0, UnlockState::UnlockedOffline, FileTimePoint{});
 
         const SaveReport report = session.save(Utils::PathToUtf8(badKeyVault));
         EXPECT_FALSE(report.resigned);

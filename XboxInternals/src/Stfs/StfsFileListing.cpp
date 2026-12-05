@@ -13,7 +13,6 @@
 #include <vector>
 #include <string>
 #include <cstring>
-#include <ctime>
 
 void StfsPackage::ReadFileListing()
 {
@@ -597,7 +596,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
     entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = 0;
     entry.blocksForFile = 0;
-    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
+    entry.createdTimeStamp = MSTimeToDWORD(CurrentMSTime());
     entry.accessTimeStamp = entry.createdTimeStamp;
 
     // WriteFileListing keys its path-indicator remap on the pre-write entry

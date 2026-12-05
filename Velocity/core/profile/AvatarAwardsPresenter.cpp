@@ -4,8 +4,8 @@
 
 #include "profile/AvatarAwards.h"
 #include "UserPrompt.h"
+#include "DateTime.h"
 
-#include <ctime>
 #include <exception>
 
 namespace ProfileEditing
@@ -15,16 +15,12 @@ namespace
 {
     // The avatar award tab has always shown this last-played time as "N/A"
     // (the achievement tab uses 0); where the value comes from is unknown.
-    constexpr time_t kAwardNeverPlayed = 0x67D6CA80;
+    constexpr std::chrono::sys_seconds kAwardNeverPlayed{ std::chrono::seconds(0x67D6CA80) };
 
-    time_t SystemClock()
+    // The edit box shows 1970 for no time, as it always has.
+    QDateTime UnlockTime(const std::optional<FileTimePoint> &time)
     {
-        return static_cast<time_t>(QDateTime::currentSecsSinceEpoch());
-    }
-
-    QDateTime UnlockTime(unsigned int seconds, unsigned int milliseconds)
-    {
-        return QDateTime::fromSecsSinceEpoch(seconds).addMSecs(milliseconds);
+        return ToQDateTime(time.value_or(FileTimePoint{}));
     }
 
     QString GenderName(AvatarAwardData &award)
@@ -43,7 +39,7 @@ namespace
 
 AvatarAwardsPresenter::AvatarAwardsPresenter(ProfileTitles &titles, IAvatarAwardsView &view,
         IUserPrompt &prompt, Clock clock) :
-    titles(titles), view(view), prompt(prompt), clock(clock ? std::move(clock) : Clock(SystemClock))
+    titles(titles), view(view), prompt(prompt), clock(clock ? std::move(clock) : Clock(XboxInternals::FileTimeNow))
 {
 }
 
@@ -92,7 +88,7 @@ void AvatarAwardsPresenter::showSummary(const AwardTitle &game)
     summary.name = QString::fromStdWString(title.gameName);
     summary.titleId = QString::number(title.titleID, 16).toUpper();
     if (title.lastPlayed != kAwardNeverPlayed)
-        summary.lastPlayed = QDateTime::fromSecsSinceEpoch(title.lastPlayed);
+        summary.lastPlayed = ToQDateTime(title.lastPlayed);
     summary.awardsEarned = title.avatarAwardsEarned;
     summary.awardCount = title.avatarAwardCount;
     view.showAwardGameSummary(summary);
@@ -117,7 +113,7 @@ void AvatarAwardsPresenter::showDetails(AwardTitle &game, size_t index)
     details.gender = GenderName(award);
     details.secret = (award.flags & 0xFFFF) == 0;
     details.state = StateFromFlags(award.flags);
-    details.unlockTime = UnlockTime(award.unlockTime, award.unlockTimeMilliseconds);
+    details.unlockTime = UnlockTime(award.unlockTime);
 
     view.showAwardDetails(details);
     view.showAwardUnlockTime(details.unlockTime, details.state == UnlockState::UnlockedOnline);
@@ -152,7 +148,7 @@ void AvatarAwardsPresenter::changeState(UnlockState state)
     }
 
     view.setAwardState(awardIndex, StateFromFlags(award.flags));
-    view.showAwardUnlockTime(UnlockTime(award.unlockTime, award.unlockTimeMilliseconds),
+    view.showAwardUnlockTime(UnlockTime(award.unlockTime),
             state == UnlockState::UnlockedOnline);
     showSummary(*game);
     prompt.showStatus("Updated " + QString::fromStdWString(award.name));
@@ -165,10 +161,13 @@ void AvatarAwardsPresenter::changeUnlockTime(const QDateTime &time)
         return;
 
     const size_t index = static_cast<size_t>(awardIndex);
+    // The view shows times to the millisecond, and 1970 for none: a time it
+    // only echoes back is not an edit.
+    if (time == UnlockTime(game->gpd->avatarAwards[index].unlockTime))
+        return;
     try
     {
-        if (!SetAvatarAwardUnlockTime(*game, index, static_cast<time_t>(time.toSecsSinceEpoch()),
-                static_cast<unsigned int>(time.time().msec())))
+        if (!SetAvatarAwardUnlockTime(*game, index, ToFileTimePoint(time)))
             return;
     }
     catch (const XboxInternals::Error &error)

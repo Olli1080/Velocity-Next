@@ -223,6 +223,19 @@
   reading a `u32` through a cast byte pointer (STFS hash table footers, the GPD
   PNG check) is `std::memcpy`/`std::memcmp`, since the cast broke strict
   aliasing. `UINT32_MAX`, `INT_MAX` and `SIZE_MAX` are `std::numeric_limits`.
+- Points in time are `std::chrono` values. `XboxInternals/FileTime.h` has
+  `FileTimePoint` (a `sys_time` in 100 ns FILETIME ticks) and lossless
+  conversions to and from the on-disk `FileTime`; it replaces `time_t` in
+  `XContentHeader::lastModified`, the GPD sync and setting timestamps,
+  `Ytgr::dateAddedToServer` and the GPD unlock and last-played times, and
+  replaces `FILETIMEtoTimeT`, `FILETIMEtoMilliseconds` and
+  `TimeTtoFILETIME`. Times before 1970 or after 2106 no longer wrap, and the
+  sub-second part is kept to the tick instead of being cut to seconds (and
+  milliseconds for unlock times). "No time" (FILETIME 0) is an empty
+  `std::optional` for unlock and last-played times instead of 1970.
+  `TimetToMSTime` is `LocalTimeToMSTime` (a `local_seconds`) and
+  `CurrentMSTime`; `localtime_s`/`localtime_r` remains only in the latter,
+  since libstdc++ before GCC 14 has no `current_zone`.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of
@@ -287,6 +300,8 @@
   entry right after queueing it. Every entry is queued once now, and deleting
   one removes all of its syncs, also the duplicates older versions wrote.
   Covered by `GpdSync.AnEntryIsQueuedOnce`.
+- The dashboard GPD writes FILETIME 0 for a game never played. It skipped
+  the field instead, leaving whatever the entry held there before.
 
 ### 🏅 Profile editor
 
@@ -328,6 +343,9 @@
   it closed, and decoded HTML entities in title names by writing through a
   cast into a list that may share its strings with the search result; the
   title ID finder did the same. Both work on a copy now.
+- Unlock times are edited to the millisecond without dropping the finer part
+  of a time that is only shown, and a game without a last-played time
+  (FILETIME 0) shows N/A on both tabs instead of a date in 1970.
 
 ### ⌨️ xbstore-cli
 

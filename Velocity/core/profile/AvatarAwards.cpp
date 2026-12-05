@@ -4,7 +4,6 @@
 
 #include "profile/GpdCounters.h"
 
-#include <ctime>
 
 namespace ProfileEditing
 {
@@ -34,7 +33,7 @@ namespace
 }
 
 void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index,
-        UnlockState state, time_t now)
+        UnlockState state, FileTimePoint now)
 {
     AvatarAwardData &award = AwardAt(game, index);
     const UnlockState current = StateFromFlags(award.flags);
@@ -63,8 +62,7 @@ void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index
     if (state == UnlockState::UnlockedOnline)
     {
         award.flags |= UnlockedOnline;
-        award.unlockTime = static_cast<unsigned int>(now);
-        award.unlockTimeMilliseconds = 0;
+        award.unlockTime = now;
         title.lastPlayed = now;
     }
 
@@ -75,16 +73,13 @@ void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index
     game.modified = true;
 }
 
-bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, time_t seconds,
-        unsigned int milliseconds)
+bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, FileTimePoint time)
 {
     AvatarAwardData &award = AwardAt(game, index);
-    if (award.unlockTime == static_cast<unsigned int>(seconds) &&
-            award.unlockTimeMilliseconds == milliseconds)
+    if (award.unlockTime == time)
         return false;
 
-    award.unlockTime = static_cast<unsigned int>(seconds);
-    award.unlockTimeMilliseconds = milliseconds;
+    award.unlockTime = time;
     game.gpd->WriteAvatarAward(&award);
     game.modified = true;
     return true;

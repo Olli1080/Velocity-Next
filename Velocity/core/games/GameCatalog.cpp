@@ -8,7 +8,6 @@
 #include <QString>
 
 #include <algorithm>
-#include <ctime>
 #include <format>
 #include <set>
 
@@ -38,7 +37,7 @@ namespace
 }
 
 std::optional<std::vector<TitleEntry>> ParseGameListing(const QByteArray &json,
-        const std::vector<TitleEntry> &played, std::time_t lastPlayed)
+        const std::vector<TitleEntry> &played, FileTimePoint lastPlayed)
 {
     const QJsonDocument document = QJsonDocument::fromJson(json);
     if (!document.isObject() || !document.object().value("games").isArray())
