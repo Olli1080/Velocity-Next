@@ -96,6 +96,9 @@
   packages collided. The manual single-platform workflows for MSVC, MinGW and
   macOS, which still used Qt 6.8.0, are removed, and nothing installs the
   unused `qtnetworkauth` any more.
+- MinGW links VelocityNext again: the static libarchive needs `bcrypt` (Windows
+  CNG), which only MSVC pulled in by itself through a `#pragma comment` in the
+  libarchive sources.
 - `StfsPackage.cpp` (2600 lines) is split by area into `StfsPackage.cpp`
   (opening, parsing, resigning), `StfsHashTree.cpp` (block addresses and hash
   tables), `StfsBlocks.cpp` (allocating and freeing blocks),

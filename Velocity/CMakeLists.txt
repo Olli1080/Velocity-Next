@@ -241,6 +241,13 @@ target_include_directories(VelocityNext
 # archiveviewer.cpp reads ZIP, 7z, RAR and tar archives through libarchive
 # (vcpkg, built with only the bzip2 and lzma features; see vcpkg.json).
 find_package(LibArchive REQUIRED)
+# The static libarchive uses Windows CNG (BCrypt*) for temporary names and
+# encrypted ZIPs. Its sources ask MSVC for bcrypt.lib with #pragma comment,
+# which MinGW ignores, and vcpkg's wrapper only adds the compression
+# libraries, so MinGW failed to link VelocityNext.
+if(WIN32 AND TARGET LibArchive::LibArchive)
+  set_property(TARGET LibArchive::LibArchive APPEND PROPERTY INTERFACE_LINK_LIBRARIES bcrypt)
+endif()
 
 # Common linking for all platforms
 target_link_libraries(VelocityNext
