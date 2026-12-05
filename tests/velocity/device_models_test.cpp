@@ -93,18 +93,18 @@ TEST(FatxPaths, DriveRootInAnySpelling)
     for (const char *text : {"Drive:", "Drive:\\", "drive:/", "  DRIVE:\\\\ "})
     {
         SCOPED_TRACE(text);
-        EXPECT_EQ(ParseTypedPath(text, kPartitions).kind, TypedPath::DriveRoot);
+        EXPECT_EQ(ParseTypedPath(text, kPartitions).kind, TypedPath::Kind::DriveRoot);
     }
 }
 
 TEST(FatxPaths, SpellsThePartitionLikeTheDrive)
 {
     TypedPath path = ParseTypedPath(" drive:/content/Content/E0000123/ ", kPartitions);
-    EXPECT_EQ(path.kind, TypedPath::Location);
+    EXPECT_EQ(path.kind, TypedPath::Kind::Location);
     EXPECT_EQ(path.path, "Drive:\\Content\\Content\\E0000123");
 
     path = ParseTypedPath("Drive:\\xbox 360 dashboard", kPartitions);
-    EXPECT_EQ(path.kind, TypedPath::Location);
+    EXPECT_EQ(path.kind, TypedPath::Kind::Location);
     EXPECT_EQ(path.path, "Drive:\\Xbox 360 Dashboard");
 
     path = ParseTypedPath("Drive:\\Content\\\\Folder", kPartitions);
@@ -113,10 +113,10 @@ TEST(FatxPaths, SpellsThePartitionLikeTheDrive)
 
 TEST(FatxPaths, RejectsOtherPaths)
 {
-    EXPECT_EQ(ParseTypedPath("C:\\Users", kPartitions).kind, TypedPath::NotFatx);
-    EXPECT_EQ(ParseTypedPath("", kPartitions).kind, TypedPath::NotFatx);
-    EXPECT_EQ(ParseTypedPath("Drive", kPartitions).kind, TypedPath::NotFatx);
-    EXPECT_EQ(ParseTypedPath("Drive:\\Cache\\x", kPartitions).kind, TypedPath::UnknownPartition);
+    EXPECT_EQ(ParseTypedPath("C:\\Users", kPartitions).kind, TypedPath::Kind::NotFatx);
+    EXPECT_EQ(ParseTypedPath("", kPartitions).kind, TypedPath::Kind::NotFatx);
+    EXPECT_EQ(ParseTypedPath("Drive", kPartitions).kind, TypedPath::Kind::NotFatx);
+    EXPECT_EQ(ParseTypedPath("Drive:\\Cache\\x", kPartitions).kind, TypedPath::Kind::UnknownPartition);
 }
 
 // --- history ---------------------------------------------------------------

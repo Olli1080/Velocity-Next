@@ -10,7 +10,7 @@ namespace DeviceBrowsing
 
 struct TypedPath
 {
-    enum Kind
+    enum class Kind
     {
         DriveRoot,          // "Drive:" or "Drive:\": the partition list
         Location,           // `path` is the location to look up
@@ -18,7 +18,7 @@ struct TypedPath
         UnknownPartition,   // no partition of that name
     };
 
-    Kind kind = NotFatx;
+    Kind kind = Kind::NotFatx;
     // For Location: the path with "Drive:" and the partition spelled as the
     // drive reports them, backslashes only, no trailing backslash.
     std::string path;

@@ -9,10 +9,10 @@
 
 #include <XboxInternals/Types.h>
 
-enum BoxArtSize
+enum class BoxArtSize
 {
-    BoxArtLarge,
-    BoxArtSmall
+    Large,
+    Small
 };
 
 class BoxArtRetriever : public QObject

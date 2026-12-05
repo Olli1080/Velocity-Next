@@ -37,7 +37,7 @@ TypedPath ParseTypedPath(const std::string &text, const std::vector<std::string>
     if (path.size() <= 7 && AsciiCase::StartsWith(kDrivePrefix, path) && path.size() >= 6)
     {
         // "Drive:" or "Drive:\"
-        result.kind = TypedPath::DriveRoot;
+        result.kind = TypedPath::Kind::DriveRoot;
         return result;
     }
     if (!AsciiCase::StartsWith(path, kDrivePrefix))
@@ -56,7 +56,7 @@ TypedPath ParseTypedPath(const std::string &text, const std::vector<std::string>
     {
         if (FatxDrive::NamesEqual(name, partition))
         {
-            result.kind = TypedPath::Location;
+            result.kind = TypedPath::Kind::Location;
             result.path = kDrivePrefix + name;
             if (separator != std::string::npos)
                 result.path += rest.substr(separator);
@@ -64,7 +64,7 @@ TypedPath ParseTypedPath(const std::string &text, const std::vector<std::string>
         }
     }
 
-    result.kind = TypedPath::UnknownPartition;
+    result.kind = TypedPath::Kind::UnknownPartition;
     return result;
 }
 

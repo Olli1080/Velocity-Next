@@ -34,7 +34,7 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
 
-enum VelocityDropAction
+enum class VelocityDropAction
 {
     OpenInPackageViewer,
     RehashAndResign,

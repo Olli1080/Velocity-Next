@@ -15,7 +15,7 @@ void BoxArtRetriever::FetchBoxArt(u32 titleID, BoxArtSize size)
     QString titleIDStr = QString::number(titleID, 16).toLower();
     switch (size)
     {
-        case BoxArtLarge:
+        case BoxArtSize::Large:
             url = "http://download.xbox.com/content/images/66acd000-77fe-1000-9115-d802" + titleIDStr + "/1033/boxartlg.jpg";
             break;
         default:

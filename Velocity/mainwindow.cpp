@@ -489,7 +489,7 @@ void MainWindow::dragEnterEvent(QDragEnterEvent *event)
     if (event->mimeData()->hasFormat("text/uri-list"))
     {
         event->acceptProposedAction();
-        if (settings->value("PackageDropAction").toInt() == OpenInPackageViewer)
+        if (static_cast<VelocityDropAction>(settings->value("PackageDropAction").toInt()) == VelocityDropAction::OpenInPackageViewer)
             ui->statusBar->showMessage("Open file(s)");
         else
             ui->statusBar->showMessage("Rehash and resign file(s)");
@@ -558,7 +558,7 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
 
                         if (package->metaData->contentType != ContentType::Profile)
                         {
-                            if (settings->value("PackageDropAction").toInt() == OpenInPackageViewer)
+                            if (static_cast<VelocityDropAction>(settings->value("PackageDropAction").toInt()) == VelocityDropAction::OpenInPackageViewer)
                             {
                                 auto viewer = new PackageViewer(ui->statusBar, package.release(), gpdActions, gameActions, this);
                                 viewer->setAttribute(Qt::WA_DeleteOnClose);
@@ -581,8 +581,8 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                         }
                         else
                         {
-                            const int action = settings->value("ProfileDropAction").toInt();
-                            if (action == OpenInPackageViewer)
+                            const auto action = static_cast<VelocityDropAction>(settings->value("ProfileDropAction").toInt());
+                            if (action == VelocityDropAction::OpenInPackageViewer)
                             {
                                 auto viewer = new PackageViewer(ui->statusBar, package.release(), gpdActions, gameActions, this);
                                 viewer->setAttribute(Qt::WA_DeleteOnClose);
@@ -591,7 +591,7 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
 
                                 ui->statusBar->showMessage("STFS package loaded successfully.", 3000);
                             }
-                            else if (action == RehashAndResign)
+                            else if (action == VelocityDropAction::RehashAndResign)
                             {
                                 package->Rehash();
                                 QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType, this,

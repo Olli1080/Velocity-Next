@@ -49,6 +49,14 @@ using namespace XboxInternals;
 
 namespace
 {
+    // the item data roles of the tree's entries
+    constexpr int kPathInIsoRole = Qt::UserRole;
+    constexpr int kMagicRole = Qt::UserRole + 1;
+    constexpr int kIsDirectoryRole = Qt::UserRole + 2;
+}
+
+namespace
+{
     // Thrown from the per-file progress callback so the destructor can join a
     // running extractAll() instead of freeing `iso_` underneath it.
     struct IsoExtractionCancelled : std::exception
@@ -330,11 +338,11 @@ void IsoDialog::buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent,
     
     // Store metadata using custom data roles like Gualdimar does
     QString fullPath = QString::fromStdString(entry.filePath + entry.name);
-    item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO, fullPath);
-    item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic, entry.magic);
+    item->setData(0, kPathInIsoRole, fullPath);
+    item->setData(0, kMagicRole, entry.magic);
     
     bool isDirectory = XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory);
-    item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory, isDirectory);
+    item->setData(0, kIsDirectoryRole, isDirectory);
     
     if (isDirectory) {
         item->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
@@ -374,8 +382,8 @@ void IsoDialog::onExtractSelected() {
     auto entries = iso_->listEntries();
     
     for (auto* item : selected) {
-        QString itemPath = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
-        bool isFolder = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool();
+        QString itemPath = item->data(0, kPathInIsoRole).toString();
+        bool isFolder = item->data(0, kIsDirectoryRole).toBool();
         
         if (isFolder) {
             // Extract all files within this folder, preserving structure from parent
@@ -525,12 +533,12 @@ void IsoDialog::onProgressUpdate(int current, int total) {
 void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
     Q_UNUSED(column);
 
-    if (item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool())
+    if (item->data(0, kIsDirectoryRole).toBool())
         return;
 
     const QString type = item->data(1, Qt::UserRole).toString();
     if (Content::FromKey(type) == Content::ContentType::Unknown) {
-        const u32 magic = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic).toUInt();
+        const u32 magic = item->data(0, kMagicRole).toUInt();
         QMessageBox::information(this, tr("File Info"),
             tr("File: %1\nMagic: 0x%2\n\n(Binary file - no preview available)")
             .arg(item->text(0))
@@ -550,7 +558,7 @@ void IsoDialog::openEntry(QTreeWidgetItem* item, const QString& type) {
     if (!iso_)
         return;
 
-    const std::string path = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO)
+    const std::string path = item->data(0, kPathInIsoRole)
             .toString().toStdString();
     GdfxFileEntry* entry = iso_->GetFileEntry(path);
     if (entry == nullptr) {
@@ -608,7 +616,7 @@ void IsoDialog::showContextMenu(const QPoint& point) {
     
     // Only show Extract for single selection and non-directories
     if (tree_->selectedItems().size() == 1) {
-        bool isDirectory = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory).toBool();
+        bool isDirectory = item->data(0, kIsDirectoryRole).toBool();
         if (!isDirectory) {
             QAction* playAction = nullptr;
             if (item->data(1, Qt::UserRole).toString() == Content::Key(Content::ContentType::Video))
@@ -624,7 +632,7 @@ void IsoDialog::showContextMenu(const QPoint& point) {
                 openEntry(item, Content::Key(Content::ContentType::Video));
             } else if (selectedAction == extractAction) {
                 // Extract single file
-                QString pathInISO = item->data(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO).toString();
+                QString pathInISO = item->data(0, kPathInIsoRole).toString();
                 
                 QString defaultName = QFileInfo(pathInISO).fileName();
                 QString savePath = QFileDialog::getSaveFileName(this, tr("Extract File"), defaultName);

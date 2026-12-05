@@ -24,13 +24,6 @@ namespace XboxInternals::Iso {
 
 namespace XboxInternals { struct GdfxFileEntry; }  // defined in Gdfx.h
 
-// Custom data roles for storing item metadata like Gualdimar does
-enum IsoTreeWidgetItemData {
-    IsoTreeWidgetItemDataPathInISO = 0,
-    IsoTreeWidgetItemDataMagic = 1,
-    IsoTreeWidgetItemIsDirectory = 2
-};
-
 class IsoDialog : public QDialog {
     Q_OBJECT
 public:

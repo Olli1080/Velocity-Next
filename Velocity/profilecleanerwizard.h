@@ -12,7 +12,7 @@
 #include <XboxInternals/Gpd/DashboardGpd.h>
 #include <XboxInternals/Gpd/GameGpd.h>
 
-enum CleanOperation
+enum class CleanOperation
 {
     Dust,
     Sweep,

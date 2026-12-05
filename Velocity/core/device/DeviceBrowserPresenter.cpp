@@ -336,17 +336,17 @@ void DeviceBrowserPresenter::openTypedPath(const QString &typed)
     const TypedPath path = ParseTypedPath(text.toStdString(), partitionNames);
     switch (path.kind)
     {
-        case TypedPath::DriveRoot:
+        case TypedPath::Kind::DriveRoot:
             showPartitions(drive);
             view.revealLocation(history.current());
             return;
-        case TypedPath::NotFatx:
+        case TypedPath::Kind::NotFatx:
             fail("Velocity needs a FATX path such as Drive:\\Content\\...");
             return;
-        case TypedPath::UnknownPartition:
+        case TypedPath::Kind::UnknownPartition:
             fail("Velocity can't find " + text + ". Check the spelling and try again.");
             return;
-        case TypedPath::Location:
+        case TypedPath::Kind::Location:
             break;
     }
 

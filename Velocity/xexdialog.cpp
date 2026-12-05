@@ -165,7 +165,7 @@ XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
     connect(boxArtRetriever, SIGNAL(largeBoxArtRetrieved(QPixmap)), this, SLOT(onLargeBoxArtRetrieved(QPixmap)));
 
     u32 titleID = xex->GetTitleID();
-    boxArtRetriever->FetchBoxArt(titleID, BoxArtLarge);
+    boxArtRetriever->FetchBoxArt(titleID, BoxArtSize::Large);
 
     // load the state
     ui->lblEncrypted->setText(QString::fromStdString(xex->GetEncryptionStateStr()));

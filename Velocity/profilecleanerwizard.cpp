@@ -6,7 +6,7 @@
 using namespace XboxInternals;
 
 ProfileCleanerWizard::ProfileCleanerWizard(QWidget *parent) :
-    QWizard(parent), ui(new Ui::ProfileCleanerWizard), profileOpened(false), op(Dust)
+    QWizard(parent), ui(new Ui::ProfileCleanerWizard), profileOpened(false), op(CleanOperation::Dust)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -115,7 +115,7 @@ void ProfileCleanerWizard::clean()
             {
                 GpdBase gpd(files.at(i).absoluteFilePath().toStdString());
 
-                if (op == Purify && !exceptions.contains(files.at(i).fileName()))
+                if (op == CleanOperation::Purify && !exceptions.contains(files.at(i).fileName()))
                 {
                     size_t offset = 0, settingCount = gpd.settings.size();
                     for (size_t settingIndex = 0; settingIndex < settingCount; settingIndex++)
@@ -127,7 +127,7 @@ void ProfileCleanerWizard::clean()
                             gpd.DeleteSettingEntry(gpd.settings.at(offset));
                     }
                 }
-                if ((op == Purify || op == Sweep) && !exceptions.contains(files.at(i).fileName()))
+                if ((op == CleanOperation::Purify || op == CleanOperation::Sweep) && !exceptions.contains(files.at(i).fileName()))
                 {
                     size_t offset = 0, imageCount = gpd.images.size();
                     for (size_t imageIndex = 0; imageIndex < imageCount; imageIndex++)
@@ -308,19 +308,19 @@ void ProfileCleanerWizard::injectAll(StfsPackage *package, QDir currentDirectory
 void ProfileCleanerWizard::on_radioButton_toggled(bool checked)
 {
     if (checked)
-        op = Dust;
+        op = CleanOperation::Dust;
 }
 
 void ProfileCleanerWizard::on_radioButton_2_toggled(bool checked)
 {
     if (checked)
-        op = Sweep;
+        op = CleanOperation::Sweep;
 }
 
 void ProfileCleanerWizard::on_radioButton_3_toggled(bool checked)
 {
     if (checked)
-        op = Purify;
+        op = CleanOperation::Purify;
 }
 
 

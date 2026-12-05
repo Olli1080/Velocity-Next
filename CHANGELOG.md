@@ -270,6 +270,11 @@
   interface headers. The device list connected its signal by string
   (`SIGNAL(newDevicesDetected(QList<FatxDrive*>))`), which would have stopped
   matching at run time; it connects through member pointers now.
+- Velocity's own enums are `enum class` too (`BoxArtSize`, `CleanOperation`,
+  `VelocityDropAction`, `TypedPath::Kind`); `Dust`, `Sweep` and `Purify` were
+  global names, and `TypedPath::Location` hid the `Location` struct inside
+  `TypedPath`. The ISO dialog's item data roles are `constexpr int` roles in
+  `isodialog.cpp` instead of an enum added to `Qt::UserRole` at every use.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of
