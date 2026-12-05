@@ -2,6 +2,7 @@
 
 // other
 #include <iostream>
+#include <memory>
 #include <stdio.h>
 #ifndef _WIN32
 #include <unistd.h>
@@ -128,8 +129,8 @@ public:
     void Save(ConsoleType type = Retail);
 
 private:
-    FileIO *io = nullptr;
-    bool ioPassedIn, decrypt;
+    std::unique_ptr<FileIO> io;
+    bool decrypt;
     AccountInfo account;
     std::string outPath, path;
     ConsoleType type;

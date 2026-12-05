@@ -1,6 +1,7 @@
 // Hex and decimal text (XboxInternals/Hex.h) and the IDs, names and URLs
-// built with it.
+// built with it; case folding of names (XboxInternals/AsciiCase.h).
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Gpd/AvatarAwardGpd.h>
 #include <XboxInternals/Gpd/DashboardGpd.h>
 #include <XboxInternals/Gpd/XdbfHelpers.h>
@@ -66,6 +67,28 @@ TEST(Hex, UtilsKeepTheirFormat)
     EXPECT_EQ(Utils::ConvertToHexString(0xBEEFull, std::nouppercase), "beef");
     EXPECT_EQ(Utils::VersionToString(Version{2, 0, 17559, 0}), "2.0.17559.0");
     EXPECT_EQ(XdbfHelpers::IDtoString(0x12AB), "0x12ab");
+}
+
+TEST(AsciiCase, FoldsOnlyAsciiLetters)
+{
+    EXPECT_EQ(AsciiCase::ToUpper("fffe07d1.gpd"), "FFFE07D1.GPD");
+    EXPECT_EQ(AsciiCase::ToLower("Content\\0000"), "content\\0000");
+    // bytes outside a-z/A-Z stay as they are, whatever the locale
+    EXPECT_EQ(AsciiCase::ToUpper("\xE4z@[`{"), "\xE4Z@[`{");
+    EXPECT_EQ(AsciiCase::ToLower("\xC4Z@[`{"), "\xC4z@[`{");
+}
+
+TEST(AsciiCase, ComparesWithoutCase)
+{
+    EXPECT_TRUE(AsciiCase::Equal("Account", "aCCOUNT"));
+    EXPECT_TRUE(AsciiCase::Equal("", ""));
+    EXPECT_FALSE(AsciiCase::Equal("Account", "Accounts"));
+    EXPECT_FALSE(AsciiCase::Equal("a@", "a`"));
+
+    EXPECT_TRUE(AsciiCase::StartsWith("drive:\\Content", "Drive:\\"));
+    EXPECT_FALSE(AsciiCase::StartsWith("Dri", "Drive:\\"));
+    EXPECT_TRUE(AsciiCase::EndsWith("4D5307E6.GPD", ".gpd"));
+    EXPECT_FALSE(AsciiCase::EndsWith("gpd", ".gpd"));
 }
 
 TEST(Hex, BuildsAwardAndBoxArtAddresses)

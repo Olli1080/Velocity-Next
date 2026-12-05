@@ -1,5 +1,6 @@
 #include <XboxInternals/Utils.h>
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Hex.h>
 
 #include <algorithm>
@@ -36,10 +37,7 @@ namespace
 std::string Utils::ConvertToHexString(u8 *buffer, u32 len, std::ios_base&(letterCase)(std::ios_base&))
 {
     std::string text = Hex::Bytes(buffer, len);
-    if (!IsUppercase(letterCase))
-        std::transform(text.begin(), text.end(), text.begin(),
-                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
+    return IsUppercase(letterCase) ? text : AsciiCase::ToLower(std::move(text));
 }
 
 

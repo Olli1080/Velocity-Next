@@ -307,15 +307,15 @@ GdfxFileEntry* IsoImage::GetFileEntry(std::string filePath) {
     }
 }
 
-IsoIO* IsoImage::GetIO(std::string filePath) {
-    return new IsoIO(impl_->io.get(), filePath, this);
+std::unique_ptr<IsoIO> IsoImage::GetIO(std::string filePath) {
+    return std::make_unique<IsoIO>(impl_->io.get(), filePath, this);
 }
 
-IsoIO* IsoImage::GetIO(GdfxFileEntry *entry) {
+std::unique_ptr<IsoIO> IsoImage::GetIO(GdfxFileEntry *entry) {
     if (!entry || !ValidateExtent(entry->sector, entry->size))
         throw std::string("ISO: File extent is outside the image.");
 
-    return new IsoIO(impl_->io.get(), entry, this);
+    return std::make_unique<IsoIO>(impl_->io.get(), entry, this);
 }
 
 std::string IsoImage::GetXGDVersion() {
@@ -364,7 +364,7 @@ std::wstring IsoImage::GetTitleName() {
         case 0x4C495645: // LIVE
         case 0x50495253: // PIRS
             try {
-                std::unique_ptr<IsoIO> io(GetIO(&entry));
+                std::unique_ptr<IsoIO> io = GetIO(&entry);
                 StfsPackage package(io.get());
 
                 if (!package.metaData->titleName.empty()) {
@@ -526,7 +526,7 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
         return true;
     }
 
-    IsoIO *io = GetIO(const_cast<GdfxFileEntry*>(&entry));
+    std::unique_ptr<IsoIO> io = GetIO(const_cast<GdfxFileEntry*>(&entry));
     
     uint64_t remaining = entry.size;
     uint64_t totalRead = 0;
@@ -549,14 +549,13 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
         }
     }
     catch (...) {
-        delete io;
+        io.reset();
         of.close();
         std::error_code removeError;
         fs::remove(fullPath, removeError);
         return false;
     }
     
-    delete io;
     return remaining == 0;
 }
 

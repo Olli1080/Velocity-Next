@@ -672,11 +672,3 @@ void XContentDevice::CleanupSharedFiles(std::vector<XContentDeviceSharedItem> *c
 
     category->clear();
 }
-
-std::string XContentDevice::ToUpper(std::string str)
-{
-    std::string toReturn;
-    for (size_t i = 0; i < str.size(); i++)
-        toReturn += toupper(str.at(i));
-    return toReturn;
-}

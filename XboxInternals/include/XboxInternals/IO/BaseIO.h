@@ -94,9 +94,6 @@ public:
 
 protected:
     EndianType byteOrder;
-
-private:
-    void reverseByteArray(u8 *array, u32 len);
 };
 
 #endif //BASEIO_H

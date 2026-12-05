@@ -557,13 +557,13 @@ void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
         case PIRS: {
             // Open STFS package in PackageViewer
             try {
-                IsoIO* io = iso_->GetIO(pathInISO.toStdString());
+                std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
                 if (!io) {
                     QMessageBox::warning(this, tr("Error"), tr("Failed to open file in ISO"));
                     return;
                 }
                 
-                auto package = std::unique_ptr<StfsPackage>(new StfsPackage(io, StfsPackageDeleteIO));
+                auto package = std::unique_ptr<StfsPackage>(new StfsPackage(io.release(), StfsPackageDeleteIO));
                 
                 // Create empty action lists for PackageViewer
                 QList<QAction*> gpdActions;
@@ -583,7 +583,7 @@ void IsoDialog::onItemDoubleClicked(QTreeWidgetItem* item, int column) {
         case 0x58455831: // XEX1
         {
             try {
-                std::unique_ptr<IsoIO> io(iso_->GetIO(pathInISO.toStdString()));
+                std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
                 if (!io) {
                     QMessageBox::warning(this, tr("Error"), tr("Failed to open XEX stream"));
                     return;
@@ -664,7 +664,7 @@ bool IsoDialog::playVideoEntry(const XboxInternals::Iso::IsoEntry &entry)
         GdfxFileEntry *gdfx = iso_->GetFileEntry(entry.path);
         if (gdfx != nullptr)
         {
-            std::unique_ptr<IsoIO> io(iso_->GetIO(gdfx));
+            std::unique_ptr<IsoIO> io = iso_->GetIO(gdfx);
             if (io && XboxInternals::Asf::IsDrmProtected(io.get()))
             {
                 QMessageBox::warning(this, tr("Video"),
@@ -979,7 +979,7 @@ void IsoDialog::showContextMenu(const QPoint& point) {
                 
                 try {
                     // Get IO for reading the file
-                    std::unique_ptr<IsoIO> io(iso_->GetIO(pathInISO.toStdString()));
+                    std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
                     if (!io) {
                         QMessageBox::warning(this, tr("Error"), tr("Failed to open file in ISO"));
                         return;

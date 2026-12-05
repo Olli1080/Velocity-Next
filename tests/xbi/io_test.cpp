@@ -1,5 +1,6 @@
 // MemoryIO, FileIO and the multi-file IO used for split images.
 
+#include <XboxInternals/ByteOrder.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/IO/LocalIndexableMultiFileIO.h>
 #include <XboxInternals/IO/MemoryIO.h>
@@ -65,6 +66,31 @@ TEST(Io, MemoryIO)
         MemoryIO tiny(raw, 2);
         tiny.SetPosition(3);
     }), "seek past the end throws");
+}
+
+TEST(Io, BigEndianLayout)
+{
+    static_assert(ByteOrder::Swap(static_cast<u16>(0x1122)) == 0x2211);
+    static_assert(ByteOrder::Swap(0x11223344u) == 0x44332211u);
+    static_assert(ByteOrder::Swap(0x0102030405060708ull) == 0x0807060504030201ull);
+    static_assert(ByteOrder::Swap(static_cast<u8>(0xAB)) == 0xAB);
+
+    u8 raw[17] = {};
+    MemoryIO io(raw, sizeof(raw));
+    io.Write(static_cast<u16>(0x1122));
+    io.WriteInt24(0x334455);
+    io.Write(0x66778899u);
+    io.Write(0x0102030405060708ull);
+
+    const u8 expected[17] = {0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99,
+            0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
+    CHECK(std::memcmp(raw, expected, sizeof(raw)) == 0, "big-endian writes put the high byte first");
+
+    io.SetPosition(0);
+    CHECK(io.ReadWord() == 0x1122u, "big-endian WORD read");
+    CHECK(io.ReadInt24() == 0x334455u, "big-endian INT24 read");
+    CHECK(io.ReadDword() == 0x66778899u, "big-endian DWORD read");
+    CHECK(io.ReadUInt64() == 0x0102030405060708ull, "big-endian UINT64 read");
 }
 
 TEST(Io, FileIOReadWritePosition)

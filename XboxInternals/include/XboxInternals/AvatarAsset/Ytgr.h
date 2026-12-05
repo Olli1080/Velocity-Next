@@ -2,6 +2,7 @@
 #define Ytgr_H
 
 #include <iostream>
+#include <memory>
 
 #include <XboxInternals/IO/FileIO.h>
 #include "../Cryptography/XeKeys.h"
@@ -29,8 +30,10 @@ public:
     bool valid;
 
 private:
+    // set when the file was opened here; io points at it or at the
+    // caller's file
+    std::unique_ptr<FileIO> ownedIo;
     FileIO *io = nullptr;
-    bool ioPassedIn;
 
     // parse Ytgr header
     void Parse();

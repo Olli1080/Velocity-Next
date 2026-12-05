@@ -1,5 +1,7 @@
 #include <XboxInternals/Cryptography/XeKeys.h>
 
+#include <algorithm>
+
 bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
         u8 *signature)
 {
@@ -37,7 +39,7 @@ bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
 
     // format the signature
     for (int i = 0; i < 0x20; i++)
-        FileIO::ReverseGenericArray(&signature[i * 8], 1, 8);
+        std::reverse(&signature[i * 8], &signature[i * 8] + 8);
     XeCrypt::BnQw_SwapDwQwLeBe(signature, 0x100);
 
     // check with the first key

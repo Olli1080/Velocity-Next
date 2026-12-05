@@ -2,6 +2,7 @@
    Much of his code is used throughout this class or very slightly modified */
 
 #include <XboxInternals/Fatx/FatxDrive.h>
+#include <XboxInternals/AsciiCase.h>
 
 #include <algorithm>
 #include <cerrno>
@@ -1238,15 +1239,7 @@ bool FatxDrive::NamesEqual(const std::string &a, const std::string &b)
 {
     // Kernel FATX lookup compares length first, then folds a-z to A-Z
     // (xboxkrnlct 16547, 0x800D38B0 -> 0x800AB4A8 -> 0x800AB308).
-    if (a.size() != b.size())
-        return false;
-
-    for (size_t i = 0; i < a.size(); ++i)
-        if (std::toupper(static_cast<unsigned char>(a[i])) !=
-                std::toupper(static_cast<unsigned char>(b[i])))
-            return false;
-
-    return true;
+    return AsciiCase::Equal(a, b);
 }
 
 bool FatxDrive::FileExists(std::string filePath)

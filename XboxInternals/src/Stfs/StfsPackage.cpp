@@ -1,6 +1,8 @@
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 #include <XboxInternals/IO/StfsIO.h>
+#include <XboxInternals/AsciiCase.h>
+#include <XboxInternals/ByteOrder.h>
 
 #include <botan/hash.h>
 
@@ -9,6 +11,8 @@
 #include <memory>
 #include <cctype>
 #include <algorithm>
+#include <ranges>
+#include <string_view>
 #include <utility>
 #include <iostream>
 #include <iomanip>
@@ -782,16 +786,15 @@ StfsFileEntry StfsPackage::GetFileEntry(string pathInPackage, bool checkFolders,
     return entry;
 }
 
-StfsIO* StfsPackage::GetStfsIO(string pathInPackage)
+std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(string pathInPackage)
 {
     StfsFileEntry entry = this->GetFileEntry(pathInPackage);
     return GetStfsIO(entry);
 }
 
-StfsIO* StfsPackage::GetStfsIO(StfsFileEntry entry)
+std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(StfsFileEntry entry)
 {
-    StfsIO *stfsIO = new StfsIO(this->io, this, entry);
-    return stfsIO;
+    return std::make_unique<StfsIO>(this->io, this, entry);
 }
 
 bool StfsPackage::FileExists(string pathInPackage, bool useWildcards)
@@ -876,20 +879,16 @@ void StfsPackage::GetFileEntry(vector<string> locationOfFile, StfsFileListing* s
 
 vector<string> StfsPackage::SplitString(string str, string delimeter)
 {
+    // Empty parts are dropped, except the last one: "a\\" gives {"a", ""}
+    // and "" gives {""}.
     vector<string> splits;
-    string temp;
+    for (const auto part : std::views::split(std::string_view(str), std::string_view(delimeter)))
+        splits.emplace_back(part.begin(), part.end());
+    if (splits.empty())
+        return {string()};
 
-    while (str.find(delimeter, 0) != string::npos)
-    {
-        size_t pos = str.find(delimeter, 0);
-        temp = str.substr(0, pos);
-        str.erase(0, pos + delimeter.size());
-
-        if (temp.size() > 0)
-            splits.push_back(temp);
-    }
-
-    splits.push_back(str);
+    splits.erase(std::remove_if(splits.begin(), splits.end() - 1,
+            [](const string &part) { return part.empty(); }), splits.end() - 1);
     return splits;
 }
 
@@ -1131,8 +1130,7 @@ void StfsPackage::RebuildHashes()
                 metaData->stfsVolumeDescriptor.allocatedBlockCount % 0x70E4;
             else
                 blocksHashed = 0x70E4;
-            FileIO::ReverseGenericArray(&blocksHashed, 1, 4);
-            ((u32*)&blockBuffer)[0x3FC] = blocksHashed;
+            ((u32*)&blockBuffer)[0x3FC] = ByteOrder::Swap(blocksHashed);
 
             // Write the hash table back to the file
             io->SetPosition(level1Table.addressInFile);
@@ -1150,9 +1148,8 @@ void StfsPackage::RebuildHashes()
     // Write the number of blocks the table hashes at the bottom of the hash table, MS why?
     if (topTable.level >= One)
     {
-        u32 allocatedBlockCountSwapped = metaData->stfsVolumeDescriptor.allocatedBlockCount;
-        FileIO::ReverseGenericArray(&allocatedBlockCountSwapped, 1, 4);
-        ((u32*)&blockBuffer)[0x3FC] = allocatedBlockCountSwapped;
+        ((u32*)&blockBuffer)[0x3FC] =
+                ByteOrder::Swap(metaData->stfsVolumeDescriptor.allocatedBlockCount);
     }
 
     // hash the top table
@@ -1473,9 +1470,7 @@ void StfsPackage::BuildTableInMemory(HashTable* table, u8* outBuffer)
         outBuffer[(i * 0x18) + 0x14] = table->entries[i].status;
 
         // copy over the next block
-        u32 swappedValue = table->entries[i].nextBlock;
-        FileIO::ReverseGenericArray(&swappedValue, 1, 4);
-        swappedValue >>= 8;
+        const u32 swappedValue = ByteOrder::Swap(table->entries[i].nextBlock) >> 8;
         memcpy((outBuffer + i * 0x18) + 0x15, &swappedValue, 3);
     }
 }
@@ -2533,17 +2528,8 @@ bool StfsPackage::MatchesFileName(const std::string &pattern, const std::string 
 {
     // Kernel StfsLookupElementNameInDirectory compares with
     // IoIsNameInExpression(..., TRUE): case-insensitive, '*' and '?'.
-    const auto lower = [](unsigned char c) { return static_cast<unsigned char>(std::tolower(c)); };
-
     if (!useWildcards)
-    {
-        if (pattern.size() != name.size())
-            return false;
-        for (size_t i = 0; i < pattern.size(); ++i)
-            if (lower(pattern[i]) != lower(name[i]))
-                return false;
-        return true;
-    }
+        return AsciiCase::Equal(pattern, name);
 
     size_t p = 0, n = 0;
     size_t star = std::string::npos;
@@ -2551,7 +2537,8 @@ bool StfsPackage::MatchesFileName(const std::string &pattern, const std::string 
 
     while (n < name.size())
     {
-        if (p < pattern.size() && (pattern[p] == '?' || lower(pattern[p]) == lower(name[n])))
+        if (p < pattern.size() && (pattern[p] == '?' ||
+                AsciiCase::Upper(pattern[p]) == AsciiCase::Upper(name[n])))
         {
             ++p;
             ++n;

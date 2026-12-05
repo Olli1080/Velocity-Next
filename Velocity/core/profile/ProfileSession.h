@@ -5,6 +5,7 @@
 // the profile has avatar awards, the PEC with its award GPDs. Everything is
 // extracted to a temporary directory on open and written back by save().
 
+#include "TempDirectory.h"
 #include "profile/ProfileTitles.h"
 
 #include <XboxInternals/Account/Account.h>
@@ -12,6 +13,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -83,19 +85,14 @@ public:
     bool isSaved() const { return saved; }
 
 private:
-    struct TempDirectory
-    {
-        std::filesystem::path path;
-        ~TempDirectory();
-    };
-
     std::string extract(StfsPackage &from, const std::string &name);
     void open();
     void openGames();
     void openPec();
     std::string keepCopy(const std::string &path);
 
-    TempDirectory temp;     // first, so it is removed after every file in it is closed
+    // first, so it is removed after every file in it is closed
+    std::optional<TempDirectory> temp;
     StfsPackage &package;
     Options options;
     std::unique_ptr<Account> accountFile;
@@ -108,7 +105,6 @@ private:
     std::string accountPath;
     std::string dashboardPath;
     std::string pecPath;
-    int nextTempName = 0;
     bool saved = false;
 };
 

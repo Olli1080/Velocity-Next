@@ -31,9 +31,7 @@ ThemeCreationWizard::ThemeCreationWizard(QStatusBar *statusBar, QWidget *parent)
 
 ThemeCreationWizard::~ThemeCreationWizard()
 {
-    // free all the images allocated on the heap
-    for (int i = 0; i < allocatedImages.size(); i++)
-        delete allocatedImages.at(i);
+    delete ui;
 }
 
 void ThemeCreationWizard::onFinished(int status)
@@ -42,7 +40,9 @@ void ThemeCreationWizard::onFinished(int status)
         return;
     try
     {
-        StfsPackage *theme = new StfsPackage(ui->lblSavePath->text().toStdString(), StfsPackageCreate);
+        const auto package = std::make_unique<StfsPackage>(ui->lblSavePath->text().toStdString(),
+                StfsPackageCreate);
+        StfsPackage *theme = package.get();
 
         // create a new file
         theme->metaData->magic = CON;
@@ -123,8 +123,6 @@ void ThemeCreationWizard::onFinished(int status)
         QFile::remove(dashStyleFilePath);
 
         statusBar->showMessage("Theme created successfully", 3000);
-
-        delete theme;
     }
     catch (string error)
     {
@@ -196,8 +194,8 @@ void ThemeCreationWizard::openWallpaper(QLabel *imageViewer, QImage *saveImage)
     if (fileName == "")
         return;
 
-    QPixmap *thumbnail = new QPixmap(fileName);
-    if (thumbnail->isNull())
+    const QPixmap thumbnail(fileName);
+    if (thumbnail.isNull())
     {
         QMessageBox::warning(this, "Invalid Image",
                 "The requested image could not be loaded successfully.");
@@ -205,9 +203,8 @@ void ThemeCreationWizard::openWallpaper(QLabel *imageViewer, QImage *saveImage)
     }
 
     *saveImage = QImage(fileName);
-    allocatedImages.push_back(thumbnail);
 
-    imageViewer->setPixmap(*thumbnail);
+    imageViewer->setPixmap(thumbnail);
     imageViewer->setScaledContents(true);
     imagesLoaded |= (1 << (this->currentId() - 4));
     button(QWizard::NextButton)->setEnabled(true);

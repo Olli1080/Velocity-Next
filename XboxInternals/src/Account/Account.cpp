@@ -14,7 +14,7 @@ namespace
     }
 }
 
-Account::Account(std::string path, bool decrypt, ConsoleType type) : ioPassedIn(false),
+Account::Account(std::string path, bool decrypt, ConsoleType type) :
     decrypt(decrypt), path(path), type(type)
 {
     try
@@ -22,11 +22,11 @@ Account::Account(std::string path, bool decrypt, ConsoleType type) : ioPassedIn(
         if (decrypt)
         {
             decryptAccount(path, &outPath, type);
-            io = new FileIO(outPath);
+            io = std::make_unique<FileIO>(outPath);
         }
         else
         {
-            io = new FileIO(path);
+            io = std::make_unique<FileIO>(path);
             outPath = path;
         }
 
@@ -34,11 +34,10 @@ Account::Account(std::string path, bool decrypt, ConsoleType type) : ioPassedIn(
     }
     catch (...)
     {
-        // The constructor never completed, so ~Account will not run. Release
-        // the FileIO and remove the decrypted temporary, which holds key
+        // The constructor never completed, so ~Account will not run. Close
+        // the file and remove the decrypted temporary, which holds key
         // material, when it is not the caller's original file.
-        delete io;
-        io = nullptr;
+        io.reset();
         if (decrypt && !outPath.empty() && outPath != path)
             remove(outPath.c_str());
         throw;
@@ -430,8 +429,7 @@ wstring Account::GetGamertag()
 
 Account::~Account(void)
 {
-    io->Close();
-    delete io;
+    io.reset();
     remove(outPath.c_str());
 }
 

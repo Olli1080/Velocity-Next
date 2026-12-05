@@ -31,8 +31,8 @@ public:
     void GetFileListing();
     GdfxFileEntry* GetFileEntry(std::string filePath);
 
-    IsoIO* GetIO(std::string filePath);
-    IsoIO* GetIO(GdfxFileEntry *entry);
+    std::unique_ptr<IsoIO> GetIO(std::string filePath);
+    std::unique_ptr<IsoIO> GetIO(GdfxFileEntry *entry);
 
     u64 SectorToAddress(u32 sector);
 

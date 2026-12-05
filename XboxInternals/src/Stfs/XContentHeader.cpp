@@ -6,6 +6,7 @@
 #include <botan/pubkey.h>
 #include <botan/rsa.h>
 #include <XboxInternals/IO/MemoryIO.h>
+#include <algorithm>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -794,7 +795,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 
         // reverse the new signature every 8 bytes
         for (int i = 0; i < 0x10; i++)
-            FileIO::ReverseGenericArray(&signature[i * 8], 1, 8);
+            std::reverse(signature.begin() + i * 8, signature.begin() + (i + 1) * 8);
 
         // Everything succeeded: commit the new certificate and header.
         memcpy(kvCertificate.signature, signature.data(), 0x80);

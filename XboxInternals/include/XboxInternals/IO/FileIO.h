@@ -30,7 +30,6 @@ public:
 
     string GetFilePath();
 
-    static void ReverseGenericArray(void *arr, int elemSize, int len);
     virtual ~FileIO();
 private:
     EndianType endian;

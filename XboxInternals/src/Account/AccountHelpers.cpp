@@ -1,4 +1,7 @@
 #include <XboxInternals/Account/AccountHelpers.h>
+#include <XboxInternals/ByteOrder.h>
+
+#include <cstring>
 
 string AccountHelpers::CountryToString(XboxLiveCountry country)
 {
@@ -33,9 +36,10 @@ string AccountHelpers::XboxLiveServiceProviderToString(XboxLiveServiceProvider p
         case PartnerNet:
             return string("PartnerNet");
         default:
+            // a four-character code, stored big-endian
             char temp[5] = {0};
-            memcpy(temp, &provider, 4);
-            FileIO::ReverseGenericArray(temp, 1, 4);
+            const u32 code = ByteOrder::Swap(static_cast<u32>(provider));
+            memcpy(temp, &code, 4);
             return string(temp);
     }
 }

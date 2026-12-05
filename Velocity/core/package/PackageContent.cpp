@@ -1,5 +1,6 @@
 #include "package/PackageContent.h"
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Hex.h>
 
 #include <cctype>
@@ -159,10 +160,7 @@ std::vector<u32> GpdTitleIds(const StfsFileListing &listing)
         if (dot == std::string::npos || dot == 0 || dot > 8)
             continue;
 
-        std::string extension = name.substr(dot);
-        for (char &c : extension)
-            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-        if (extension != ".gpd")
+        if (!AsciiCase::Equal(std::string_view(name).substr(dot), ".gpd"))
             continue;
 
         if (const std::optional<u64> id = Hex::ParseNumber(std::string_view(name).substr(0, dot), 8))

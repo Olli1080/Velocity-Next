@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cstdlib>
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
@@ -111,18 +112,14 @@ namespace
 
 bool ContentNames::IsTitleId(const std::string &name)
 {
-    std::string upper(name);
-    for (char &character : upper)
-        character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    const std::string upper = AsciiCase::ToUpper(name);
 
     return isTitleIdShape(upper);
 }
 
 bool ContentNames::IsTitleIdFile(const std::string &name)
 {
-    std::string upper(name);
-    for (char &character : upper)
-        character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    const std::string upper = AsciiCase::ToUpper(name);
 
     if (upper.size() != 12 || upper.compare(8, 4, ".GPD") != 0)
         return false;
@@ -132,9 +129,7 @@ bool ContentNames::IsTitleIdFile(const std::string &name)
 
 bool ContentNames::IsDataFile(const std::string &name)
 {
-    std::string upper(name);
-    for (char &character : upper)
-        character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    const std::string upper = AsciiCase::ToUpper(name);
 
     if (upper.rfind("TU", 0) == 0 && upper.size() > 2)
         return true;
@@ -144,9 +139,7 @@ bool ContentNames::IsDataFile(const std::string &name)
 
 QString ContentNames::Recognize(const std::string &name, bool isDirectory)
 {
-    std::string upper(name);
-    for (char &character : upper)
-        character = static_cast<char>(std::toupper(static_cast<unsigned char>(character)));
+    const std::string upper = AsciiCase::ToUpper(name);
 
     // .gpd files carry the title ID as their file name.
     if (!isDirectory && upper.size() > 4 &&

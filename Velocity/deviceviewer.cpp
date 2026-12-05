@@ -48,6 +48,7 @@ namespace
 #include "device/ContentNames.h"
 #include "titlenameservice.h"
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Disc/Asf.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
@@ -1306,13 +1307,7 @@ void DeviceViewer::SelectNavigationItem(FatxFileEntry *entry)
         const std::string prefix = "Drive:\\" + entry->partition->name + "\\";
         const std::string fullPath = entry->path + entry->name;
 
-        bool matchesPrefix = fullPath.size() >= prefix.size();
-        for (size_t i = 0; matchesPrefix && i < prefix.size(); ++i)
-            if (std::tolower(static_cast<unsigned char>(fullPath[i])) !=
-                    std::tolower(static_cast<unsigned char>(prefix[i])))
-                matchesPrefix = false;
-
-        if (matchesPrefix)
+        if (AsciiCase::StartsWith(fullPath, prefix))
         {
             const std::string relative = fullPath.substr(prefix.size());
             size_t start = 0;

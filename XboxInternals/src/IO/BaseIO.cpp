@@ -1,4 +1,5 @@
 #include <XboxInternals/IO/BaseIO.h>
+#include <XboxInternals/ByteOrder.h>
 #include <vector>
 #include <bit>
 
@@ -25,17 +26,6 @@ EndianType BaseIO::GetEndian()
     return this->byteOrder;
 }
 
-void BaseIO::reverseByteArray(u8 *array, u32 len)
-{
-    u8 temp;
-    for (u32 i = 0; i < len / 2; i++)
-    {
-        temp = array[i];
-        array[i] = array[len - i - 1];
-        array[len - i - 1] = temp;
-    }
-}
-
 u8 BaseIO::ReadByte()
 {
     u8 toReturn;
@@ -54,7 +44,7 @@ u16 BaseIO::ReadWord()
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 2);
 
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&toReturn), 2);
+        toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
 }
@@ -90,7 +80,7 @@ u32 BaseIO::ReadDword()
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 4);
 
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&toReturn), 4);
+        toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
 }
@@ -106,7 +96,7 @@ u64 BaseIO::ReadUInt64()
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 8);
 
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&toReturn), 8);
+        toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
 }
@@ -202,7 +192,7 @@ void BaseIO::Write(u8 b)
 void BaseIO::Write(u16 w)
 {
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&w), 2);
+        w = ByteOrder::Swap(w);
     WriteBytes(reinterpret_cast<u8*>(&w), 2);
 }
 
@@ -215,7 +205,7 @@ void BaseIO::WriteInt24(u32 value, EndianType et)
     if(byteOrder == BigEndian)
     {
         value <<= 8;
-        reverseByteArray(reinterpret_cast<u8*>(&value), 4);
+        value = ByteOrder::Swap(value);
     }
     WriteBytes(reinterpret_cast<u8*>(&value), 3);
 
@@ -225,14 +215,14 @@ void BaseIO::WriteInt24(u32 value, EndianType et)
 void BaseIO::Write(u32 dw)
 {
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&dw), 4);
+        dw = ByteOrder::Swap(dw);
     WriteBytes(reinterpret_cast<u8*>(&dw), 4);
 }
 
 void BaseIO::Write(u64 qw)
 {
     if (byteOrder == BigEndian)
-        reverseByteArray(reinterpret_cast<u8*>(&qw), 8);
+        qw = ByteOrder::Swap(qw);
     WriteBytes(reinterpret_cast<u8*>(&qw), 8);
 }
 

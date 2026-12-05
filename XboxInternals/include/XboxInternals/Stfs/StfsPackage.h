@@ -88,10 +88,10 @@ public:
             StfsFileEntry *newEntry = NULL, bool useWildcards = true);
 
     // Description: creates an StfsIO based off of the given path
-    StfsIO* GetStfsIO(string pathInPackage);
+    std::unique_ptr<StfsIO> GetStfsIO(string pathInPackage);
 
     // Description: creates an StfsIO based off of the given entry
-    StfsIO* GetStfsIO(StfsFileEntry entry);
+    std::unique_ptr<StfsIO> GetStfsIO(StfsFileEntry entry);
 
     // Description: get the first 4 bytes of a file
     u32 GetFileMagic(string pathInPackage);

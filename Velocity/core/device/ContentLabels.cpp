@@ -1,18 +1,15 @@
 #include "device/ContentLabels.h"
 
+#include "TempDirectory.h"
 #include "device/DriveContent.h"
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <XboxInternals/Hex.h>
 #include <XboxInternals/IO/FatxIO.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
 #include <cctype>
-#include <filesystem>
-#include <format>
-#include <random>
-
-namespace fs = std::filesystem;
 
 namespace DeviceBrowsing
 {
@@ -22,16 +19,9 @@ namespace
     // GPDs larger than this are not read for their name.
     constexpr u32 kMaxGpdSize = 0x4000000;
 
-    std::string Upper(std::string text)
-    {
-        for (char &c : text)
-            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-        return text;
-    }
-
     std::string Key(const FatxFileEntry &file)
     {
-        return Upper(file.path + file.name);
+        return AsciiCase::ToUpper(file.path + file.name);
     }
 
     std::string HexTitleId(u32 titleId)
@@ -42,7 +32,7 @@ namespace
     // Where "Content\E0000xxxxxxxxxxx" (a profile's folder) starts in `path`.
     size_t FindProfileFolder(const std::string &path)
     {
-        const std::string upper = Upper(path);
+        const std::string upper = AsciiCase::ToUpper(path);
         const std::string marker = "CONTENT\\E0000";
         for (size_t at = upper.find(marker); at != std::string::npos; at = upper.find(marker, at + 1))
         {
@@ -95,19 +85,6 @@ namespace
         }
         return false;
     }
-
-    // FileIO takes UTF-8 paths.
-    std::string Utf8(const fs::path &path)
-    {
-        const std::u8string text = path.u8string();
-        return std::string(text.begin(), text.end());
-    }
-
-    fs::path TempFile()
-    {
-        std::random_device random;
-        return fs::temp_directory_path() / std::format("velocity-{:08X}{:08X}.gpd", random(), random());
-    }
 }
 
 std::vector<std::string> TitleFolderCandidates(const std::string &parentPath, const std::string &titleId)
@@ -136,7 +113,7 @@ std::vector<std::string> TitleFolderCandidates(const std::string &parentPath, co
 
 const ContentLabel *ContentLabels::titleFolder(FatxDrive &drive, const FatxFileEntry &folder)
 {
-    const std::string titleId = Upper(folder.name);
+    const std::string titleId = AsciiCase::ToUpper(folder.name);
     if (const ContentLabel *known = cachedTitle(titleId))
         return known;
 
@@ -195,17 +172,19 @@ const ContentLabel *ContentLabels::gpd(FatxDrive &drive, FatxFileEntry &file)
         return &known->second;
 
     ContentLabel label;
-    const fs::path temp = TempFile();
     try
     {
+        // declared first, so it is removed after the GPD is closed
+        TempDirectory temp({}, "velocity-label");
         FatxIO io = drive.GetFatxIO(&file);
         const u64 size = io.Length();
         if (size > 0 && size <= kMaxGpdSize)
         {
-            io.SaveFile(Utf8(temp));
+            const std::string copy = temp.newFile();
+            io.SaveFile(copy);
             io.Close();
 
-            GpdBase gpd(Utf8(temp));
+            GpdBase gpd(copy);
             for (const StringEntry &string : gpd.strings)
             {
                 if (!string.ws.empty())
@@ -222,9 +201,6 @@ const ContentLabel *ContentLabels::gpd(FatxDrive &drive, FatxFileEntry &file)
         label.name.clear();
     }
 
-    std::error_code ignored;
-    fs::remove(temp, ignored);
-
     if (label.name.empty())
         return nullptr;
     return &(gpds[key] = std::move(label));
@@ -232,7 +208,7 @@ const ContentLabel *ContentLabels::gpd(FatxDrive &drive, FatxFileEntry &file)
 
 const ContentLabel *ContentLabels::cachedTitle(const std::string &titleId) const
 {
-    const auto known = titles.find(Upper(titleId));
+    const auto known = titles.find(AsciiCase::ToUpper(titleId));
     return known != titles.end() ? &known->second : nullptr;
 }
 

@@ -5,9 +5,7 @@
 #include <XboxInternals/Hex.h>
 
 #include <algorithm>
-#include <format>
 #include <exception>
-#include <random>
 #include <system_error>
 
 namespace fs = std::filesystem;
@@ -21,13 +19,6 @@ namespace
     constexpr const char *kAccount = "Account";
     constexpr const char *kPec = "PEC";
 
-    // FileIO and StfsPackage take UTF-8 paths.
-    std::string Utf8(const fs::path &path)
-    {
-        const std::u8string text = path.u8string();
-        return std::string(text.begin(), text.end());
-    }
-
     std::string HexTitleId(u32 titleId)
     {
         return Hex::Number(titleId);
@@ -36,22 +27,6 @@ namespace
     std::string GpdName(u32 titleId)
     {
         return HexTitleId(titleId) + ".gpd";
-    }
-
-    fs::path CreateTempDirectory(const fs::path &root)
-    {
-        const fs::path base = root.empty() ? fs::temp_directory_path() : root;
-        std::random_device random;
-        for (int attempt = 0; attempt < 16; ++attempt)
-        {
-            fs::path path = base / std::format("velocity-profile-{:08X}{:08X}", random(), random());
-            std::error_code error;
-            if (fs::create_directory(path, error))
-                return path;
-        }
-        throw ProfileOpenError{"Error",
-                "An error has occurred while loading the profile.\n\n"
-                "Couldn't create a temporary directory in \"" + Utf8(base) + "\"."};
     }
 
     // What an exception from XboxInternals says.
@@ -76,13 +51,6 @@ namespace
     }
 }
 
-ProfileSession::TempDirectory::~TempDirectory()
-{
-    std::error_code error;
-    if (!path.empty())
-        fs::remove_all(path, error);
-}
-
 ProfileSession::ProfileSession(StfsPackage &profile, Options options) :
     package(profile), options(std::move(options))
 {
@@ -93,10 +61,9 @@ ProfileSession::ProfileSession(StfsPackage &profile, Options options) :
     if (!package.FileExists(kAccount))
         throw ProfileOpenError{"File Not Found", "The Account file wasn't found.\n"};
 
-    temp.path = CreateTempDirectory(this->options.tempRoot);
-
     try
     {
+        temp.emplace(this->options.tempRoot, "velocity-profile");
         open();
         openGames();
         openPec();
@@ -126,7 +93,7 @@ ProfileSession::~ProfileSession()
 
 std::string ProfileSession::extract(StfsPackage &from, const std::string &name)
 {
-    const std::string path = Utf8(temp.path / std::to_string(nextTempName++));
+    const std::string path = temp->newFile();
     from.ExtractFile(name, path);
     return path;
 }
@@ -138,8 +105,7 @@ std::string ProfileSession::keepCopy(const std::string &path)
 
     const std::string copy = path + "_C";
     std::error_code error;
-    fs::copy_file(fs::path(std::u8string(path.begin(), path.end())),
-                  fs::path(std::u8string(copy.begin(), copy.end())),
+    fs::copy_file(PathFromUtf8(path), PathFromUtf8(copy),
                   fs::copy_options::overwrite_existing, error);
     return error ? std::string() : copy;
 }

@@ -1,5 +1,7 @@
 #include "discextractplan.h"
 
+#include <XboxInternals/AsciiCase.h>
+
 #include <algorithm>
 #include <cctype>
 #include <map>
@@ -14,9 +16,7 @@ namespace
 
 std::string toLower(std::string text)
 {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
+    return AsciiCase::ToLower(std::move(text));
 }
 
 std::string firstComponent(const std::string &path)

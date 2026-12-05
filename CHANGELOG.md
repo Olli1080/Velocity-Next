@@ -63,6 +63,28 @@
   and the number has to fit. `AvatarAwardGpd::GetGUID` reads the award flags
   with `std::bit_cast` instead of through a `u16` pointer, and an unused
   diagnostic message in `Xex` is gone.
+- Owned IO objects are `std::unique_ptr`s: `Account`, `Ytgr` and the ISO
+  extraction no longer delete their file by hand on every path, and
+  `StfsPackage::GetStfsIO` and `IsoImage::GetIO` return
+  `std::unique_ptr` so the caller's ownership is in the signature.
+- The profile cleaner no longer works on a deleted profile: opening a valid
+  profile and then one that isn't a profile freed the first but kept it
+  marked as opened. It also no longer leaks the profile it had open. The theme
+  creator no longer leaks the package when creating it fails, its UI or the
+  wallpaper previews.
+- Case-insensitive names go through `XboxInternals/AsciiCase.h`
+  (`std::ranges::equal` with a projection) instead of nine hand-written loops
+  over `std::toupper`/`std::tolower`. Only a-z and A-Z fold, as in the
+  console's lookups, whatever the C locale is.
+- `ProfileSession` and the device viewer's GPD labels use `TempDirectory`
+  instead of their own random temporary names, and the `Utf8` helpers they
+  carried are gone.
+- Byte swapping goes through `XboxInternals/ByteOrder.h` (`std::bit_cast`,
+  until C++23's `std::byteswap`), which also asserts at compile time that the
+  host is little-endian, as `BaseIO` assumes. `FileIO::ReverseGenericArray`,
+  which wrote past the end of an empty vector it had only `reserve`d, is
+  removed.
+  `StfsPackage::SplitString` uses `std::views::split`.
 
 ### 🗜️ Archive viewer
 

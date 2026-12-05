@@ -1,5 +1,6 @@
 #include "device/FatxPaths.h"
 
+#include <XboxInternals/AsciiCase.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 
 #include <algorithm>
@@ -11,17 +12,6 @@ namespace DeviceBrowsing
 namespace
 {
     constexpr const char *kDrivePrefix = "Drive:\\";
-
-    bool StartsWithNoCase(const std::string &text, const std::string &prefix)
-    {
-        if (text.size() < prefix.size())
-            return false;
-        for (size_t i = 0; i < prefix.size(); i++)
-            if (std::tolower(static_cast<unsigned char>(text[i])) !=
-                    std::tolower(static_cast<unsigned char>(prefix[i])))
-                return false;
-        return true;
-    }
 
     std::string Trimmed(const std::string &text)
     {
@@ -42,13 +32,13 @@ TypedPath ParseTypedPath(const std::string &text, const std::vector<std::string>
             [](char a, char b) { return a == '\\' && b == '\\'; }), path.end());
 
     TypedPath result;
-    if (path.size() <= 7 && StartsWithNoCase(kDrivePrefix, path) && path.size() >= 6)
+    if (path.size() <= 7 && AsciiCase::StartsWith(kDrivePrefix, path) && path.size() >= 6)
     {
         // "Drive:" or "Drive:\"
         result.kind = TypedPath::DriveRoot;
         return result;
     }
-    if (!StartsWithNoCase(path, kDrivePrefix))
+    if (!AsciiCase::StartsWith(path, kDrivePrefix))
         return result;
 
     if (path.back() == '\\')

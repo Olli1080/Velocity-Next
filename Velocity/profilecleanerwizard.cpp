@@ -48,9 +48,15 @@ void ProfileCleanerWizard::on_pushButton_clicked()
     ui->lblStartSize->setText(QString::fromStdString(ByteSizeToString(fileInfo.size())));
     initialSize = fileInfo.size();
 
+    // a profile chosen earlier is dropped, whether or not this one opens
+    profile.reset();
+    profileOpened = false;
+    button(QWizard::NextButton)->setEnabled(false);
+
+    std::unique_ptr<StfsPackage> opened;
     try
     {
-        profile = new StfsPackage(filePath.toStdString());
+        opened = std::make_unique<StfsPackage>(filePath.toStdString());
     }
     catch (string error)
     {
@@ -59,19 +65,18 @@ void ProfileCleanerWizard::on_pushButton_clicked()
         return;
     }
 
-    if (profile->metaData->contentType != Profile)
+    if (opened->metaData->contentType != Profile)
     {
         QMessageBox::warning(this, "Invalid Profile", "The package you opened is not a profile.");
-        delete profile;
         return;
     }
-    else if (!profile->FileExists("FFFE07D1.gpd") || !profile->FileExists("Account"))
+    else if (!opened->FileExists("FFFE07D1.gpd") || !opened->FileExists("Account"))
     {
         QMessageBox::warning(this, "Invalid Profile", "The profile you opened is missing essential files.");
-        delete profile;
         return;
     }
 
+    profile = std::move(opened);
     profileOpened = true;
     profilePath = filePath;
     ui->label_9->setText(profilePath);
@@ -140,7 +145,7 @@ void ProfileCleanerWizard::clean()
 
                 deleteAllRecursive(QDir(directory));
                 d.rmdir(directory);
-                delete profile;
+                profile.reset();
 
                 return;
             }
@@ -202,8 +207,8 @@ void ProfileCleanerWizard::clean()
     // inject all of the old files into the profile
     injectAll(&newProfile, directory, "");
 
-    // delete the old profile
-    delete profile;
+    // close the old profile
+    profile.reset();
 
     QApplication::processEvents();
 

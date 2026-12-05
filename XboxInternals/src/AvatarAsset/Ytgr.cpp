@@ -2,32 +2,18 @@
 
 #include <botan/hash.h>
 
-Ytgr::Ytgr(std::string filePath) : io(nullptr), ioPassedIn(false)
-{
-    io = new FileIO(filePath);
-    try
-    {
-        Parse();
-    }
-    catch (...)
-    {
-        // The constructor never completed, so ~Ytgr will not run.
-        delete io;
-        io = nullptr;
-        throw;
-    }
-}
-
-Ytgr::Ytgr(FileIO *io) : io(io), ioPassedIn(true)
+Ytgr::Ytgr(std::string filePath) : ownedIo(std::make_unique<FileIO>(filePath)),
+    io(ownedIo.get())
 {
     Parse();
 }
 
-Ytgr::~Ytgr()
+Ytgr::Ytgr(FileIO *io) : io(io)
 {
-    if (!ioPassedIn)
-        delete io;
+    Parse();
 }
+
+Ytgr::~Ytgr() = default;
 
 void Ytgr::Parse()
 {

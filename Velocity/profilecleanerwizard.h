@@ -47,7 +47,7 @@ private slots:
 private:
     Ui::ProfileCleanerWizard *ui;
     bool profileOpened;
-    StfsPackage *profile;
+    std::unique_ptr<StfsPackage> profile;
     QString directory;
     QString profilePath;
     u32 initialSize;
