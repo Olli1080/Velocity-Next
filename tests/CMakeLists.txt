@@ -47,6 +47,22 @@ endif()
 # IO, XEX/LZX, STFS, SVOD/ASF, FATX, XDBF, garbage input), the device policy
 # and helper argument checks, plus (optionally) libFuzzer targets.
 
+# XboxInternals (and Qt for velocity_tests) are DLLs on Windows; without them next
+# to the test executable it dies with 0xc0000135 (STATUS_DLL_NOT_FOUND). The copy
+# is a target of its own that runs on every build: a POST_BUILD step would only
+# run when the executable is relinked, which a change inside XboxInternals that
+# keeps its exports doesn't cause, and the tests would load the old DLL.
+function(copy_runtime_dlls target)
+    if(WIN32)
+        add_custom_target(${target}_runtime_dlls
+            COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${target}>
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:${target}> $<TARGET_FILE_DIR:${target}>
+            COMMAND_EXPAND_LISTS)
+        add_dependencies(${target}_runtime_dlls XboxInternals)
+        add_dependencies(${target} ${target}_runtime_dlls)
+    endif()
+endfunction()
+
 add_executable(xbi_tests
   xbi/disc_test.cpp
   xbi/fatx_test.cpp
@@ -63,13 +79,7 @@ add_executable(xbi_tests
 target_include_directories(xbi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../XboxInternals/src)
 # disc_test.cpp hashes with Botan itself; XboxInternals keeps Botan private.
 target_link_libraries(xbi_tests PRIVATE XboxInternals botan::botan-static GTest::gtest_main velocity_compiler_flags)
-if(WIN32)
-    # XboxInternals is a shared library on Windows; without its DLL (and the DLLs it pulls in) next to the
-    # test executable the test dies with 0xc0000135 (STATUS_DLL_NOT_FOUND).
-    add_custom_command(TARGET xbi_tests POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:xbi_tests> $<TARGET_FILE_DIR:xbi_tests>
-        COMMAND_EXPAND_LISTS)
-endif()
+copy_runtime_dlls(xbi_tests)
 # Discovery runs the executable, so on Windows it needs the DLLs copied above,
 # which PRE_TEST guarantees (the copy is part of the build).
 gtest_discover_tests(xbi_tests
@@ -86,14 +96,13 @@ add_executable(velocity_tests
   velocity/avatar_awards_presenter_test.cpp
   velocity/profile_package.cpp
   velocity/profile_session_test.cpp
-  velocity/profile_presenter_test.cpp)
+  velocity/profile_presenter_test.cpp
+  velocity/fatx_image.cpp
+  velocity/fatx_image_test.cpp
+  velocity/device_models_test.cpp
+  velocity/device_browser_presenter_test.cpp)
 target_link_libraries(velocity_tests PRIVATE velocity_core GTest::gtest_main velocity_compiler_flags)
-if(WIN32)
-    # Qt Core and XboxInternals are DLLs on Windows; see xbi_tests above.
-    add_custom_command(TARGET velocity_tests POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_RUNTIME_DLLS:velocity_tests> $<TARGET_FILE_DIR:velocity_tests>
-        COMMAND_EXPAND_LISTS)
-endif()
+copy_runtime_dlls(velocity_tests)
 gtest_discover_tests(velocity_tests
   DISCOVERY_MODE PRE_TEST
   PROPERTIES TIMEOUT 60)

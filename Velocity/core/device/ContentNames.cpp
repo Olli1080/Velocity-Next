@@ -1,4 +1,4 @@
-#include "contentnames.h"
+#include "device/ContentNames.h"
 
 #include <QHash>
 

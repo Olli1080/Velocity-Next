@@ -933,3 +933,35 @@ TEST(Stfs, NameCollisions)
     CHECK(completed, "STFS collision test completes");
     fs::remove(path, ignored);
 }
+
+TEST(Stfs, InstallerDataRoundTrip)
+{
+    // WriteMetaData wrote the installer fields right after the title
+    // thumbnail instead of at 0x971A, where they are read.
+    const std::filesystem::path path = TempPath("stfs_installer.bin");
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+
+    {
+        // only the larger header has room for the installer data
+        StfsPackage package(path.string(), StfsPackageCreate | StfsPackageFemale);
+        package.metaData->contentType = Installer;
+        package.metaData->titleThumbnailImage = std::vector<u8>(0x20, 0xAB);
+        package.metaData->titleThumbnailImageSize = 0x20;
+        package.metaData->installerType = TitleUpdate;
+        package.metaData->installerBaseVersion = {2, 0, 1234, 0};
+        package.metaData->installerVersion = {2, 0, 5678, 1};
+        package.metaData->WriteMetaData();
+    }
+
+    {
+        StfsPackage package(path.string());
+        EXPECT_EQ(package.metaData->installerType, TitleUpdate);
+        EXPECT_EQ(package.metaData->installerBaseVersion.build, 1234);
+        EXPECT_EQ(package.metaData->installerVersion.build, 5678);
+        EXPECT_EQ(package.metaData->installerVersion.revision, 1);
+        EXPECT_EQ(package.metaData->titleThumbnailImage, std::vector<u8>(0x20, 0xAB));
+    }
+
+    std::filesystem::remove(path, ignored);
+}

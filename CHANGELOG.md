@@ -38,6 +38,16 @@
   for the GUI's models and presenters, tested by `velocity_tests`
   (`tests/velocity/`) with fake views and real GPD files. `docs/MVP.md`
   describes the split and the order in which the dialogs move over.
+- VelocityNext and the test executables get the device helper and their DLLs
+  from a copy step that runs on every build. The copy was a post-build step of
+  the executables, which a change inside XboxInternals that keeps its exports
+  (or inside the helper) doesn't relink, so the app and the tests kept loading
+  the previous `XboxInternals.dll`.
+- Temporary file names (`Utils::GetTemporaryFileName`, the decrypted and
+  re-encrypted `Account`) are random 64-bit names in
+  `std::filesystem::temp_directory_path()`. `_tempnam` and the clock reading
+  used before are only unique within one process, so two programs (or two
+  test processes under `ctest -j`) could read each other's Account.
 
 ### 🗜️ Archive viewer
 
@@ -141,6 +151,10 @@
   `StfsPackage::ComputeNumberOfDataBlocks` (and
   `ComputeAllocatedBlocksForSize`), matching `StfsComputeNumberOfDataBlocks`
   for male volumes; the kernel skips this conversion for female volumes.
+- Installer data (title update, system update and progress cache headers) is
+  saved again. `WriteMetaData` wrote it straight after the title thumbnail
+  instead of at `0x971A`, where it is read, so a package's installer type and
+  versions were lost on every save.
 
 ### 🕒 FATX
 
@@ -295,6 +309,28 @@
   cannot be found.
 - Navigating to a folder on another drive no longer dereferences a null parent
   or points `currentDriveItem` at a partition or folder row.
+- Browsing, the back button, the path box, friendly names, the drive name, new
+  folder, rename and delete run in `DeviceBrowserPresenter` (`velocity_core`,
+  see `docs/MVP.md`), tested against a real FATX image. Fixed on the way:
+  - Cancelling the rename dialog no longer asks again forever. A name another
+    entry in the folder already has is asked for again, changing only the
+    case is allowed, and the row shows the friendly name afterwards.
+  - "Create Folder Here" checks the name's characters, not only its length,
+    and updates the free space.
+  - "Copy File(s) Here" no longer deletes the strings of the file dialog's
+    list after the copy, which corrupted the heap.
+  - The back history holds drive and folder locations instead of a fake
+    "Drive Root" entry that was allocated on every visit to a partition list
+    and never freed. A folder that fails to load keeps the history as it was,
+    and restoring a backup forgets only that drive's folders.
+  - The drive name is compared with the name of the drive being renamed, not
+    with the name of the last drive loaded, and a failed rename puts that
+    drive's name back.
+  - Expanding a folder in the navigation tree lists it from its own drive
+    instead of the drive currently shown on the right.
+  - A title folder's name is taken from the first readable package of that
+    title; a damaged package no longer ends the search.
+  - Covers from the online title lookup stay after the list is reloaded.
 
 ### 🔍 Device Content Viewer
 

@@ -20,7 +20,6 @@ set(SOURCES
   boxartretriever.cpp
   certificatedialog.cpp
   clustertooldialog.cpp
-  contentnames.cpp
   creationwizard.cpp
   deviceviewer.cpp
   discextractplan.cpp
@@ -141,6 +140,12 @@ set(UI_FORMS
 # Models and presenters (docs/MVP.md): Qt Core and XboxInternals only, no
 # widgets, so tests/velocity can exercise them without a display.
 add_library(velocity_core STATIC
+  core/device/ContentLabels.cpp
+  core/device/ContentNames.cpp
+  core/device/DeviceBrowserPresenter.cpp
+  core/device/DriveContent.cpp
+  core/device/FatxPaths.cpp
+  core/device/FolderHistory.cpp
   core/profile/Achievements.cpp
   core/profile/AchievementsPresenter.cpp
   core/profile/AvatarAwards.cpp
@@ -275,44 +280,45 @@ target_compile_features(VelocityNext PUBLIC cxx_std_20)
 # Organize in the IDE tree (Qt Creator, VS Code, ...)
 set_target_properties(VelocityNext PROPERTIES FOLDER "Applications")
 
-# Post-build: keep the device helper next to the GUI for portable deployment.
+# The device helper and the libraries VelocityNext needs are copied next to it by a
+# target of its own that runs on every build. As POST_BUILD steps of VelocityNext
+# they only ran when the exe was relinked, which a change inside XboxInternals that
+# keeps its exports (or inside the helper) doesn't cause, so the app started with
+# the previous files.
+#  - the device helper, for portable deployment
+#  - the XboxInternals shared library
+#  - Windows: the DLLs of every SHARED/IMPORTED SHARED target VelocityNext links
+#    against, transitively ($<TARGET_RUNTIME_DLLS:tgt>, CMake 3.21+), so it runs
+#    without Qt's bin/ on PATH. Qt's plugins (platforms/qwindows.dll etc.) are loaded
+#    at runtime and can't be found this way; windeployqt below deploys them. The
+#    expression is empty on Linux/macOS, which would leave copy_if_different with a
+#    single argument and fail the build, hence Windows only.
+set(_velocity_runtime_copies)
+set(_velocity_runtime_sources)
 if(TARGET velocity-device-helper)
-    add_dependencies(VelocityNext velocity-device-helper)
-    add_custom_command(TARGET VelocityNext POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:velocity-device-helper>
-            $<TARGET_FILE_DIR:VelocityNext>
-        COMMENT "Copying velocity-device-helper to Velocity output directory"
-    )
+    list(APPEND _velocity_runtime_copies COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:velocity-device-helper> $<TARGET_FILE_DIR:VelocityNext>)
+    list(APPEND _velocity_runtime_sources velocity-device-helper)
 endif()
-
-# Post-build: Copy XboxInternals DLL to Velocity output directory (only when building shared library)
 if(BUILD_XBOXINTERNALS_SHARED)
-    add_custom_command(TARGET VelocityNext POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:XboxInternals::XboxInternals>
-            $<TARGET_FILE_DIR:VelocityNext>
-        COMMENT "Copying libXboxInternals.dll to Velocity output directory"
-    )
+    list(APPEND _velocity_runtime_copies COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:XboxInternals::XboxInternals> $<TARGET_FILE_DIR:VelocityNext>)
+    list(APPEND _velocity_runtime_sources XboxInternals)
 endif()
-
-# Post-build: Copy Qt's runtime DLLs (Qt6Core.dll, Qt6Widgets.dll, etc.) next to the
-# executable so it runs without needing Qt's bin/ on PATH. $<TARGET_RUNTIME_DLLS:tgt>
-# (CMake 3.21+) resolves the DLLs of every SHARED/IMPORTED SHARED target VelocityNext
-# links against, transitively - this covers direct Qt DLL dependencies but NOT Qt's
-# plugins (platforms/qwindows.dll etc.), which are loaded dynamically at runtime and
-# can't be discovered via link-time generator expressions; windeployqt (used in CI
-# packaging) is still the right tool for a fully self-contained distributable build.
-# Windows only: the expression is empty on Linux/macOS, which would leave copy_if_different
-# with a single argument and fail the build.
 if(WIN32)
-    add_custom_command(TARGET VelocityNext POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_RUNTIME_DLLS:VelocityNext>
-            $<TARGET_FILE_DIR:VelocityNext>
+    list(APPEND _velocity_runtime_copies COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_RUNTIME_DLLS:VelocityNext> $<TARGET_FILE_DIR:VelocityNext>)
+endif()
+if(_velocity_runtime_copies)
+    add_custom_target(VelocityNext_runtime
+        COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:VelocityNext>
+        ${_velocity_runtime_copies}
         COMMAND_EXPAND_LISTS
-        COMMENT "Copying Qt runtime DLLs to Velocity output directory"
-    )
+        COMMENT "Copying the device helper and runtime libraries next to VelocityNext")
+    if(_velocity_runtime_sources)
+        add_dependencies(VelocityNext_runtime ${_velocity_runtime_sources})
+    endif()
+    add_dependencies(VelocityNext VelocityNext_runtime)
 endif()
 
 # Post-build (Windows only): deploy Qt's plugins via windeployqt. Without this, the exe

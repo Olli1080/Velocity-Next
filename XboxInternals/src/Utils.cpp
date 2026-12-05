@@ -1,8 +1,9 @@
 #include <XboxInternals/Utils.h>
 
 #include <algorithm>
-#include <chrono>
+#include <cstdio>
 #include <filesystem>
+#include <random>
 
 namespace fs = std::filesystem;
 
@@ -82,7 +83,19 @@ bool Utils::CreateLocalDirectory(std::string filePath)
 
 std::string Utils::GetTemporaryFileName()
 {
-    auto tempPath = fs::temp_directory_path() / ("velocity_" + std::to_string(std::chrono::system_clock::now().time_since_epoch().count()) + ".tmp");
+    // The name has to be unique across processes too: a clock reading or
+    // _tempnam() hands two programs started together the same file.
+    std::random_device random;
+    const fs::path directory = fs::temp_directory_path();
+    fs::path tempPath;
+    for (int attempt = 0; attempt < 16; ++attempt)
+    {
+        char name[40];
+        std::snprintf(name, sizeof(name), "velocity_%08X%08X.tmp", random(), random());
+        tempPath = directory / name;
+        if (!fs::exists(tempPath))
+            break;
+    }
     return tempPath.string();
 }
 

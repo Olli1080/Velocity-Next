@@ -1,6 +1,6 @@
 #include "titlenameservice.h"
 
-#include "contentnames.h"
+#include "device/ContentNames.h"
 
 #include <QDateTime>
 #include <QDir>

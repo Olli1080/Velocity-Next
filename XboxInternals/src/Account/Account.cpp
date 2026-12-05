@@ -1,4 +1,5 @@
 #include <XboxInternals/Account/Account.h>
+#include <XboxInternals/Utils.h>
 
 #include <cstdlib>
 #include <botan/mac.h>
@@ -6,26 +7,10 @@
 
 namespace
 {
-    // Create a unique file for the intermediate (de)crypted account payload.
+    // A unique file for the intermediate (de)crypted account payload.
     std::string GenerateTempAccountPath()
     {
-#ifdef _WIN32
-        char *temp = _tempnam(NULL, NULL);
-        if (!temp)
-            throw std::string("Account: Failed to generate temporary file name.\n");
-
-        std::string path(temp);
-        free(temp);
-        return path;
-#else
-        char path[] = "/tmp/velocity_account_XXXXXX";
-        const int fd = mkstemp(path);
-        if (fd == -1)
-            throw std::string("Account: Failed to generate temporary file name.\n");
-
-        close(fd);
-        return std::string(path);
-#endif
+        return Utils::GetTemporaryFileName();
     }
 }
 

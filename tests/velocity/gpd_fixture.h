@@ -45,6 +45,9 @@ struct GameSpec
 // and sync data of the achievement, setting, title and avatar award groups.
 void WriteEmptyGpd(const std::filesystem::path &path);
 
+// A GPD holding nothing but one string, `title`, as the game's name.
+void WriteTitleGpd(const std::filesystem::path &path, const std::wstring &title);
+
 // A minimal PNG signature followed by padding; enough for GameGpd, which only
 // checks the signature.
 std::vector<u8> FakePng(size_t size = 16);

@@ -553,6 +553,9 @@ void XContentHeader::WriteMetaData()
         if (((headerSize + 0xFFF) & 0xFFFFF000) - 0x971A < 0x15F4)
             return;
 
+        // The installer data follows the title thumbnail's fixed 0x4000 bytes,
+        // where the reader looks for it.
+        io->SetPosition(0x971A);
         io->Write((u32)installerType);
         switch (installerType)
         {

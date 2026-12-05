@@ -10,10 +10,6 @@
 
 namespace
 {
-    // Local covers discovered while resolving names, keyed by title ID or file path.
-    QHash<QString, QByteArray> g_titleThumbnails;
-    QHash<QString, QByteArray> g_dataThumbnails;
-
     // Largest in-memory read allowed for the image/text/XML viewers. FATX
     // sizes are 32-bit and ReadBytes takes a u32 length.
     constexpr u32 kMaxMemoryViewerSize = 64u * 1024u * 1024u;
@@ -33,6 +29,11 @@ namespace
                 QFile::remove(path);
         }
     };
+
+    QIcon CoverIcon(const QPixmap &pixmap)
+    {
+        return QIcon(pixmap.scaled(50, 50, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    }
 }
 #include <QRegularExpression>
 #include <QSettings>
@@ -44,7 +45,7 @@ namespace
 #include <QStorageInfo>
 #include <QTemporaryDir>
 
-#include "contentnames.h"
+#include "device/ContentNames.h"
 #include "titlenameservice.h"
 
 #include <XboxInternals/Disc/Asf.h>
@@ -63,16 +64,20 @@ namespace
 #include "archiveviewer.h"
 #include "isodialog.h"
 
-
+using namespace DeviceBrowsing;
 
 DeviceViewer::DeviceViewer(QStatusBar *statusBar, QList<QAction *> gpdActions,
         QList<QAction *> gameActions, QWidget *parent) :
-    QDialog(parent), ui(new Ui::DeviceViewer), currentDrive(nullptr), parentEntry(nullptr),
-    gpdActions(gpdActions), gameActions(gameActions), statusBar(statusBar), drivesLoaded(false),
-    friendlyNames(QSettings("Exetelek", "Velocity").value("FriendlyNames", false).toBool()),
-    loadingFolder(false), headerCtrlClick(false), openingDeviceFile(false), refreshTreePending(false)
+    QDialog(parent), ui(new Ui::DeviceViewer), gpdActions(gpdActions), gameActions(gameActions),
+    statusBar(statusBar), backEnabled(false), headerCtrlClick(false), openingDeviceFile(false),
+    refreshTreePending(false)
 {
     ui->setupUi(this);
+
+    browser = std::make_unique<DeviceBrowserPresenter>(static_cast<IDeviceBrowserView &>(*this),
+            static_cast<IUserPrompt &>(*this), static_cast<ITitleNameSource &>(*this),
+            [] { QApplication::processEvents(); });
+    browser->setFriendlyNames(QSettings("Exetelek", "Velocity").value("FriendlyNames", false).toBool());
 
     ui->splitter->setStretchFactor(0, 1);
     ui->splitter->setStretchFactor(1, 3);
@@ -122,47 +127,248 @@ DeviceViewer::~DeviceViewer()
     delete ui;
 }
 
-void DeviceViewer::DrawMemoryGraph()
+void DeviceViewer::showStatus(const QString &message)
 {
-    u64 totalFreeSpace = 0;
-    u64 totalSpace = 0;
+    statusBar->showMessage(message, 3000);
+}
 
-    if (!drivesLoaded)
+void DeviceViewer::showError(const QString &title, const QString &message)
+{
+    QMessageBox::critical(this, title, message);
+}
+
+void DeviceViewer::showWarning(const QString &title, const QString &message)
+{
+    QMessageBox::warning(this, title, message);
+}
+
+void DeviceViewer::showInformation(const QString &title, const QString &message)
+{
+    QMessageBox::information(this, title, message);
+}
+
+bool DeviceViewer::confirm(const QString &title, const QString &question)
+{
+    return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
+            QMessageBox::Yes;
+}
+
+QString DeviceViewer::cachedTitleName(const QString &titleId)
+{
+    return TitleNameService::instance().cached(titleId);
+}
+
+void DeviceViewer::requestTitleName(const QString &titleId)
+{
+    // optional online fallback; a no-op unless enabled in Preferences
+    TitleNameService::instance().request(titleId);
+}
+
+void DeviceViewer::showDrives(const QList<DriveRow> &drives)
+{
+    ui->treeWidget_2->clear();
+
+    for (const DriveRow &drive : drives)
     {
-        progressBar->setVisible(true);
-        progressBar->setMinimum(0);
-        progressBar->setMaximum(0);
+        QTreeWidgetItem *driveItem = new QTreeWidgetItem(ui->treeWidget_2);
+        driveItem->setData(0, Qt::UserRole, QVariant::fromValue(drive.drive));
+        driveItem->setIcon(0, QIcon(drive.harddrive ? ":/Images/harddrive.png" : ":/Images/usb drive.png"));
+        driveItem->setText(0, drive.name);
+
+        for (const PartitionRow &partition : drive.partitions)
+        {
+            QTreeWidgetItem *partitionItem = new QTreeWidgetItem(driveItem);
+            partitionItem->setText(0, partition.name);
+            partitionItem->setIcon(0, QIcon(":/Images/partition.png"));
+            partitionItem->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
+            partitionItem->setData(0, Qt::UserRole, QVariant::fromValue(partition.partition));
+            partitionItem->setData(5, Qt::UserRole, QVariant::fromValue(true));
+            partitionItem->setData(4, Qt::UserRole, QVariant::fromValue(-1));
+        }
     }
+}
 
-    // load the partion information
-    std::vector<Partition*> parts = currentDrive->GetPartitions();
-    for (u32 i = 0; i < parts.size(); i++)
-    {
-        totalFreeSpace += currentDrive->GetFreeMemory(parts.at(i), updateUI);
-        totalSpace += (u64)parts.at(i)->clusterCount * parts.at(i)->clusterSize;
-    }
+void DeviceViewer::showDriveName(FatxDrive *drive, const QString &name)
+{
+    if (QTreeWidgetItem *driveItem = FindNavigationDriveItem(drive))
+        driveItem->setText(0, name);
+    if (drive == browser->currentDrive())
+        ui->txtDriveName->setText(name);
+}
 
-    if (!drivesLoaded)
-    {
-        progressBar->setMaximum(1);
-        progressBar->setVisible(false);
-    }
+void DeviceViewer::showDriveHeader(const DriveHeader &header)
+{
+    ui->storageChart->setSpace(header.used, header.free);
 
-    const u64 usedSpace = totalSpace > totalFreeSpace ? totalSpace - totalFreeSpace : 0;
-    ui->storageChart->setSpace(usedSpace, totalFreeSpace);
-
-    // setup the legend (colours match the chart)
+    // the legend (colours match the chart)
     QPixmap freeMemClr(16, 16);
     freeMemClr.fill(StorageChart::freeColor(ui->storageChart->palette()));
     ui->imgFreeMem->setPixmap(freeMemClr);
-    ui->lblFeeMemory->setText(QString::fromStdString(ByteSizeToString(totalFreeSpace)) +
-            " of Free Space");
+    ui->lblFeeMemory->setText(QString::fromStdString(ByteSizeToString(header.free)) + " of Free Space");
 
     QPixmap usedMemClr(16, 16);
     usedMemClr.fill(StorageChart::usedColor(ui->storageChart->palette()));
     ui->imgUsedMem->setPixmap(usedMemClr);
-    ui->lblUsedSpace->setText(QString::fromStdString(ByteSizeToString(usedSpace)) +
-            " of Used Space");
+    ui->lblUsedSpace->setText(QString::fromStdString(ByteSizeToString(header.used)) + " of Used Space");
+
+    ui->btnSecurityBlob->setText(header.harddrive ? "Security Blob" : "Config Data");
+    ui->txtDriveName->setText(header.name);
+    ui->imgDrive->setPixmap(QPixmap(header.harddrive ? ":/Images/harddrive.png" : ":/Images/usb drive.png"));
+}
+
+void DeviceViewer::FillEntryItem(QTreeWidgetItem *item, const EntryRow &row)
+{
+    if (row.partition != nullptr)
+    {
+        item->setData(0, Qt::UserRole, QVariant::fromValue(row.partition));
+        item->setData(5, Qt::UserRole, QVariant(true));
+        item->setIcon(0, QIcon(":/Images/partition.png"));
+    }
+    else
+    {
+        item->setData(0, Qt::UserRole, QVariant::fromValue(row.entry));
+        item->setData(5, Qt::UserRole, QVariant(false));
+
+        if (row.directory)
+        {
+            item->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
+        }
+        else
+        {
+            // also stores the detected type in data(1) for "Open"
+            QIcon fileIcon;
+            QtHelpers::GetFileIcon(row.entry->magic, QString::fromStdString(row.entry->name), fileIcon,
+                    *item, row.entry->fileSystem);
+            item->setIcon(0, fileIcon);
+        }
+    }
+
+    item->setText(0, row.name);
+    item->setText(1, (row.partition != nullptr || !row.directory) ?
+            QString::fromStdString(ByteSizeToString(row.size)) : QString());
+    item->setText(2, row.created.isValid() ?
+            row.created.toString(QLocale::system().dateFormat(QLocale::ShortFormat)) : QString());
+
+    // a cover found on the drive, else one from the online lookup
+    QPixmap cover;
+    if (!row.thumbnail.isEmpty() && cover.loadFromData(row.thumbnail))
+    {
+        item->setIcon(0, CoverIcon(cover));
+    }
+    else if (row.partition == nullptr && row.directory && browser->friendlyNames() &&
+            ContentNames::IsTitleId(row.entry->name))
+    {
+        const auto online = onlineTitleIcons.constFind(QString::fromStdString(row.entry->name).toUpper());
+        if (online != onlineTitleIcons.constEnd())
+            item->setIcon(0, CoverIcon(*online));
+    }
+}
+
+QTreeWidgetItem *DeviceViewer::FindEntryItem(FatxFileEntry *entry)
+{
+    for (int i = 0; i < ui->treeWidget->topLevelItemCount(); ++i)
+    {
+        QTreeWidgetItem *item = ui->treeWidget->topLevelItem(i);
+        if (GetFatxFileEntry(item) == entry)
+            return item;
+    }
+    return nullptr;
+}
+
+void DeviceViewer::showEntries(const QList<EntryRow> &rows)
+{
+    ui->treeWidget->clear();
+    for (const EntryRow &row : rows)
+        FillEntryItem(new QTreeWidgetItem(ui->treeWidget), row);
+}
+
+void DeviceViewer::appendEntry(const EntryRow &row)
+{
+    FillEntryItem(new QTreeWidgetItem(ui->treeWidget), row);
+}
+
+void DeviceViewer::removeEntry(FatxFileEntry *entry)
+{
+    delete FindEntryItem(entry);
+}
+
+void DeviceViewer::updateEntry(const EntryRow &row)
+{
+    if (QTreeWidgetItem *item = FindEntryItem(row.entry))
+        FillEntryItem(item, row);
+}
+
+void DeviceViewer::showPath(const QString &path)
+{
+    ui->txtPath->setText(path);
+}
+
+void DeviceViewer::setBackEnabled(bool enabled)
+{
+    backEnabled = enabled;
+    ui->btnBack->setEnabled(enabled);
+}
+
+void DeviceViewer::revealLocation(const Location &location)
+{
+    if (location.isPartitionList())
+    {
+        // purely visual: selecting a drive item must not reload the list
+        QSignalBlocker blocker(ui->treeWidget_2);
+        if (QTreeWidgetItem *driveItem = FindNavigationDriveItem(location.drive))
+            ui->treeWidget_2->setCurrentItem(driveItem);
+        return;
+    }
+
+    try
+    {
+        SelectNavigationItem(location.folder);
+    }
+    catch (const std::string &)
+    {
+        // Revealing the folder is best effort; the file list is already correct.
+    }
+    catch (const std::exception &)
+    {
+    }
+}
+
+void DeviceViewer::setBusy(bool busy, bool lockInput)
+{
+    progressBar->setVisible(busy);
+    progressBar->setMaximum(busy ? 0 : 1);
+
+    if (lockInput)
+    {
+        // nothing else may touch the drive while it is being changed
+        SetWidgetsEnabled(!busy);
+        ui->btnBack->setEnabled(!busy && backEnabled);
+    }
+}
+
+QString DeviceViewer::askFolderName()
+{
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, "New Folder", "Folder name:", QLineEdit::Normal,
+            "New Folder", &ok, windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    return ok ? name : QString();
+}
+
+QString DeviceViewer::askEntryName(const QString &current, bool previousWasInvalid)
+{
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, "New File Name",
+            previousWasInvalid ? "<font color=\"red\">Invalid File Name</font>" : "", QLineEdit::Normal,
+            current, &ok, windowFlags() & ~Qt::WindowContextHelpButtonHint);
+    return ok ? name : QString();
+}
+
+std::vector<FatxFileEntry *> DeviceViewer::SelectedEntries()
+{
+    std::vector<FatxFileEntry *> entries;
+    for (QTreeWidgetItem *item : ui->treeWidget->selectedItems())
+        entries.push_back(item->data(0, Qt::UserRole).value<FatxFileEntry*>());
+    return entries;
 }
 
 void DeviceViewer::showContextMenu(QPoint point)
@@ -176,7 +382,8 @@ void DeviceViewer::showContextMenu(QPoint point)
         if (item->data(5, Qt::UserRole).toBool())
             return;
 
-    if (parentEntry == nullptr || parentEntry->name == "Drive Root")
+    FatxFileEntry *folder = browser->currentFolder();
+    if (folder == nullptr)
         return;
 
     QAction *open = nullptr;
@@ -256,7 +463,7 @@ void DeviceViewer::showContextMenu(QPoint point)
 
     QAction *friendly = contextMenu.addAction("Friendly Folder Names");
     friendly->setCheckable(true);
-    friendly->setChecked(friendlyNames);
+    friendly->setChecked(browser->friendlyNames());
 
     contextMenu.addAction(QPixmap(":/Images/refresh.png"), "Refresh");
 
@@ -283,16 +490,8 @@ void DeviceViewer::showContextMenu(QPoint point)
         else if (selectedItem->text() == "Copy Selected to Local Disk")
         {
             QList<void*> filesToExtract;
-
-            // get the entries
-            for (int i = 0; i < items.size(); i++)
-            {
-                FatxFileEntry *entry = items.at(i)->data(0, Qt::UserRole).value<FatxFileEntry*>();
-                if (entry->fileAttributes & FatxDirectory)
-                    GetSubFilesFATX(entry, filesToExtract);
-                else
-                    filesToExtract.push_back(entry);
-            }
+            for (FatxFileEntry *file : browser->filesBelow(SelectedEntries()))
+                filesToExtract.push_back(file);
 
             // get the save path
             QString path = QFileDialog::getExistingDirectory(this, "Save Location",
@@ -302,9 +501,9 @@ void DeviceViewer::showContextMenu(QPoint point)
                 return;
 
             // save the file to the local disk
-            MultiProgressDialog *dialog = new MultiProgressDialog(OpExtract, FileSystemFATX, currentDrive,
-                    path + "/", filesToExtract, this,
-                    QString::fromStdString(directoryChain.last()->path + directoryChain.last()->name + "\\"));
+            MultiProgressDialog *dialog = new MultiProgressDialog(OpExtract, FileSystemFATX,
+                    browser->currentDrive(), path + "/", filesToExtract, this,
+                    QString::fromStdString(FullPath(*folder)));
             dialog->setModal(true);
             dialog->show();
             dialog->start();
@@ -312,11 +511,12 @@ void DeviceViewer::showContextMenu(QPoint point)
         else if (selectedItem->text() == "View Properties")
         {
             FatxFileEntry *entry = items.at(0)->data(0, Qt::UserRole).value<FatxFileEntry*>();
-            FatxFileDialog dialog(currentDrive, entry, entry->partition->clusterSize, items.at(0)->data(1,
-                    Qt::UserRole).toString(), this);
+            FatxFileDialog dialog(browser->currentDrive(), entry, entry->partition->clusterSize,
+                    items.at(0)->data(1, Qt::UserRole).toString(), this);
             dialog.exec();
 
-            items.at(0)->setText(0, DisplayName(entry));
+            browser->forgetLabel(*entry);
+            items.at(0)->setText(0, browser->displayName(*entry));
         }
         else if (selectedItem->text() == "Copy File(s) Here")
         {
@@ -327,119 +527,41 @@ void DeviceViewer::showContextMenu(QPoint point)
 
             QList<void*> files;
             for (int i = 0; i < toInjectPaths.size(); i++)
-                files.push_back(const_cast<void*>((void*)&toInjectPaths.at(i)));
+                files.push_back(new QString(toInjectPaths.at(i)));
 
             InjectFiles(files, "");
         }
         else if (selectedItem->text() == "Copy Folder Here")
         {
-            QString folder = QFileDialog::getExistingDirectory(this, "Choose a folder to copy...",
+            QString source = QFileDialog::getExistingDirectory(this, "Choose a folder to copy...",
                     QtHelpers::DefaultLocation());
-            if (folder == "")
+            if (source == "")
                 return;
 
             QList<void*> files;
-            GetSubFilesLocal(folder, files);
+            GetSubFilesLocal(source, files);
 
-            InjectFiles(files, QFileInfo(folder).path());
+            InjectFiles(files, QFileInfo(source).path());
         }
         else if (selectedItem->text() == "Delete Selected")
         {
-            // we don't want the user doing anything else while this operation is being completed
-            SetWidgetsEnabled(false);
-            ui->btnBack->setEnabled(false);
-
-            // start the progress bar
-            progressBar->setVisible(true);
-            progressBar->setMaximum(0);
-
-
-            // delete the entries
-            for (int i = 0; i < items.size(); i++)
-            {
-                FatxFileEntry *entry = items.at(i)->data(0, Qt::UserRole).value<FatxFileEntry*>();
-                currentDrive->RemoveFile(entry, updateUIDelete, this);
-
-                QApplication::processEvents();
-                DrawMemoryGraph();
-
-                delete items.at(i);
-            }
-
-            // hide the progress bar
-            progressBar->setVisible(false);
-            progressBar->setMaximum(1);
-
-            ui->btnBack->setEnabled(true);
-            SetWidgetsEnabled(true);
+            browser->deleteEntries(SelectedEntries());
         }
         else if (selectedItem->text() == "Create Folder Here")
         {
-            bool ok;
-            QString text = QInputDialog::getText(this, "New Folder", "Folder name:", QLineEdit::Normal,
-                    "New Folder", &ok, windowFlags() & ~Qt::WindowContextHelpButtonHint);
-            if (ok && !text.isEmpty())
-            {
-                if (text.length() > FATX_ENTRY_MAX_NAME_LENGTH)
-                    QMessageBox::critical(this, "Invalid Filename", "The inputted name is invalid.");
-                else
-                {
-                    FatxFileEntry *entry = currentDrive->CreateFolder(parentEntry, text.toStdString());
-
-                    // setup the tree widget item
-                    QTreeWidgetItem *entryItem = new QTreeWidgetItem(ui->treeWidget);
-                    entryItem->setData(0, Qt::UserRole, QVariant::fromValue(entry));
-                    entryItem->setData(5, Qt::UserRole, QVariant(false));
-
-                    // show the directory indicator
-                    entryItem->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
-
-                    // setup the text
-                    entryItem->setText(0, DisplayName(entry));
-
-                    MSTime createdtime = DWORDToMSTime(entry->creationDate);
-
-                    QDate date;
-                    date.setDate(createdtime.year, createdtime.month, createdtime.monthDay);
-
-                    entryItem->setText(2, date.toString(QLocale::system().dateFormat(QLocale::ShortFormat)));
-                }
-            }
+            browser->createFolder();
         }
         else if (selectedItem->text() == "Rename")
         {
-            QString name, label = "";
-
-            do
-            {
-                name = QInputDialog::getText(this, "New File Name", label, QLineEdit::Normal, items.at(0)->text(0),
-                        nullptr, windowFlags() & ~Qt::WindowContextHelpButtonHint);
-                label = "<font color=\"red\">Invalid File Name</font>";
-            }
-            while (!FatxDrive::ValidFileName(name.toStdString()));
-
-            if (name == "")
-                return;
-
-            FatxFileEntry *fileEntry = items.at(0)->data(0, Qt::UserRole).value<FatxFileEntry*>();
-            FatxIO io = currentDrive->GetFatxIO(fileEntry);
-
-            fileEntry->name = name.toStdString();
-            io.WriteEntryToDisk();
-
-            items.at(0)->setText(0, name);
+            browser->renameEntry(GetFatxFileEntry(items.at(0)));
         }
         else if (selectedItem->text() == "Refresh")
         {
-            LoadFolderAll(parentEntry);
+            browser->refresh();
         }
     }
     catch (std::string error)
     {
-        SetWidgetsEnabled(true);
-        progressBar->setVisible(false);
-        progressBar->setMaximum(1);
-
         QMessageBox::warning(this, "Problem", "The operation failed.\n\n" + QString::fromStdString(error));
     }
     catch (const std::exception &exception)
@@ -450,8 +572,8 @@ void DeviceViewer::showContextMenu(QPoint point)
 
 void DeviceViewer::InjectFiles(QList<void*> files, QString rootPath)
 {
-    MultiProgressDialog *dialog = new MultiProgressDialog(OpInject, FileSystemFATX, currentDrive, "",
-            files, this, rootPath, parentEntry);
+    MultiProgressDialog *dialog = new MultiProgressDialog(OpInject, FileSystemFATX, browser->currentDrive(),
+            "", files, this, rootPath, browser->currentFolder());
     dialog->setModal(true);
     dialog->show();
     dialog->start();
@@ -460,34 +582,18 @@ void DeviceViewer::InjectFiles(QList<void*> files, QString rootPath)
     for (void *file : files)
         delete static_cast<QString *>(file);
 
-    DrawMemoryGraph();
-
-    LoadFolderAll(parentEntry);
-}
-
-void DeviceViewer::DrawHeader(QString driveName)
-{
-    DrawMemoryGraph();
-    if (currentDrive->GetFatxDriveType() == FatxHarddrive)
-        ui->btnSecurityBlob->setText("Security Blob");
-    else
-        ui->btnSecurityBlob->setText("Config Data");
-    ui->txtDriveName->setText(driveName);
-
-    ui->imgDrive->setPixmap(((currentDrive->GetFatxDriveType() == FatxHarddrive) ?
-            QPixmap(":/Images/harddrive.png") : QPixmap(":/Images/usb drive.png")));
+    browser->updateSpace();
+    browser->refresh();
 }
 
 void DeviceViewer::LoadDrives()
 {
-    // clear all the items
+    // drop the old drives' pointers before the drives go
     ui->treeWidget->clear();
+    browser->setDrives({});
 
     loadedDrives.clear();
     helperSources.clear();
-    currentDrive = nullptr;
-    currentDriveItem = nullptr;
-    drivesLoaded = false;
 
     try
     {
@@ -568,61 +674,11 @@ void DeviceViewer::LoadDrives()
             }
         }
 
-        for (size_t i = 0; i < loadedDrives.size(); i++)
-        {
-            FatxDrive *drive = loadedDrives.at(i).get();
-            QTreeWidgetItem *driveItem = new QTreeWidgetItem(ui->treeWidget_2);
-            driveItem->setData(0, Qt::UserRole, QVariant::fromValue(drive));
+        std::vector<FatxDrive *> drives;
+        for (const auto &drive : loadedDrives)
+            drives.push_back(drive.get());
+        browser->setDrives(drives);
 
-            if (drive->GetFatxDriveType() == FatxHarddrive)
-            {
-                driveItem->setIcon(0, QIcon(":/Images/harddrive.png"));
-                driveItem->setText(0, "Hard Drive");
-            }
-            else
-            {
-                driveItem->setIcon(0, QIcon(":/Images/usb drive.png"));
-                driveItem->setText(0, "Flash Drive");
-            }
-
-            // load the partion information
-            std::vector<Partition*> parts = drive->GetPartitions();
-            for (size_t j = 0; j < parts.size(); j++)
-            {
-                QTreeWidgetItem *secondItem = new QTreeWidgetItem(driveItem);
-                secondItem->setText(0, QString::fromStdString(parts.at(j)->name));
-                secondItem->setIcon(0, QIcon(":/Images/partition.png"));
-                secondItem->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
-                secondItem->setData(0, Qt::UserRole, QVariant::fromValue(parts.at(j)));
-                secondItem->setData(5, Qt::UserRole, QVariant::fromValue(true));
-                secondItem->setData(4, Qt::UserRole, QVariant::fromValue(-1));
-            }
-
-            // load the name of the drive
-            FatxFileEntry *nameEntry = drive->GetFileEntry("Drive:\\Content\\name.txt");
-            QString name = (drive->GetFatxDriveType() == FatxHarddrive) ? "Hard Drive" :
-                    "Flash Drive";
-            if (nameEntry && nameEntry->fileSize >= 4)
-            {
-                FatxIO nameFile = drive->GetFatxIO(nameEntry);
-                nameFile.SetPosition(0);
-
-                // make sure that it starts with 0xFEFF
-                if (nameFile.ReadWord() == 0xFEFF)
-                    name = QString::fromStdWString(nameFile.ReadWString((nameEntry->fileSize > 0x36) ? 26 :
-                            (nameEntry->fileSize - 2) / 2));
-            }
-
-            driveItem->setText(0, name);
-            previousName = name;
-        }
-
-        currentDrive = loadedDrives.at(0).get();
-        currentDriveItem = ui->treeWidget_2->topLevelItem(0);
-        LoadPartitions();
-        drivesLoaded = true;
-
-        DrawHeader(ui->treeWidget_2->topLevelItem(0)->text(0));
         SetWidgetsEnabled(true);
         statusBar->showMessage("Drive(s) loaded successfully", 3000);
     }
@@ -663,18 +719,12 @@ void DeviceViewer::on_treeWidget_doubleClicked(const QModelIndex &index)
         // get the item
         QTreeWidgetItem *item = (QTreeWidgetItem*)index.internalPointer();
 
-        // set the current parent
-        FatxFileEntry *currentParent = GetFatxFileEntry(item);
-
         if (OpenFileEntry(item))
             return;
 
-        if ((currentParent->fileAttributes & FatxDirectory) == 0)
-            return;
-
-        parentEntry = currentParent;
-
-        NavigateToFolder(currentParent);
+        FatxFileEntry *entry = GetFatxFileEntry(item);
+        if (entry != nullptr && (entry->fileAttributes & FatxDirectory) != 0)
+            browser->openFolder(entry, true);
     }
     catch (std::string error)
     {
@@ -735,7 +785,7 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
     if (entry == nullptr || (entry->fileAttributes & FatxDirectory))
         return false;
 
-    FatxDrive *drive = (entry->partition != nullptr) ? entry->partition->drive : currentDrive;
+    FatxDrive *drive = (entry->partition != nullptr) ? entry->partition->drive : browser->currentDrive();
     if (drive == nullptr)
         return false;
 
@@ -746,11 +796,6 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
         ~ResetOpening()
         {
             viewer->openingDeviceFile = false;
-
-            const auto icons = viewer->pendingTitleIcons;
-            viewer->pendingTitleIcons.clear();
-            for (const auto &icon : icons)
-                viewer->ApplyTitleIcon(icon.first, icon.second);
 
             if (viewer->refreshTreePending)
             {
@@ -832,7 +877,7 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
 
                 entry->fileSize = static_cast<u32>(QFileInfo(tempPath).size());
                 item->setText(1, QString::fromStdString(ByteSizeToString(entry->fileSize)));
-                gpdTitleCache.remove(QString::fromStdString(entry->path + entry->name).toUpper());
+                browser->forgetLabel(*entry);
                 RefreshTreeNames();
             }
             return true;
@@ -1068,35 +1113,6 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
     return true;
 }
 
-void DeviceViewer::ApplyLocalIcon(QTreeWidgetItem *item, FatxFileEntry *entry)
-{
-    if (!friendlyNames || item == nullptr || entry == nullptr)
-        return;
-
-    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
-    QByteArray thumbnail;
-
-    if (isDirectory && ContentNames::IsTitleId(entry->name))
-    {
-        thumbnail = g_titleThumbnails.value(QString::fromStdString(entry->name).toUpper());
-    }
-    else if (!isDirectory && ContentNames::IsDataFile(entry->name))
-    {
-        thumbnail = g_dataThumbnails.value(
-                QString::fromStdString(entry->path + entry->name).toUpper());
-    }
-
-    if (thumbnail.isEmpty())
-        return;
-
-    QPixmap pixmap;
-    if (pixmap.loadFromData(thumbnail))
-    {
-        item->setIcon(0, QIcon(pixmap.scaled(50, 50, Qt::KeepAspectRatio,
-                                             Qt::SmoothTransformation)));
-    }
-}
-
 void DeviceViewer::RefreshTreeNames()
 {
     if (openingDeviceFile)
@@ -1105,33 +1121,22 @@ void DeviceViewer::RefreshTreeNames()
         return;
     }
 
-    std::function<void(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *item) {
-        for (int i = 0; i < item->childCount(); ++i)
-            visit(item->child(i));
-
-        auto *entry = item->data(0, Qt::UserRole).value<FatxFileEntry *>();
-        if (entry != nullptr)
-        {
-            item->setText(0, DisplayName(entry));
-            ApplyLocalIcon(item, entry);
-        }
-    };
-
-    for (int i = 0; i < ui->treeWidget->topLevelItemCount(); ++i)
-        visit(ui->treeWidget->topLevelItem(i));
+    browser->refreshNames();
 }
 
 void DeviceViewer::ApplyTitleIcon(const QString &titleId, const QPixmap &icon)
 {
-    if (openingDeviceFile)
-    {
-        pendingTitleIcons.append(qMakePair(titleId, icon));
+    onlineTitleIcons.insert(titleId.toUpper(), icon);
+    if (!browser->friendlyNames())
         return;
-    }
+
+    // only the icon changes: nothing is read from the drive
     std::function<void(QTreeWidgetItem *)> visit = [&](QTreeWidgetItem *item) {
         for (int i = 0; i < item->childCount(); ++i)
             visit(item->child(i));
 
+        if (item->data(5, Qt::UserRole).toBool())
+            return;
         auto *entry = item->data(0, Qt::UserRole).value<FatxFileEntry *>();
         if (entry == nullptr)
             return;
@@ -1140,8 +1145,7 @@ void DeviceViewer::ApplyTitleIcon(const QString &titleId, const QPixmap &icon)
         if (QString::fromStdString(entry->name).compare(titleId, Qt::CaseInsensitive) != 0)
             return;
 
-        item->setIcon(0, QIcon(icon.scaled(50, 50, Qt::KeepAspectRatio,
-                                           Qt::SmoothTransformation)));
+        item->setIcon(0, CoverIcon(icon));
     };
 
     for (int i = 0; i < ui->treeWidget->topLevelItemCount(); ++i)
@@ -1150,13 +1154,11 @@ void DeviceViewer::ApplyTitleIcon(const QString &titleId, const QPixmap &icon)
 
 void DeviceViewer::ToggleFriendlyNames()
 {
-    friendlyNames = !friendlyNames;
+    const bool enabled = !browser->friendlyNames();
+    QSettings("Exetelek", "Velocity").setValue("FriendlyNames", enabled);
 
-    QSettings("Exetelek", "Velocity").setValue("FriendlyNames", friendlyNames);
-
-    // Rebuild the current listing so the new mode applies immediately.
-    if (parentEntry != nullptr)
-        LoadFolderAll(parentEntry);
+    // rebuilds the current listing so the new mode applies immediately
+    browser->setFriendlyNames(enabled);
 }
 
 bool DeviceViewer::eventFilter(QObject *watched, QEvent *event)
@@ -1199,419 +1201,35 @@ bool DeviceViewer::eventFilter(QObject *watched, QEvent *event)
     return QDialog::eventFilter(watched, event);
 }
 
-QString DeviceViewer::ResolveTitleName(FatxFileEntry *entry)
-{
-    // Reading a package header is expensive, so results are cached per title ID.
-    static QHash<QString, QString> cache;
-
-    const QString titleId = QString::fromStdString(entry->name).toUpper();
-    if (cache.contains(titleId))
-        return cache.value(titleId);
-
-    QString resolved;
-    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
-
-    if (drive != nullptr)
-    {
-        // GODspeed looks for the game in the title folder first, then rewrites a
-        // profile path to the shared Content\0000000000000000 folder so titles
-        // whose install lives elsewhere on the drive still get named.
-        QStringList bases;
-        const QString path = QString::fromStdString(entry->path);
-        bases << path;
-
-        static const QRegularExpression profilePath("Content[\\\\/]E0000[0-9A-Fa-f]{11}",
-                                                    QRegularExpression::CaseInsensitiveOption);
-        if (profilePath.match(path).hasMatch())
-        {
-            QString shared = path;
-            // Regex replacement needs a doubled backslash for a literal one.
-            shared.replace(profilePath, "Content\\\\0000000000000000");
-            bases << shared;
-        }
-
-        // 5841xxxx titles (XBLA / Games on Demand) use 000D0000; retail titles
-        // use 00007000. 00080000 covers the remaining content layout.
-        QStringList typeDirs;
-        typeDirs << (titleId.startsWith("5841") ? "000D0000" : "00007000") << "00080000";
-        if (!typeDirs.contains("000D0000"))
-            typeDirs << "000D0000";
-
-        try
-        {
-            for (const QString &base : bases)
-            {
-                for (const QString &typeDir : typeDirs)
-                {
-                    const std::string dirPath =
-                            (base + titleId + "\\" + typeDir).toStdString();
-
-                    FatxFileEntry *dir = drive->GetFileEntry(dirPath);
-                    if (dir == nullptr)
-                        continue;
-
-                    drive->GetChildFileEntries(dir);
-                    for (size_t cachedIndex = 0; cachedIndex < dir->cachedFiles.size();
-                            ++cachedIndex)
-                    {
-                        FatxFileEntry &package = dir->cachedFiles.at(cachedIndex);
-                        if (package.fileAttributes & FatxDirectory)
-                            continue;
-
-                        FatxIO io = drive->GetFatxIO(&package);
-                        StfsPackage stfs(&io);
-
-                        // The package's own title ID has to agree with the folder.
-                        const QString packageTitle =
-                                QString::number(stfs.metaData->titleID, 16).toUpper()
-                                        .rightJustified(8, '0');
-                        if (packageTitle == titleId && !stfs.metaData->titleName.empty())
-                        {
-                            resolved = QString::fromStdWString(stfs.metaData->titleName);
-
-                            if (!stfs.metaData->thumbnailImage.empty())
-                            {
-                                g_titleThumbnails.insert(titleId,
-                                        QByteArray(reinterpret_cast<const char *>(
-                                                stfs.metaData->thumbnailImage.data()),
-                                                   static_cast<int>(stfs.metaData->thumbnailImage.size())));
-                            }
-                        }
-
-                        stfs.Close();
-                        io.Close();
-
-                        if (!resolved.isEmpty())
-                            break;
-                    }
-
-                    if (!resolved.isEmpty())
-                        break;
-                }
-
-                if (!resolved.isEmpty())
-                    break;
-            }
-        }
-        catch (...)
-        {
-            // Unreadable or foreign content: fall back to the generic label.
-        }
-    }
-
-    // Only cache successes so a missing/removed package can be retried later.
-    if (!resolved.isEmpty())
-        cache.insert(titleId, resolved);
-
-    return resolved;
-}
-
-QString DeviceViewer::ResolveDataFileName(FatxFileEntry *entry)
-{
-    // GODspeed shows a data file's display name plus the title-update build.
-    static QHash<QString, QString> cache;
-
-    const QString key = QString::fromStdString(entry->path + entry->name).toUpper();
-    if (cache.contains(key))
-        return cache.value(key);
-
-    QString resolved;
-    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
-
-    if (drive != nullptr)
-    {
-        try
-        {
-            FatxIO io = drive->GetFatxIO(entry);
-            StfsPackage stfs(&io);
-
-            resolved = QString::fromStdWString(stfs.metaData->displayName);
-            if (stfs.metaData->installerType == TitleUpdate)
-                resolved += QString(" (TU%1)").arg(stfs.metaData->installerVersion.build);
-
-            if (!stfs.metaData->thumbnailImage.empty())
-            {
-                g_dataThumbnails.insert(key,
-                        QByteArray(reinterpret_cast<const char *>(
-                                stfs.metaData->thumbnailImage.data()),
-                                   static_cast<int>(stfs.metaData->thumbnailImage.size())));
-            }
-
-            stfs.Close();
-            io.Close();
-        }
-        catch (...)
-        {
-            resolved.clear();
-        }
-    }
-
-    if (!resolved.isEmpty())
-        cache.insert(key, resolved);
-
-    return resolved;
-}
-
-QString DeviceViewer::ResolveGpdTitle(FatxFileEntry *entry)
-{
-    // GODspeed uses the first string in a <TitleID>.gpd as the game name.
-    const QString key = QString::fromStdString(entry->path + entry->name).toUpper();
-    if (gpdTitleCache.contains(key))
-        return gpdTitleCache.value(key);
-
-    QString resolved;
-    FatxDrive *drive = entry->partition != nullptr ? entry->partition->drive : nullptr;
-
-    if (drive != nullptr)
-    {
-        QString tempPath;
-        try
-        {
-            FatxIO io = drive->GetFatxIO(entry);
-            const u64 size = io.Length();
-
-            if (size > 0 && size <= 0x4000000)
-            {
-                std::vector<u8> buffer(static_cast<size_t>(size));
-                io.SetPosition(0);
-                io.ReadBytes(buffer.data(), static_cast<u32>(size));
-
-                tempPath = QDir::tempPath() + "/velocity-" +
-                        QUuid::createUuid().toString(QUuid::WithoutBraces) + ".gpd";
-
-                QFile file(tempPath);
-                if (file.open(QIODevice::WriteOnly))
-                {
-                    file.write(reinterpret_cast<const char *>(buffer.data()),
-                               static_cast<qint64>(size));
-                    file.close();
-
-                    GpdBase gpd(tempPath.toStdString());
-                    for (const StringEntry &string : gpd.strings)
-                    {
-                        if (!string.ws.empty())
-                        {
-                            resolved = QString::fromStdWString(string.ws);
-                            break;
-                        }
-                    }
-                }
-            }
-
-            io.Close();
-        }
-        catch (...)
-        {
-        }
-
-        if (!tempPath.isEmpty())
-            QFile::remove(tempPath);
-    }
-
-    if (!resolved.isEmpty())
-        gpdTitleCache.insert(key, resolved);
-
-    return resolved;
-}
-
-QString DeviceViewer::DisplayName(FatxFileEntry *entry)
-{
-    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
-
-    if (friendlyNames && isDirectory && ContentNames::IsTitleId(entry->name))
-    {
-        const QString titleId = QString::fromStdString(entry->name).toUpper();
-
-        QString title = ResolveTitleName(entry);
-        if (title.isEmpty())
-            title = TitleNameService::instance().cached(titleId);
-
-        // Optional online fallback; no-op unless enabled in Preferences.
-        if (title.isEmpty())
-            TitleNameService::instance().request(titleId);
-
-        if (!title.isEmpty())
-            return title + " (" + QString::fromStdString(entry->name) + ")";
-    }
-
-    // <TitleID>.gpd files carry the game name in their first string.
-    if (friendlyNames && !isDirectory && ContentNames::IsTitleIdFile(entry->name))
-    {
-        const QString title = ResolveGpdTitle(entry);
-        if (!title.isEmpty())
-            return title + " (" + QString::fromStdString(entry->name) + ")";
-    }
-
-    // Title updates and other data files carry their own name.
-    if (friendlyNames && !isDirectory && ContentNames::IsDataFile(entry->name))
-    {
-        const QString name = ResolveDataFileName(entry);
-        if (!name.isEmpty())
-            return name + " (" + QString::fromStdString(entry->name) + ")";
-    }
-
-    return ContentNames::Display(entry->name, isDirectory, friendlyNames);
-}
-
-bool DeviceViewer::LoadFolderAll(FatxFileEntry *folder)
-{
-    if (loadingFolder)
-        return false;
-
-    loadingFolder = true;
-    struct ResetLoading
-    {
-        bool &flag;
-        ~ResetLoading() { flag = false; }
-    } resetLoading{loadingFolder};
-
-    try
-    {
-        if (directoryChain.at(directoryChain.size() - 1) != folder)
-            directoryChain.push_back(folder);
-
-        ui->btnBack->setEnabled(directoryChain.size() > 1);
-
-        progressBar->setVisible(true);
-        progressBar->setMaximum(0);
-
-        ui->treeWidget->clear();
-        FatxDrive *prevDrive = currentDrive;
-        currentDrive = folder->partition->drive;
-
-        // Reload the header if the drive changed. Look the drive item up
-        // directly: the left selection may be a drive item (no parent) or a
-        // folder under a different drive.
-        if (currentDrive != prevDrive)
-        {
-            if (QTreeWidgetItem *driveItem = FindNavigationDriveItem(currentDrive))
-            {
-                currentDriveItem = driveItem;
-                DrawHeader(driveItem->text(0));
-            }
-        }
-
-        currentDrive->GetChildFileEntries(folder, updateUI);
-
-        for (size_t i = 0; i < folder->cachedFiles.size(); i++)
-        {
-            // get the entry
-            FatxFileEntry *entry = &folder->cachedFiles.at(i);
-
-            // don't show if it's deleted
-            if (entry->nameLen == FATX_ENTRY_DELETED)
-                continue;
-
-            // setup the tree widget item
-            QTreeWidgetItem *entryItem = new QTreeWidgetItem(ui->treeWidget);
-            entryItem->setData(0, Qt::UserRole, QVariant::fromValue(entry));
-            entryItem->setData(5, Qt::UserRole, QVariant(false));
-
-            // show the indicator if it's a directory
-            if (entry->fileAttributes & FatxDirectory)
-                entryItem->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
-            else
-            {
-                QIcon fileIcon;
-
-                currentDrive->GetFileEntryMagic(entry);
-
-                QtHelpers::GetFileIcon(entry->magic, QString::fromStdString(entry->name), fileIcon,
-                        *entryItem, entry->fileSystem);
-
-                entryItem->setIcon(0, fileIcon);
-                entryItem->setText(1, QString::fromStdString(ByteSizeToString(entry->fileSize)));
-            }
-
-            // setup the text (this resolves the title, so icons come after)
-            entryItem->setText(0, DisplayName(entry));
-            ApplyLocalIcon(entryItem, entry);
-
-            MSTime createdtime = DWORDToMSTime(entry->creationDate);
-
-            QDate date;
-            date.setDate(createdtime.year, createdtime.month, createdtime.monthDay);
-
-            entryItem->setText(2, date.toString(QLocale::system().dateFormat(QLocale::ShortFormat)));
-
-            if (i % 25 == 0)
-                QApplication::processEvents();
-        }
-
-        progressBar->setVisible(false);
-        progressBar->setMaximum(1);
-
-        parentEntry = folder;
-
-        ui->txtPath->setText(QString::fromStdString(folder->path + folder->name + "\\"));
-        shownPath = ui->txtPath->text();
-        return true;
-    }
-    catch (std::string error)
-    {
-        QMessageBox::warning(this, "Problem Loading",
-                "The folder failed to load.\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &exception)
-    {
-        QtHelpers::ShowUnexpectedError(this, exception);
-    }
-
-    return false;
-}
-
 void DeviceViewer::LoadFolderTree(QTreeWidgetItem *item)
 {
-    if (loadingFolder)
+    // a listing pumps the event loop; don't read the drive in between
+    if (browser->isLoading())
         return;
 
-    loadingFolder = true;
-    struct ResetLoading
+    FatxFileEntry *folder = GetFatxFileEntry(item);
+    if (folder == nullptr || (folder->fileAttributes & FatxDirectory) == 0)
+        return;
+
+    for (const EntryRow &row : browser->subfolders(*folder))
     {
-        bool &flag;
-        ~ResetLoading() { flag = false; }
-    } resetLoading{loadingFolder};
+        QTreeWidgetItem *subFolder = new QTreeWidgetItem(item);
+        subFolder->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
+        subFolder->setText(0, row.name);
 
-    try
-    {
-        // get the FatxFile entry and make sure it's a directory
-        FatxFileEntry *folder = GetFatxFileEntry(item);
-        if ((folder->fileAttributes & FatxDirectory) == 0)
-            return;
+        QPixmap cover;
+        if (!row.thumbnail.isEmpty() && cover.loadFromData(row.thumbnail))
+            subFolder->setIcon(0, CoverIcon(cover));
 
-        currentDrive->GetChildFileEntries(folder);
+        subFolder->setData(0, Qt::UserRole, QVariant::fromValue(row.entry));
+        subFolder->setData(4, Qt::UserRole, QVariant(item->data(4, Qt::UserRole).toInt() + 1));
+        subFolder->setData(5, Qt::UserRole, QVariant::fromValue(false));
 
-        for (u32 i = 0; i < folder->cachedFiles.size(); i++)
-        {
-            // if it isn't a folder then don't bother loading it
-            FatxFileEntry *entry = &folder->cachedFiles.at(i);
-            if ((entry->fileAttributes & FatxDirectory) == 0 || entry->nameLen == FATX_ENTRY_DELETED)
-                continue;
-
-            QTreeWidgetItem *subFolder = new QTreeWidgetItem(item);
-            subFolder->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
-            subFolder->setText(0, DisplayName(entry));
-            ApplyLocalIcon(subFolder, entry);
-
-            subFolder->setData(0, Qt::UserRole, QVariant::fromValue(entry));
-            subFolder->setData(4, Qt::UserRole, QVariant(item->data(4, Qt::UserRole).toInt() + 1));
-            subFolder->setData(5, Qt::UserRole, QVariant::fromValue(false));
-
-            subFolder->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
-        }
-
-        if (item->childCount() == 0)
-            item->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
+        subFolder->setChildIndicatorPolicy(QTreeWidgetItem::ShowIndicator);
     }
-    catch (std::string error)
-    {
-        QMessageBox::warning(this, "Problem Loading",
-                "The folder failed to load.\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &error)
-    {
-        QtHelpers::ShowUnexpectedError(this, error);
-    }
+
+    if (item->childCount() == 0)
+        item->setChildIndicatorPolicy(QTreeWidgetItem::DontShowIndicator);
 }
 
 QTreeWidgetItem *DeviceViewer::FindNavigationDriveItem(FatxDrive *drive)
@@ -1658,8 +1276,7 @@ QTreeWidgetItem *DeviceViewer::FindNavigationChild(QTreeWidgetItem *parent, Fatx
 
 void DeviceViewer::SelectNavigationItem(FatxFileEntry *entry)
 {
-    if (entry == nullptr || entry->partition == nullptr ||
-            entry->partition->drive == nullptr || !drivesLoaded)
+    if (entry == nullptr || entry->partition == nullptr || entry->partition->drive == nullptr)
         return;
 
     QTreeWidgetItem *driveItem = FindNavigationDriveItem(entry->partition->drive);
@@ -1719,8 +1336,8 @@ void DeviceViewer::SelectNavigationItem(FatxFileEntry *entry)
         }
     }
 
-    // Purely visual: the caller has already updated the drive state and header,
-    // and expanding a top-level item must not reload the partition list.
+    // Purely visual: the presenter has already updated the drive state and
+    // header, and expanding a top-level item must not reload the partition list.
     QSignalBlocker blocker(ui->treeWidget_2);
     for (QTreeWidgetItem *parent = target->parent(); parent != nullptr; parent = parent->parent())
         parent->setExpanded(true);
@@ -1728,86 +1345,9 @@ void DeviceViewer::SelectNavigationItem(FatxFileEntry *entry)
     ui->treeWidget_2->scrollToItem(target);
 }
 
-void DeviceViewer::NavigateToFolder(FatxFileEntry *folder)
-{
-    if (!LoadFolderAll(folder))
-        return;
-
-    try
-    {
-        SelectNavigationItem(folder);
-    }
-    catch (const std::string &)
-    {
-        // Revealing the folder is best effort; the file list is already correct.
-    }
-    catch (const std::exception &)
-    {
-    }
-}
-
 void DeviceViewer::on_btnBack_clicked()
 {
-    int index = directoryChain.size() - 2;
-    FatxFileEntry *entry = directoryChain.at(index);
-    parentEntry = entry;
-
-    if (entry->name == "Drive Root")
-    {
-        LoadPartitions();
-
-        // The partition list is shown for currentDrive; keep the left tree on
-        // that drive instead of leaving the folder we came from selected.
-        QSignalBlocker blocker(ui->treeWidget_2);
-        if (currentDriveItem != nullptr)
-            ui->treeWidget_2->setCurrentItem(currentDriveItem);
-    }
-    else
-        NavigateToFolder(entry);
-    directoryChain.removeLast();
-    directoryChain.removeLast();
-
-    ui->btnBack->setEnabled(directoryChain.size() > 1);
-}
-
-void DeviceViewer::LoadPartitions()
-{
-    ui->treeWidget->clear();
-
-    ui->txtPath->setText("Drive:\\");
-    shownPath = ui->txtPath->text();
-
-    // load partitions
-    std::vector<Partition*> parts = currentDrive->GetPartitions();
-    for (size_t i = 0; i < parts.size(); i++)
-    {
-        QTreeWidgetItem *item = new QTreeWidgetItem(ui->treeWidget);
-        item->setData(5, Qt::UserRole, QVariant(true));
-        item->setIcon(0, QIcon(":/Images/partition.png"));
-
-        item->setText(0, QString::fromStdString(parts.at(i)->name));
-        item->setText(1, QString::fromStdString(ByteSizeToString(parts.at(i)->size)));
-        item->setData(0, Qt::UserRole, QVariant::fromValue(parts.at(i)));
-    }
-
-    FatxFileEntry *entry = new FatxFileEntry;
-    entry->name = "Drive Root";
-    directoryChain.push_back(entry);
-}
-
-void DeviceViewer::GetSubFilesFATX(FatxFileEntry *parent, QList<void *> &entries)
-{
-    if ((parent->fileAttributes & FatxDirectory) == 0)
-    {
-        entries.push_back(parent);
-        return;
-    }
-
-    currentDrive->GetChildFileEntries(parent);
-
-    for (u32 i = 0; i < parent->cachedFiles.size(); i++)
-        if (parent->cachedFiles.at(i).nameLen != FATX_ENTRY_DELETED)
-            GetSubFilesFATX(&parent->cachedFiles.at(i), entries);
+    browser->goBack();
 }
 
 void DeviceViewer::GetSubFilesLocal(QString parent, QList<void*> &files)
@@ -1825,10 +1365,7 @@ void DeviceViewer::on_treeWidget_2_itemExpanded(QTreeWidgetItem *item)
 {
     if (!item->parent())
     {
-        currentDrive = item->data(0, Qt::UserRole).value<FatxDrive*>();
-        currentDriveItem = item;
-        DrawHeader(item->text(0));
-        LoadPartitions();
+        browser->showPartitions(item->data(0, Qt::UserRole).value<FatxDrive*>());
         return;
     }
 
@@ -1842,30 +1379,29 @@ void DeviceViewer::on_treeWidget_2_itemClicked(QTreeWidgetItem *item, [[maybe_un
 {
     if (!item->parent())
     {
-        ui->storageChart->setSpace(0, 0);
-        currentDrive = item->data(0, Qt::UserRole).value<FatxDrive*>();
-        parentEntry = nullptr;
-        currentDriveItem = item;
-        DrawHeader(item->text(0));
-        LoadPartitions();
+        browser->showPartitions(item->data(0, Qt::UserRole).value<FatxDrive*>());
         return;
     }
 
-    FatxFileEntry *entry = GetFatxFileEntry(item);
-    LoadFolderAll(entry);
+    browser->openFolder(GetFatxFileEntry(item), false);
 }
 
 void DeviceViewer::on_btnSecurityBlob_clicked()
 {
-    if (currentDrive->GetFatxDriveType() == FatxHarddrive)
+    FatxDrive *drive = browser->currentDrive();
+    if (drive == nullptr)
+        return;
+
+    if (drive->GetFatxDriveType() == FatxHarddrive)
     {
-        SecuritySectorDialog *dialog = new SecuritySectorDialog(currentDrive, this);
+        SecuritySectorDialog *dialog = new SecuritySectorDialog(drive, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->show();
     }
     else
     {
-        FlashDriveConfigDataDialog *dialog = new FlashDriveConfigDataDialog(&currentDrive->configurationData, statusBar, this);
+        FlashDriveConfigDataDialog *dialog = new FlashDriveConfigDataDialog(&drive->configurationData,
+                statusBar, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         dialog->show();
     }
@@ -1873,15 +1409,18 @@ void DeviceViewer::on_btnSecurityBlob_clicked()
 
 void DeviceViewer::on_btnPartitions_clicked()
 {
-    PartitionDialog *dialog = new PartitionDialog(currentDrive->GetPartitionInfo(), this);
+    FatxDrive *drive = browser->currentDrive();
+    if (drive == nullptr)
+        return;
+
+    PartitionDialog *dialog = new PartitionDialog(drive->GetPartitionInfo(), this);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
 }
 
 void DeviceViewer::onDragEntered(QDragEnterEvent *event)
 {
-    if (parentEntry != nullptr && parentEntry->name != "Drive Root" &&
-            event->mimeData()->hasFormat("text/uri-list"))
+    if (browser->currentFolder() != nullptr && event->mimeData()->hasFormat("text/uri-list"))
     {
         event->acceptProposedAction();
         statusBar->showMessage("Copy file(s) here");
@@ -1928,123 +1467,22 @@ void DeviceViewer::onDragLeft([[maybe_unused]] QDragLeaveEvent *event)
 
 void DeviceViewer::on_txtPath_returnPressed()
 {
-    // LoadFolderAll pumps the event loop; a second lookup would read the drive
-    // while the outer listing still holds pointers into its cached entries.
-    if (loadingFolder)
-        return;
-
-    const auto restorePath = [this]() { ui->txtPath->setText(shownPath); };
-
-    if (currentDrive == nullptr)
-    {
-        QMessageBox::critical(this, "Error", "No device is selected.");
-        restorePath();
-        return;
-    }
-
-    QString text = ui->txtPath->text().trimmed();
-    text.replace('/', '\\');
-
-    if (text.compare("Drive:", Qt::CaseInsensitive) == 0 ||
-            text.compare("Drive:\\", Qt::CaseInsensitive) == 0)
-    {
-        LoadPartitions();
-        return;
-    }
-
-    if (!text.startsWith("Drive:\\", Qt::CaseInsensitive))
-    {
-        QMessageBox::critical(this, "Error",
-                "Velocity needs a FATX path such as Drive:\\Content\\...");
-        restorePath();
-        return;
-    }
-
-    // FatxDrive compares the "Drive:\" prefix exactly and the partition name
-    // with ==; normalise both to the names the drive actually reports.
-    const QString rest = text.mid(7);
-    const int separator = rest.indexOf('\\');
-    const QString typedPartition = (separator < 0) ? rest : rest.left(separator);
-
-    QString normalised;
-    for (Partition *partition : currentDrive->GetPartitions())
-    {
-        if (FatxDrive::NamesEqual(partition->name, typedPartition.toStdString()))
-        {
-            normalised = "Drive:\\" + QString::fromStdString(partition->name);
-            if (separator >= 0)
-                normalised += rest.mid(separator);
-            break;
-        }
-    }
-
-    if (normalised.isEmpty())
-    {
-        QMessageBox::critical(this, "Error",
-                "Velocity can't find " + text + ". Check the spelling and try again.");
-        restorePath();
-        return;
-    }
-
-    try
-    {
-        FatxFileEntry *parent = currentDrive->GetFileEntry(normalised.toStdString());
-        if (parent == nullptr)
-        {
-            QMessageBox::critical(this, "Error",
-                    "Velocity can't find " + text + ". Check the spelling and try again.");
-            restorePath();
-            return;
-        }
-
-        if ((parent->fileAttributes & FatxDirectory) == 0)
-        {
-            QMessageBox::critical(this, "Error", text + " is not a folder.");
-            restorePath();
-            return;
-        }
-
-        NavigateToFolder(parent);
-
-        // A failed load leaves parentEntry untouched; put the old path back.
-        if (parentEntry != parent)
-            restorePath();
-    }
-    catch (const std::string &error)
-    {
-        QMessageBox::warning(this, "Problem Loading",
-                "The folder failed to load.\n\n" + QString::fromStdString(error));
-        restorePath();
-    }
-    catch (const std::exception &error)
-    {
-        QtHelpers::ShowUnexpectedError(this, error);
-        restorePath();
-    }
-}
-
-void updateUI([[maybe_unused]] void *arg, [[maybe_unused]] bool finished)
-{
-    QApplication::processEvents();
-}
-
-void updateUIDelete(void *arg)
-{
-    DeviceViewer *viewer = reinterpret_cast<DeviceViewer*>(arg);
-    viewer->DrawMemoryGraph();
-
-    QApplication::processEvents();
+    browser->openTypedPath(ui->txtPath->text());
 }
 
 void DeviceViewer::on_btnBackup_clicked()
 {
+    FatxDrive *drive = browser->currentDrive();
+    if (drive == nullptr)
+        return;
+
     QString savePath = QFileDialog::getSaveFileName(this, "Create a backup for your device",
             QtHelpers::DefaultLocation() + "/Drive Backup.bin");
 
     if (savePath == "")
         return;
 
-    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, currentDrive, OpBackup, "",
+    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, drive, OpBackup, "",
             savePath, nullptr, this);
     dialog->setModal(true);
     dialog->show();
@@ -2053,41 +1491,24 @@ void DeviceViewer::on_btnBackup_clicked()
 
 void DeviceViewer::on_btnRestore_clicked()
 {
+    FatxDrive *drive = browser->currentDrive();
+    if (drive == nullptr)
+        return;
+
     QString openPath = QFileDialog::getOpenFileName(this, "Choose a backup to restore from",
             QtHelpers::DefaultLocation() + "/Drive Backup.bin");
 
     if (openPath == "")
         return;
 
-    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, currentDrive, OpRestore, "",
+    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, drive, OpRestore, "",
             openPath, nullptr, this);
     dialog->setModal(true);
     dialog->show();
     dialog->start();
 
-    /////////////////////////////////////////////
-    // reload the drive information in the GUI //
-    /////////////////////////////////////////////
-
-    // reload the drive name
-    FatxFileEntry *nameEntry = currentDrive->GetFileEntry("Drive:\\Content\\name.txt");
-    QString name = (currentDrive->GetFatxDriveType() == FatxHarddrive) ? "Hard Drive" : "Flash Drive";
-    if (nameEntry && nameEntry->fileSize >= 4)
-    {
-        FatxIO nameFile = currentDrive->GetFatxIO(nameEntry);
-        nameFile.SetPosition(0);
-
-        // make sure that it starts with 0xFEFF
-        if (nameFile.ReadWord() == 0xFEFF)
-            name = QString::fromStdWString(nameFile.ReadWString((nameEntry->fileSize > 0x36) ? 26 :
-                    (nameEntry->fileSize - 2) / 2));
-    }
-    currentDriveItem->setText(0, name);
-    DrawHeader(name);
-    directoryChain.clear();
-    LoadPartitions();
-
-    statusBar->showMessage("Successfully reloaded storage device", 3000);
+    // the drive's name and folders may all have changed
+    browser->reloadDrive();
 }
 
 void DeviceViewer::on_txtSearch_textChanged(const QString &arg1)
@@ -2105,29 +1526,5 @@ void DeviceViewer::on_btnShowAll_clicked()
 
 void DeviceViewer::on_txtDriveName_editingFinished()
 {
-    QString newName = ui->txtDriveName->text();
-
-    // no need to update it again
-    if (previousName == newName)
-        return;
-
-    try
-    {
-        currentDrive->SetDriveName(newName.toStdWString());
-        currentDriveItem->setText(0, newName);
-        previousName = newName;
-    }
-    catch (std::string error)
-    {
-        // restore the original name
-        ui->txtDriveName->setText(previousName);
-        QMessageBox::warning(this, "Problem Renaming",
-                "The drive could not be renamed.\n\n" + QString::fromStdString(error));
-    }
-    catch (const std::exception &exception)
-    {
-        QtHelpers::ShowUnexpectedError(this, exception);
-    }
+    browser->renameDrive(ui->txtDriveName->text());
 }
-
-

@@ -124,6 +124,37 @@ void WriteEmptyGpd(const fs::path &path)
         throw std::runtime_error("could not write " + path.string());
 }
 
+void WriteTitleGpd(const fs::path &path, const std::wstring &title)
+{
+    constexpr u32 kTableLength = 16;
+
+    std::vector<u8> data;
+    for (wchar_t c : title)
+        Put16(data, static_cast<u16>(c));
+    Put16(data, 0);
+
+    std::vector<u8> file;
+    Put32(file, 0x58444246);            // "XDBF"
+    Put32(file, 0x10000);
+    Put32(file, kTableLength);
+    Put32(file, 1);                     // entries
+    Put32(file, kTableLength);
+    Put32(file, 1);                     // free memory entries
+    PutEntry(file, String, 0x8000, 0, static_cast<u32>(data.size()));
+    file.resize(0x18 + kTableLength * 0x12, 0);
+
+    const u32 end = static_cast<u32>(data.size());
+    Put32(file, end);
+    Put32(file, 0xFFFFFFFF - end);
+    file.resize(0x18 + kTableLength * 0x12 + kTableLength * 8, 0);
+    file.insert(file.end(), data.begin(), data.end());
+
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char *>(file.data()), static_cast<std::streamsize>(file.size()));
+    if (!out)
+        throw std::runtime_error("could not write " + path.string());
+}
+
 std::vector<u8> FakePng(size_t size)
 {
     std::vector<u8> png = { 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A };

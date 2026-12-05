@@ -1,6 +1,7 @@
 # Model-View-Presenter for the Velocity GUI
 
-Status: steps 1 and 2 (the profile editor) are done; step 3 is next.
+Status: steps 1 and 2 (the profile editor) and the device viewer half of step 3
+are done; the package viewer (3b) is next.
 
 ## Why
 
@@ -102,7 +103,22 @@ amount of clicking through the dialog had pointed at.
    Still in `ProfileEditor`: the award asset download (an
    `AvatarAssetDownloader` that builds an STFS package from the downloaded
    files and the award image on screen) and saving thumbnails.
-3. Device viewer (transfers, partitions) and package viewer.
+3. **Device viewer (3a).** Done. The models in `core/device/` need no Qt
+   widgets: `DriveContent` (drive name and space, folder listings, the files
+   below a selection), `FatxPaths` (the path box), `FolderHistory` (the back
+   button, as drive/folder locations instead of a "Drive Root" sentinel
+   entry), `ContentLabels` (friendly names and covers read from title
+   folders, data files and GPDs, cached per drive path) and `ContentNames`
+   (moved from `Velocity/`). `DeviceBrowserPresenter` drives drives,
+   partitions, folders, back, the path box, friendly names, the drive name,
+   new folder, rename and delete through `IDeviceBrowserView`; online title
+   names come in through `ITitleNameSource`. The tests run the real
+   `FatxDrive` on a small dev-kit-layout image built in a temporary file
+   (`tests/velocity/fatx_image`). Still in `DeviceViewer`: drive detection
+   and the privileged helper, the transfer, property, backup/restore,
+   partition and security dialogs, drag and drop, "Open"/"Open As" and the
+   navigation tree's widgets.
+   **Package viewer (3b).** Next.
 4. Game adder and metadata, where real logic lives. Pure display dialogs
    (certificate, licensing data, …) are not worth migrating.
 
@@ -114,8 +130,9 @@ Each step lands on its own and leaves the app working.
   the achievement tab treats `0` that way. The pilot keeps both rules; the
   origin of the constant is unknown.
 - `IProfileView` asks for the keyvault and the GPD save path itself
-  (`keyVaultPath`, `askGpdSavePath`). If the device viewer needs more file
-  dialogs, an `IFileDialogs` next to `IUserPrompt` may be worth it.
+  (`keyVaultPath`, `askGpdSavePath`). The device viewer's file dialogs all
+  belong to transfers that stayed in the view, so it needed none; the package
+  viewer may, and then an `IFileDialogs` next to `IUserPrompt` may be worth it.
 - Escape closes a `QDialog` through `reject()`, which skips `closeEvent`.
   The profile editor runs as an MDI subwindow, where that doesn't come up,
   but the device viewer should save explicitly instead of relying on
