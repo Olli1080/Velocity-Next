@@ -124,6 +124,10 @@
   root, passwordless sudo, pkexec or osascript), waiting for the connection
   and the failure message. The helper's arguments are built once instead of
   three times; the behaviour is unchanged.
+- `docs/TESTING.md` describes the test suites, the CI jobs, how to run
+  Valgrind's Memcheck over the tests in a WSL distribution of the checkout,
+  and the one unexplained 60 s hang of `AvatarAwards.UnlockOnlineSetsTheTimes`:
+  what was ruled out and what to save if a test hangs again.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
