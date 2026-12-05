@@ -8,17 +8,15 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-
 class XBOXINTERNALS_EXPORT DashboardGpd : public GpdBase
 {
 public:
-    DashboardGpd(string gpdPath);
+    DashboardGpd(std::string gpdPath);
     DashboardGpd(FileIO *io);
 
     ~DashboardGpd(void);
 
-    vector<TitleEntry> gamesPlayed;
+    std::vector<TitleEntry> gamesPlayed;
 
     SettingEntry gamercardRegion;
     SettingEntry gamerzone;
@@ -36,8 +34,8 @@ public:
     SettingEntry yearsOnLive;
 
     // Description: get the box art URL hosted on xbox.com for the title passed in
-    static string GetSmallBoxArtURL(TitleEntry *entry);
-    static string GetLargeBoxArtURL(TitleEntry *entry);
+    static std::string GetSmallBoxArtURL(TitleEntry *entry);
+    static std::string GetLargeBoxArtURL(TitleEntry *entry);
 
     // Description: Write the title entry back to the file
     void WriteTitleEntry(TitleEntry *entry);

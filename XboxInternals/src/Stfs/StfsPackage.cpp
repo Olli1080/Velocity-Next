@@ -27,7 +27,7 @@ StfsPackage::StfsPackage(BaseIO* io, u32 flags) :
     }
 }
 
-StfsPackage::StfsPackage(string packagePath, u32 flags) :
+StfsPackage::StfsPackage(std::string packagePath, u32 flags) :
     io(nullptr), flags(flags)
 {
     ownedIO = std::make_unique<FileIO>(packagePath, (bool)(flags & StfsPackageCreate));
@@ -159,7 +159,7 @@ void StfsPackage::Parse()
     }
 
     if (metaData->fileSystem != FileSystemSTFS && (flags & StfsPackagePEC) == 0)
-        throw string("STFS: Invalid file system header.\n");
+        throw std::string("STFS: Invalid file system header.\n");
 
     packageSex = (Sex)((~metaData->stfsVolumeDescriptor.blockSeparation) & 1);
 
@@ -235,7 +235,7 @@ bool StfsPackage::IsPEC()
     return flags & StfsPackagePEC;
 }
 
-std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(string pathInPackage)
+std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(std::string pathInPackage)
 {
     StfsFileEntry entry = this->GetFileEntry(pathInPackage);
     return GetStfsIO(entry);
@@ -246,7 +246,7 @@ std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(StfsFileEntry entry)
     return std::make_unique<StfsIO>(this->io, this, entry);
 }
 
-void StfsPackage::Resign(string kvPath)
+void StfsPackage::Resign(std::string kvPath)
 {
     metaData->ResignHeader(kvPath);
 }

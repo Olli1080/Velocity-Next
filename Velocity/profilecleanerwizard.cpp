@@ -58,7 +58,7 @@ void ProfileCleanerWizard::on_pushButton_clicked()
     {
         opened = std::make_unique<StfsPackage>(filePath.toStdString());
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while opening your profile.\n\n" + QString::fromStdString(error));
@@ -138,7 +138,7 @@ void ProfileCleanerWizard::clean()
                 gpd.Clean();
                 QApplication::processEvents();
             }
-            catch (string error)
+            catch (std::string error)
             {
                 QMessageBox::critical(this, "Clean Error",
                         "An error has occurred while cleaning your profile.\n\n" + QString::fromStdString(error));
@@ -294,7 +294,7 @@ void ProfileCleanerWizard::injectAll(StfsPackage *profile, QDir currentDirectory
                       currentStfsDir + dirs.at(i).fileName() + "\\");
         }
     }
-    catch (string error)
+    catch (std::string error)
     {
         qDebug() << "Clean error: " << QString::fromStdString(error);
         return;

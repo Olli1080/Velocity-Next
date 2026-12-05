@@ -187,7 +187,7 @@ bool XContentHeader::VerifyPackageSignature()
 void XContentHeader::readMetadata()
 {
     // store errors thrown
-    stringstream except;
+    std::stringstream except;
 
     io->SetPosition(0);
 
@@ -198,7 +198,7 @@ void XContentHeader::readMetadata()
         const u32 magicValue = io->ReadDword();
         if (magicValue != CON && magicValue != LIVE && magicValue != PIRS)
         {
-            except << "XContentHeader: Content signature type 0x" << hex << magicValue << " is invalid.\n";
+            except << "XContentHeader: Content signature type 0x" << std::hex << magicValue << " is invalid.\n";
             throw except.str();
         }
         magic = static_cast<Magic>(magicValue);
@@ -262,7 +262,7 @@ void XContentHeader::readMetadata()
         io->SetPosition(0x3A9);
         fileSystem = io->ReadEnum<FileSystem>(4);
         if (fileSystem != FileSystemSTFS && fileSystem != FileSystemSVOD)
-            throw string("XContentHeader: Invalid file system. Only STFS and SVOD are supported.\n");
+            throw std::string("XContentHeader: Invalid file system. Only STFS and SVOD are supported.\n");
 
         // read volume descriptor
         if (fileSystem == FileSystemSTFS)
@@ -295,7 +295,7 @@ void XContentHeader::readMetadata()
             // kernel, XAM nor the public XDK headers define a validator for the
             // content-header skeleton byte.
             if (skeletonVersion == SkeletonVersionUnknown)
-                throw string("XContentHeader: Invalid skeleton version.");
+                throw std::string("XContentHeader: Invalid skeleton version.");
         }
         else if (contentType == Video) // there may be other content types with this metadata
         {
@@ -343,7 +343,7 @@ void XContentHeader::readMetadata()
 
         installerType = io->ReadEnum<InstallerType>(4);
         if (installerType == InstallerTypeUnknown)
-            throw string("XContentHeader: Invalid Installer Type value.");
+            throw std::string("XContentHeader: Invalid Installer Type value.");
 
         switch (installerType)
         {
@@ -384,12 +384,12 @@ void XContentHeader::readMetadata()
             case None:
                 break;
             default:
-                throw string("XContentHeader: Invalid Installer Type value.");
+                throw std::string("XContentHeader: Invalid Installer Type value.");
         }
 
 #ifdef DEBUG
         if(metaDataVersion != 2)
-            throw string("XContentHeader: Metadata version is not 2.\n");
+            throw std::string("XContentHeader: Metadata version is not 2.\n");
 #endif
     }
     else
@@ -413,7 +413,7 @@ void XContentHeader::readMetadata()
 void XContentHeader::WriteCertificate()
 {
     if (magic != CON && (flags & MetadataIsPEC) == 0)
-        throw string("XContentHeader: Error writing certificate. Package is strong signed and therefore doesn't have a certificate.\n");
+        throw std::string("XContentHeader: Error writing certificate. Package is strong signed and therefore doesn't have a certificate.\n");
 
     WriteCertificateEx(&certificate, io, (flags & MetadataIsPEC) ? 0 : 4);
 }
@@ -424,7 +424,7 @@ void XContentHeader::FixHeaderHash()
 
     // calculate header size / first hash table address
     u32 calculated = ((headerSize + 0xFFF) & 0xFFFFF000);
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     calculated = (io->GetPosition() < calculated) ? (u32)io->GetPosition() : calculated;
     u32 realHeaderSize = calculated - headerStart;
 
@@ -461,8 +461,8 @@ void XContentHeader::WriteMetaData()
             io->Write(packageSignature, 0x100);
         else
         {
-            stringstream except;
-            except << "XContentHeader: Content signature type 0x" << hex << (u32)magic << " is invalid.\n";
+            std::stringstream except;
+            except << "XContentHeader: Content signature type 0x" << std::hex << (u32)magic << " is invalid.\n";
             throw except.str();
         }
 
@@ -628,10 +628,10 @@ void XContentHeader::WriteVolumeDescriptor()
         WriteSvodVolumeDescriptorEx(&svodVolumeDescriptor, io);
 }
 
-void XContentHeader::ResignHeader(string kvPath)
+void XContentHeader::ResignHeader(std::string kvPath)
 {
     if (kvPath.empty())
-        throw string("XContentHeader: No keyvault was supplied.\n");
+        throw std::string("XContentHeader: No keyvault was supplied.\n");
 
     FileIO kvIo(kvPath);
     ResignHeader(kvIo);
@@ -653,12 +653,12 @@ u32 XContentHeader::KeyvaultOffsetShift(u64 size)
     if (size == 0x3FF0)
         return 0;
 
-    throw string("XContentHeader: Invalid keyvault size (expected 0x4000 or 0x3FF0 bytes).\n");
+    throw std::string("XContentHeader: Invalid keyvault size (expected 0x4000 or 0x3FF0 bytes).\n");
 }
 
 void XContentHeader::ResignHeader(BaseIO& kvIo)
 {
-    kvIo.SetPosition(0, ios_base::end);
+    kvIo.SetPosition(0, std::ios_base::end);
 
     // Validate the size before reading fields at fixed offsets; otherwise a
     // short/foreign file fails halfway through with an opaque I/O error.
@@ -686,7 +686,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 
     // calculate header size / first hash table address
     u32 calculated = ((headerSize + 0xFFF) & 0xFFFFF000);
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     calculated = (io->GetPosition() < calculated) ? (u32)io->GetPosition() : calculated;
     u32 realHeaderSize = calculated - headerStart;
 
@@ -711,12 +711,12 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     kvCertificate.consoleTypeFlags = static_cast<ConsoleTypeFlags>(consoleType & 0xFFFFFFFC);
 
     if (kvCertificate.ownerConsoleType != DevKit && kvCertificate.ownerConsoleType != Retail)
-        throw string("XContentHeader: Invalid console type in keyvault.\n");
+        throw std::string("XContentHeader: Invalid console type in keyvault.\n");
 
     kvIo.SetPosition(0x9B8 + adder + 0x1C);
     char tempGenDate[9] = {0};
     kvIo.ReadBytes((u8*)tempGenDate, 8);
-    kvCertificate.dateGeneration = string(tempGenDate);
+    kvCertificate.dateGeneration = std::string(tempGenDate);
 
     kvCertificate.publicExponent = kvIo.ReadDword();
     kvIo.ReadBytes(kvCertificate.publicModulus, 0x80);
@@ -737,7 +737,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     // before the byte swap because both sides are stored in the same order.
     if (kvCertificate.publicExponent != 0x10001 ||
             memcmp(nData, kvCertificate.publicModulus, 0x80) != 0)
-        throw string("XContentHeader: Keyvault private key does not match its certificate.\n");
+        throw std::string("XContentHeader: Keyvault private key does not match its certificate.\n");
 
     // 8 byte swap all necessary keys
     XeCrypt::BnQw_SwapDwQwLeBe(nData, 0x80);
@@ -754,7 +754,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         // A zeroed or damaged keyvault otherwise reaches Botan, which derives d
         // from p/q and signs without complaint, producing an invalid package.
         if (n.is_zero() || p * q != n)
-            throw string("XContentHeader: Keyvault private key is inconsistent (n != p*q).\n");
+            throw std::string("XContentHeader: Keyvault private key is inconsistent (n != p*q).\n");
 
         Botan::AutoSeeded_RNG rng;
         Botan::RSA_PrivateKey pkey(p, q, 0x10001, 0, n);
@@ -767,7 +767,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         io->ReadBytes(headerImage.data(), realHeaderSize);
 
         if (consoleIDLoc < headerStart || consoleIDLoc - headerStart + 5 > realHeaderSize)
-            throw string("XContentHeader: Console id falls outside the package header.\n");
+            throw std::string("XContentHeader: Console id falls outside the package header.\n");
 
         memcpy(headerImage.data() + (consoleIDLoc - headerStart), kvCertificate.ownerConsoleID, 5);
 
@@ -811,14 +811,14 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         WriteCertificate();
         io->Flush();
     }
-    catch (const string&)
+    catch (const std::string&)
     {
         throw;
     }
     catch (const std::exception& e)
     {
         // Convert Botan exceptions to XboxInternals string exceptions
-        throw string("XContentHeader: Cryptographic error during resign - ") + e.what() + "\n";
+        throw std::string("XContentHeader: Cryptographic error during resign - ") + e.what() + "\n";
     }
 }
 

@@ -198,7 +198,7 @@ void Account::SetLanguage(ConsoleLanguage language)
     account.cachedUserFlags |= (language << 25);
 }
 
-void Account::SetGamertag(wstring gamertag)
+void Account::SetGamertag(std::wstring gamertag)
 {
     account.gamertag = gamertag;
 }
@@ -266,7 +266,7 @@ void Account::decryptAccount(std::string encryptedPath, std::string *outPath, Co
     hmacSha1->final(confoundPayloadHash);
 
     if (memcmp(confoundPayloadHash, hmacHash, 0x10) != 0)
-        throw string("Account: Account decryption failed.\n");
+        throw std::string("Account: Account decryption failed.\n");
 
 
     // Write the payload
@@ -407,12 +407,12 @@ void Account::GetPasscode(u8 *passcode)
     memcpy(passcode, account.passcode, 4);
 }
 
-string Account::GetOnlineDomain()
+std::string Account::GetOnlineDomain()
 {
     return account.onlineDomain;
 }
 
-string Account::GetKerberosRealm()
+std::string Account::GetKerberosRealm()
 {
     return account.kerberosRealm;
 }
@@ -422,7 +422,7 @@ void Account::GetOnlineKey(u8 *outKey)
     memcpy(outKey, account.onlineKey, 0x10);
 }
 
-wstring Account::GetGamertag()
+std::wstring Account::GetGamertag()
 {
     return account.gamertag;
 }

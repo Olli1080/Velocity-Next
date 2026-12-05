@@ -49,7 +49,7 @@ void SvodIO::SectorToAddress(u32 sector, u32 *addressInDataFile, u32 *dataFileIn
         throw std::string("SvodIO: Sector outside the data volume.\n");
 }
 
-void SvodIO::SetPosition(u64 address, ios_base::seekdir dir)
+void SvodIO::SetPosition(u64 address, std::ios_base::seekdir dir)
 {
     if (dir != std::ios_base::beg)
         throw std::string("SvodIO: Unsupported seek direction\n");
@@ -134,7 +134,7 @@ void SvodIO::WriteBytes(u8 *buffer, u32 len)
     }
 }
 
-void SvodIO::SaveFile(string savePath, void(*progress)(void*, u32, u32), void *arg)
+void SvodIO::SaveFile(std::string savePath, void(*progress)(void*, u32, u32), void *arg)
 {
     FileIO outFile(savePath, true);
     std::vector<u8> buffer(0x10000);
@@ -164,14 +164,14 @@ void SvodIO::SaveFile(string savePath, void(*progress)(void*, u32, u32), void *a
     outFile.Close();
 }
 
-void SvodIO::OverWriteFile(string inPath, void (*progress)(void *, u32, u32), void *arg)
+void SvodIO::OverWriteFile(std::string inPath, void (*progress)(void *, u32, u32), void *arg)
 {
     FileIO inFile(inPath);
 
     // make sure that the files are the same size
-    inFile.SetPosition(0, ios_base::end);
+    inFile.SetPosition(0, std::ios_base::end);
     if (inFile.GetPosition() != static_cast<u64>(fileEntry.size))
-        throw string("SVOD: Cannot overWrite file of different length.\n");
+        throw std::string("SVOD: Cannot overWrite file of different length.\n");
 
     std::vector<u8> buffer(0x10000);
     u32 fileLen = fileEntry.size;

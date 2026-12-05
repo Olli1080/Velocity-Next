@@ -6,7 +6,7 @@
 
 using std::stringstream;
 
-AvatarAwardGpd::AvatarAwardGpd(string gpdPath) : GpdBase(gpdPath)
+AvatarAwardGpd::AvatarAwardGpd(std::string gpdPath) : GpdBase(gpdPath)
 {
     init();
 }
@@ -38,7 +38,7 @@ AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
 {
     // make sure the entry passed in is an avatar award
     if (entry.type != AvatarAward)
-        throw string("Gpd: Error reading avatar award, specified entry isn't an award.\n");
+        throw std::string("Gpd: Error reading avatar award, specified entry isn't an award.\n");
 
     AvatarAwardData award;
     award.entry = entry;
@@ -95,7 +95,7 @@ void AvatarAwardGpd::UnlockAllAwards()
     io->Flush();
 }
 
-string AvatarAwardGpd::GetGUID(AvatarAwardData *award)
+std::string AvatarAwardGpd::GetGUID(AvatarAwardData *award)
 {
     // the flags as four 16-bit words, in memory order
     const auto seg = std::bit_cast<std::array<u16, 4>>(award->awardFlags);
@@ -103,18 +103,18 @@ string AvatarAwardGpd::GetGUID(AvatarAwardData *award)
             seg[3], seg[2], seg[1], seg[0], award->titleID);
 }
 
-string AvatarAwardGpd::getAwardImageURL(AvatarAwardData *award, bool little)
+std::string AvatarAwardGpd::getAwardImageURL(AvatarAwardData *award, bool little)
 {
     return std::format("http://avatar.xboxlive.com/global/t.{:x}/avataritem/{}{}", award->titleID,
             GetGUID(award), little ? "/64" : "/128");
 }
 
-string AvatarAwardGpd::GetLittleAwardImageURL(AvatarAwardData *award)
+std::string AvatarAwardGpd::GetLittleAwardImageURL(AvatarAwardData *award)
 {
     return getAwardImageURL(award, true);
 }
 
-string AvatarAwardGpd::GetLargeAwardImageURL(AvatarAwardData *award)
+std::string AvatarAwardGpd::GetLargeAwardImageURL(AvatarAwardData *award)
 {
     return getAwardImageURL(award, false);
 }
@@ -196,7 +196,7 @@ void AvatarAwardGpd::DeleteAvatarAward(AvatarAwardData *award)
         }
     }
     if (i == avatarAwards.size())
-        throw string("Gpd: Error deleting avatar award. Award doesn't exist.\n");
+        throw std::string("Gpd: Error deleting avatar award. Award doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(award->entry);

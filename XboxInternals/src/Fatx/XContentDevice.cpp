@@ -579,7 +579,7 @@ bool XContentDevice::ValidTitleID(std::string id)
     return true;
 }
 
-void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, vector<XContentDeviceItem> &itemsFound, void(*progress)(void *, bool), void *arg)
+void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<XContentDeviceItem> &itemsFound, void(*progress)(void *, bool), void *arg)
 {
     // iterate through all of the content types for this title
     for (size_t y = 0; y < titleFolder.cachedFiles.size(); y++)

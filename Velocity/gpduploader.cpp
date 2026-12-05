@@ -52,7 +52,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         {
             gpd = std::make_shared<GameGpd>(gamePath.toStdString());
         }
-        catch (string error)
+        catch (std::string error)
         {
             qDebug() << titleID << " Error: " << QString::fromStdString(error);
             return;
@@ -140,7 +140,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         sendRequest(gamePath, (QFile::exists(awardPath)) ? awardPath : "", titleName, titleID,
                     achievementCount, totalGamerscore, awards, mAwards, fAwards);
     }
-    catch (string s)
+    catch (std::string s)
     {
         qDebug() << QString::fromStdString(s) + "\r\n" + gamePath;
     }

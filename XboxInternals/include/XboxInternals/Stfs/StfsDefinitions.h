@@ -8,8 +8,6 @@
 #include <sstream>
 #include <time.h>
 
-using std::string;
-
 // STFS block numbers are 24-bit on disk and held in a u32.
 // 0xFFFFFF ends a hash-entry chain and marks an empty file's start block.
 inline constexpr u32 kBlockChainTerminator = 0xFFFFFF;
@@ -65,10 +63,10 @@ struct Certificate
 {
     u16 publicKeyCertificateSize;
     u8 ownerConsoleID[5];
-    string ownerConsolePartNumber;
+    std::string ownerConsolePartNumber;
     ConsoleType ownerConsoleType;
     ConsoleTypeFlags consoleTypeFlags;
-    string dateGeneration;
+    std::string dateGeneration;
     u32 publicExponent;
     u8 publicModulus[0x80];
     u8 certificateSignature[0x100];
@@ -98,11 +96,11 @@ void ReadCertificateEx(Certificate *cert, BaseIO *io, u32 address);
 
 void WriteCertificateEx(Certificate *cert, BaseIO *io, u32 address);
 
-XBOXINTERNALS_EXPORT string MagicToString(Magic magic);
+XBOXINTERNALS_EXPORT std::string MagicToString(Magic magic);
 
-XBOXINTERNALS_EXPORT string ContentTypeToString(ContentType type);
+XBOXINTERNALS_EXPORT std::string ContentTypeToString(ContentType type);
 
-XBOXINTERNALS_EXPORT string ConsoleTypeToString(ConsoleType type);
+XBOXINTERNALS_EXPORT std::string ConsoleTypeToString(ConsoleType type);
 
 template <>
 struct EnumTraits<LicenseType>
@@ -127,9 +125,9 @@ struct EnumTraits<LicenseType>
     }
 };
 
-XBOXINTERNALS_EXPORT string ByteSizeToString(u64 bytes);
+XBOXINTERNALS_EXPORT std::string ByteSizeToString(u64 bytes);
 
-XBOXINTERNALS_EXPORT string LicenseTypeToString(LicenseType type);
+XBOXINTERNALS_EXPORT std::string LicenseTypeToString(LicenseType type);
 
 XBOXINTERNALS_EXPORT MSTime DWORDToMSTime(u32 winTime);
 

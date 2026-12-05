@@ -15,8 +15,6 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-
 enum XContentFlags
 {
     MetadataIsPEC = 1,
@@ -84,7 +82,7 @@ public:
     static u32 KeyvaultOffsetShift(u64 size);
 
     // fix the signature in the header
-    void ResignHeader(string kvPath);
+    void ResignHeader(std::string kvPath);
 
     // fix the signature in the header
     void ResignHeader(u8* kvData, size_t length);
@@ -149,10 +147,10 @@ public:
     u32 dataFileCount{};
     u64 dataFileCombinedSize{};
     u8 deviceID[0x14]{};
-    wstring displayName{};
-    wstring displayDescription{};
-    wstring publisherName{};
-    wstring titleName{};
+    std::wstring displayName{};
+    std::wstring displayDescription{};
+    std::wstring publisherName{};
+    std::wstring titleName{};
     u8 transferFlags{};
     u32 thumbnailImageSize{};
     u32 titleThumbnailImageSize{};

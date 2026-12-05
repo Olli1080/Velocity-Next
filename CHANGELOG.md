@@ -140,6 +140,13 @@
   tests in `velocity_tests`.
 - MSVC compiles with `/utf-8`, so non-ASCII literals in the sources are read
   as UTF-8 instead of the system code page, as GCC and Clang already do.
+- Headers no longer pull foreign names into every file that includes them:
+  the four `using namespace std;` in the GUI headers and the 40
+  `using std::string;`-style declarations in the XboxInternals headers are
+  gone, and the code names `std::string`, `std::vector`, ... explicitly. The
+  `header_usings` test (`tools/check_header_usings.py`) fails on any
+  `using namespace` or `using X::name` in a header unless `X` is one of the
+  project's own namespaces.
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.

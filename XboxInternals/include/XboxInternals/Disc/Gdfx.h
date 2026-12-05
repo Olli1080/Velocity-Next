@@ -7,9 +7,6 @@
 #include <iostream>
 #include <vector>
 
-using std::string;
-using std::vector;
-
 struct GdfxHeader
 {
     u8 magic[0x14];   // MICROSOFT*XBOX*MEDIA
@@ -26,11 +23,11 @@ struct GdfxFileEntry
     u32 size;
     u8 attributes;
     u8 nameLen;
-    string name;
+    std::string name;
 
     // extra stuff
-    string filePath;
-    vector<GdfxFileEntry> files;
+    std::string filePath;
+    std::vector<GdfxFileEntry> files;
     u32 address;
     u32 fileIndex;
     u32 magic;  // file type identifier (first 4 bytes)

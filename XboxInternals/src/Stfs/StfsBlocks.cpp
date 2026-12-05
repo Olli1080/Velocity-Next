@@ -11,7 +11,7 @@
 void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw string("STFS: Reference to illegal block number.\n");
+        throw std::string("STFS: Reference to illegal block number.\n");
 
     u32 statusAddress = GetHashAddressOfBlock(blockNum) + 0x14;
     io->SetPosition(statusAddress);
@@ -22,7 +22,7 @@ void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
     if (topLevel == Zero)
     {
         if (blockNum >= 0xAA)
-            throw string("STFS: Illegal top-level block index.\n");
+            throw std::string("STFS: Illegal top-level block index.\n");
         topTable.entries[blockNum].status = static_cast<u8>(status);
     }
 }
@@ -99,7 +99,7 @@ u32 StfsPackage::CountFreeBlocks()
 void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw string("STFS: Reference to illegal block number.\n");
+        throw std::string("STFS: Reference to illegal block number.\n");
 
     u32 hashLoc = GetHashAddressOfBlock(blockNum) + 0x15;
     io->SetPosition(hashLoc);
@@ -108,7 +108,7 @@ void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
     if (topLevel == Zero)
     {
         if (blockNum >= 0xAA)
-            throw string("STFS: Illegal top-level block index.\n");
+            throw std::string("STFS: Illegal top-level block index.\n");
         topTable.entries[blockNum].nextBlock = nextBlockNum;
     }
 
@@ -162,7 +162,7 @@ u32 StfsPackage::AllocateBlock()
     }
 
     // allocate the necessary memory
-    io->SetPosition(lengthToWrite, ios_base::end);
+    io->SetPosition(lengthToWrite, std::ios_base::end);
     io->Write((u8)0);
 
     // if the top level changed, then we need to re-load the top table
@@ -206,7 +206,7 @@ u32 StfsPackage::AllocateBlock()
     {
         const u32 lastBlock = metaData->stfsVolumeDescriptor.allocatedBlockCount - 1;
         if (lastBlock >= 0xAA)
-            throw string("STFS: Illegal top-level block index.\n");
+            throw std::string("STFS: Illegal top-level block index.\n");
 
         topTable.entryCount++;
         topTable.entries[lastBlock].status = (u8)Allocated;
@@ -243,7 +243,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
 
     // allocate the memory in the file
     io->SetPosition((((blockCount <= blocksUntilTable) ? blockCount : blocksUntilTable) << 0xC) - 1,
-        ios_base::end);
+        std::ios_base::end);
     io->Write((u8)0);
 
     // set blocks to allocated in hash table
@@ -258,7 +258,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
 
     // allocate memory the hash table
     io->SetPosition(GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount) - 1,
-        ios_base::end);
+        std::ios_base::end);
     io->Write((u8)0);
 
     blockCount -= blocksUntilTable;
@@ -268,7 +268,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
     {
         // allocate the memory in the file
         io->SetPosition(0xAA000 + GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount +
-            0xAA) - 1, ios_base::end);
+            0xAA) - 1, std::ios_base::end);
         io->Write((u8)0);
 
         // set all the blocks to allocated
@@ -285,7 +285,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
     {
         // allocate the extra
         io->SetPosition(GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount + 0xAA) +
-            (blockCount << 0xC) - 1, ios_base::end);
+            (blockCount << 0xC) - 1, std::ios_base::end);
         io->Write((u8)0);
 
         // set all the blocks to allocated

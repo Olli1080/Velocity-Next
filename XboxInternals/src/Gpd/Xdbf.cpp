@@ -4,11 +4,11 @@
 #include <random>
 #include <utility>
 
-Xdbf::Xdbf(const string &gpdPath) : Xdbf(std::make_shared<FileIO>(gpdPath))
+Xdbf::Xdbf(const std::string &gpdPath) : Xdbf(std::make_shared<FileIO>(gpdPath))
 {
 }
 
-Xdbf::Xdbf(shared_ptr<FileIO> io) : io(std::move(io))
+Xdbf::Xdbf(std::shared_ptr<FileIO> io) : io(std::move(io))
 {
     init();
     readHeader();
@@ -18,7 +18,7 @@ Xdbf::Xdbf(shared_ptr<FileIO> io) : io(std::move(io))
 
 void Xdbf::Clean()
 {
-    const string originalPath = io->GetFilePath();
+    const std::string originalPath = io->GetFilePath();
 
     // Build the replacement in the target's own directory. The system temp
     // directory can be a different filesystem (/tmp on tmpfs), and renaming
@@ -35,7 +35,7 @@ void Xdbf::Clean()
 
     const std::filesystem::path tempFilePath =
         targetDir / (targetPath.filename().string() + suffix);
-    const string tempFileName = tempFilePath.string();
+    const std::string tempFileName = tempFilePath.string();
 
     FileIO tempFile(tempFileName.c_str(), true);
 
@@ -101,7 +101,7 @@ void Xdbf::Clean()
         {
             std::error_code ignore;
             std::filesystem::remove(tempFilePath, ignore);
-            throw string("XDBF: Could not replace the file while cleaning it.\n");
+            throw std::string("XDBF: Could not replace the file while cleaning it.\n");
         }
 
         std::error_code moveError;
@@ -111,7 +111,7 @@ void Xdbf::Clean()
             std::error_code ignore;
             std::filesystem::rename(backupPath, targetPath, ignore);
             std::filesystem::remove(tempFilePath, ignore);
-            throw string("XDBF: Could not replace the file while cleaning it.\n");
+            throw std::string("XDBF: Could not replace the file while cleaning it.\n");
         }
 
         std::error_code ignore;
@@ -134,7 +134,7 @@ void Xdbf::Clean()
     // clear the free memory
     freeMemory.clear();
 
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     XdbfFreeMemEntry  entry = { GetSpecifier(io->GetPosition()), 0xFFFFFFFF - GetSpecifier(io->GetPosition()) };
     freeMemory.push_back(entry);
 
@@ -155,7 +155,7 @@ void Xdbf::WriteNewEntryGroup(XdbfEntryGroup *group, FileIO *newIO)
     WriteNewEntry(&group->syncData.entry, newIO);
 }
 
-void Xdbf::WriteNewEntryGroup(vector<XdbfEntry> *group, FileIO *newIO)
+void Xdbf::WriteNewEntryGroup(std::vector<XdbfEntry> *group, FileIO *newIO)
 {
     // iterate through all of the entries
     for (u32 i = 0; i < group->size(); i++)
@@ -202,7 +202,7 @@ void Xdbf::readHeader()
     // ensure the magic is correct
     header.magic = io->ReadDword();
     if (header.magic != 0x58444246)
-        throw string("Xdbf: Invalid magic.\n");
+        throw std::string("Xdbf: Invalid magic.\n");
 
     // read in the rest of the header
     header.version = io->ReadDword();
@@ -247,7 +247,7 @@ SyncData Xdbf::readSyncData(XdbfEntry entry)
 {
     // make sure the entry passed in is sync data
     if (entry.type == Image || entry.type == String || (entry.id != 0x200000000 && entry.id != 2))
-        throw string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
+        throw std::string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
     u32 pos = (u32)io->GetPosition();
@@ -288,7 +288,7 @@ SyncList Xdbf::readSyncList(XdbfEntry entry)
 {
     // make sure the entry passed in is a sync list
     if (entry.type == Image || entry.type == String || (entry.id != 0x100000000 && entry.id != 1))
-        throw string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
+        throw std::string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
     u32 pos = (u32)io->GetPosition();
@@ -374,7 +374,7 @@ u32 Xdbf::GetSpecifier(u32 address)
 {
     u32 headerSize = (header.entryTableLength * 0x12) + (header.freeMemTableLength * 8) + 0x18;
     if (address < headerSize)
-        throw string("Xdbf: Invalid address for converting.\n");
+        throw std::string("Xdbf: Invalid address for converting.\n");
     return address - headerSize;
 }
 
@@ -397,7 +397,7 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
     }
 
     // make sure the entry doesn't already exist
-    vector<XdbfEntry> *entries;
+    std::vector<XdbfEntry> *entries;
     switch (entry.type)
     {
         case Achievement:
@@ -419,11 +419,11 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             entries = &avatarAwards.entries;
             break;
         default:
-            throw string("Xdbf: Error creating entry. Invalid entry type.\n");
+            throw std::string("Xdbf: Error creating entry. Invalid entry type.\n");
     }
     for (u32 i = 0; i < entries->size(); i++)
         if (entries->at(i).id == entry.id)
-            throw string("Xdbf: Error creating entry. Entry already exists.\n");
+            throw std::string("Xdbf: Error creating entry. Entry already exists.\n");
 
     // allocate memory for the entry
     entry.addressSpecifier = GetSpecifier(AllocateMemory(size));
@@ -527,11 +527,11 @@ u32 Xdbf::AllocateMemory(u32 size)
     if (index == (freeMemory.size() - 1))
     {
         // get the position in the file of the memory allocated
-        io->SetPosition(0, ios_base::end);
+        io->SetPosition(0, std::ios_base::end);
         toReturn = (u32)io->GetPosition();
 
         io->Flush();
-        io->SetPosition(size - 1, ios_base::end);
+        io->SetPosition(size - 1, std::ios_base::end);
         io->Write((u8)0);
         io->Flush();
 
@@ -585,7 +585,7 @@ void Xdbf::DeallocateMemory(u32 addr, u32 size)
 
 void Xdbf::updateFreeMemTable()
 {
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     u32 len = GetSpecifier(io->GetPosition());
 
     freeMemory.back().addressSpecifier = len;
@@ -617,7 +617,7 @@ void Xdbf::readEntryGroup(XdbfEntryGroup *group, EntryType type)
     io->SetPosition((u32)io->GetPosition() - 0x12);
 }
 
-void Xdbf::readEntryGroup(vector<XdbfEntry> *group, EntryType type)
+void Xdbf::readEntryGroup(std::vector<XdbfEntry> *group, EntryType type)
 {
     XdbfEntry entry;
 
@@ -680,7 +680,7 @@ void Xdbf::WriteEntryListing()
 void Xdbf::WriteFreeMemTable()
 {
     // update the last free memory table entry
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     u32 temp = GetSpecifier(io->GetPosition());
     freeMemory.at(freeMemory.size() - 1).addressSpecifier = temp;
     freeMemory.at(freeMemory.size() - 1).length = (0xFFFFFFFF - temp);
@@ -745,7 +745,7 @@ void Xdbf::WriteEntryGroup(XdbfEntryGroup *group)
     }
 }
 
-void Xdbf::WriteEntryGroup(vector<XdbfEntry> *group)
+void Xdbf::WriteEntryGroup(std::vector<XdbfEntry> *group)
 {
     std::sort(group->begin(), group->end(), compareEntries);
 
@@ -784,7 +784,7 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
             group = &avatarAwards;
             break;
         default:
-            throw string("Xdbf: Error updating entry. Invalid entry type.\n");
+            throw std::string("Xdbf: Error updating entry. Invalid entry type.\n");
     }
 
     // find the entry in the table and update it
@@ -869,7 +869,7 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
 void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
 {
     // get the entry list
-    vector<XdbfEntry> *entryList;
+    std::vector<XdbfEntry> *entryList;
     switch (entry.type)
     {
         case Achievement:
@@ -891,7 +891,7 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
             entryList = &avatarAwards.entries;
             break;
         default:
-            throw string("Xdbf: Error rewriting entry, entry type not supported.\n");
+            throw std::string("Xdbf: Error rewriting entry, entry type not supported.\n");
     }
 
     // make sure the entry already exists
@@ -900,7 +900,7 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
         if (entryList->at(i).id == entry.id)
             break;
     if (i == entryList->size())
-        throw string("Xdbf: Error rewriting entry, entry not found.\n");
+        throw std::string("Xdbf: Error rewriting entry, entry not found.\n");
 
     // if the size has changed, then we need to reallocate memory
     if (entry.length != entryList->at(i).length)
@@ -922,7 +922,7 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
 void Xdbf::DeleteEntry(XdbfEntry entry)
 {
     // make sure that the entry exists
-    vector<XdbfEntry> *entries;
+    std::vector<XdbfEntry> *entries;
     XdbfEntryGroup *group = 0;
     switch (entry.type)
     {
@@ -949,7 +949,7 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
             group = &avatarAwards;
             break;
         default:
-            throw string("Xdbf: Error deleting entry. Invalid entry type.\n");
+            throw std::string("Xdbf: Error deleting entry. Invalid entry type.\n");
     }
     u32 index;
     for (index = 0; index < entries->size(); index++)
@@ -957,7 +957,7 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
             break;
     // if the entry doesn't exist then we have some problems
     if (index == entries->size())
-        throw string("Xdbf: Error deleting entry. Specified entry doesn't exist.");
+        throw std::string("Xdbf: Error deleting entry. Specified entry doesn't exist.");
 
     // deallocate the entry's memory
     DeallocateMemory(GetRealAddress(entry.addressSpecifier), entry.length);
@@ -995,7 +995,7 @@ WriteSyncs:
         case String:
             break;
         default:
-            throw string("Xdbf: Error deleting entry. Invalid entry type.\n");
+            throw std::string("Xdbf: Error deleting entry. Invalid entry type.\n");
     }
 
     // re-Write the entry table

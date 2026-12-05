@@ -9,9 +9,6 @@
 
 #include <XboxInternals/Export.h>
 
-using std::vector;
-using std::wstring;
-
 // A 64-bit Windows FILETIME (100 ns ticks since 1601-01-01 UTC) as the two
 // 32-bit halves GPD, XContent, GDFX and YTGR store. The high half comes first
 // here; readers fill each half explicitly, so the order is not an on-disk layout.
@@ -67,8 +64,8 @@ struct SyncEntry
 
 struct SyncList
 {
-    vector<SyncEntry> synced;
-    vector<SyncEntry> toSync;
+    std::vector<SyncEntry> synced;
+    std::vector<SyncEntry> toSync;
     bool lengthChanged = false;
 
     XdbfEntry entry{};
@@ -84,7 +81,7 @@ struct SyncData
 
 struct XdbfEntryGroup
 {
-    vector<XdbfEntry> entries;
+    std::vector<XdbfEntry> entries;
     SyncData syncData;
     SyncList syncs;
 };
@@ -130,14 +127,14 @@ struct SettingEntry
     i64 int64 = 0;
     double doubleData = 0.0;
     float floatData = 0.0f;
-    vector<u8> binaryData;
-    wstring str;
+    std::vector<u8> binaryData;
+    std::wstring str;
     time_t timeStamp = 0;
 };
 
 struct StringEntry
 {
-    wstring ws;
+    std::wstring ws;
 
     XdbfEntry entry;
     u32 initialLength;
@@ -145,7 +142,7 @@ struct StringEntry
 
 struct ImageEntry
 {
-    vector<u8> image;
+    std::vector<u8> image;
     u32 length = 0;
 
     XdbfEntry entry{};
@@ -178,9 +175,9 @@ struct AchievementEntry
     u32 flags;
     unsigned int unlockTime;
     unsigned int unlockTimeMilliseconds;
-    wstring name;
-    wstring lockedDescription;
-    wstring unlockedDescription;
+    std::wstring name;
+    std::wstring lockedDescription;
+    std::wstring unlockedDescription;
 };
 
 enum TitleEntryFlags
@@ -210,7 +207,7 @@ struct TitleEntry
     u8 femaleAvatarAwardCount;
     u32 flags;
     time_t lastPlayed;
-    wstring gameName;
+    std::wstring gameName;
 };
 
 enum XboxLiveCountry
@@ -446,9 +443,9 @@ struct AvatarAwardData
     unsigned int unlockTimeMilliseconds;
     AssetSubcategory subcategory;
     u32 colorizable;
-    wstring name;
-    wstring unlockedDescription;
-    wstring lockedDescription;
+    std::wstring name;
+    std::wstring unlockedDescription;
+    std::wstring lockedDescription;
 };
 
 enum AvatarComponentMasks

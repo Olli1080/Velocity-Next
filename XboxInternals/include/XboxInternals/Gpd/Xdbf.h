@@ -10,23 +10,19 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::vector;
-using std::shared_ptr;
-
 class XBOXINTERNALS_EXPORT Xdbf
 {
 public:
-    explicit Xdbf(const string &gpdPath);
-    explicit Xdbf(shared_ptr<FileIO> io);
-    explicit Xdbf(FileIO *io) : Xdbf(shared_ptr<FileIO>(io)) {}
+    explicit Xdbf(const std::string &gpdPath);
+    explicit Xdbf(std::shared_ptr<FileIO> io);
+    explicit Xdbf(FileIO *io) : Xdbf(std::shared_ptr<FileIO>(io)) {}
     ~Xdbf() = default;
 
     XdbfEntryGroup achievements;
-    vector<XdbfEntry> images;
+    std::vector<XdbfEntry> images;
     XdbfEntryGroup settings;
     XdbfEntryGroup titlesPlayed;
-    vector<XdbfEntry> strings;
+    std::vector<XdbfEntry> strings;
     XdbfEntryGroup avatarAwards;
 
     // Description: extract the bytes of a given entry to the out buffer
@@ -58,11 +54,11 @@ public:
 
     // Description: re-Write an entry
     void ReWriteEntry(XdbfEntry entry, u8 *entryBuffer);
-    shared_ptr<FileIO> io;
+    std::shared_ptr<FileIO> io;
 
 private:
     XdbfHeader header;
-    vector<XdbfFreeMemEntry> freeMemory;
+    std::vector<XdbfFreeMemEntry> freeMemory;
 
     // Description: read in the Xdbf header
     void readHeader();
@@ -98,13 +94,13 @@ private:
     void readEntryGroup(XdbfEntryGroup *group, EntryType type);
 
     // Description: read an entry group from the table that doesn't have syncs
-    void readEntryGroup(vector<XdbfEntry> *group, EntryType type);
+    void readEntryGroup(std::vector<XdbfEntry> *group, EntryType type);
 
     // Description: Write an entry group to the table that has syncs
     void WriteEntryGroup(XdbfEntryGroup *group);
 
     // Description: Write an entry group to the table that doesn't have syncs
-    void WriteEntryGroup(vector<XdbfEntry> *group);
+    void WriteEntryGroup(std::vector<XdbfEntry> *group);
 
     // Description: null out the structs that need it
     void init();
@@ -119,7 +115,7 @@ private:
     void WriteNewEntryGroup(XdbfEntryGroup *group, FileIO *newIO);
 
     // Description: Write an entry group that doesn't have syncs, used when cleaning
-    void WriteNewEntryGroup(vector<XdbfEntry> *group, FileIO *newIO);
+    void WriteNewEntryGroup(std::vector<XdbfEntry> *group, FileIO *newIO);
 
     // Description: Write entry to the new file, used when cleaing
     void WriteNewEntry(XdbfEntry *entry, FileIO *newIO);

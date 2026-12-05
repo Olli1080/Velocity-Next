@@ -159,7 +159,7 @@ private:
     void loadProfiles();
 
     // inject a range of clustes into the chain
-    void injectRange(vector<u32> &clusters, Range &range);
+    void injectRange(std::vector<u32> &clusters, Range &range);
 
     // counts the largest amount of consecutive unset bits
     static u8 cntlzw(u32 x);

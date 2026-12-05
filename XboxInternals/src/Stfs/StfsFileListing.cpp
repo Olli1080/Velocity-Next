@@ -56,7 +56,7 @@ void StfsPackage::ReadFileListing()
 
             // check for a mismatch in the total allocated blocks for the file
             fe.blocksForFile = io->ReadInt24(LittleEndian);
-            io->SetPosition(3, ios_base::cur);
+            io->SetPosition(3, std::ios_base::cur);
 
             // read more information
             fe.startingBlockNum = io->ReadInt24(LittleEndian);
@@ -91,7 +91,7 @@ StfsFileListing StfsPackage::GetFileListing(bool forceUpdate)
     return fileListing;
 }
 
-StfsFileEntry StfsPackage::GetFileEntry(string pathInPackage, bool checkFolders,
+StfsFileEntry StfsPackage::GetFileEntry(std::string pathInPackage, bool checkFolders,
     StfsFileEntry* newEntry, bool useWildcards)
 {
     StfsFileEntry entry;
@@ -109,7 +109,7 @@ StfsFileEntry StfsPackage::GetFileEntry(string pathInPackage, bool checkFolders,
     return entry;
 }
 
-bool StfsPackage::FileExists(string pathInPackage, bool useWildcards)
+bool StfsPackage::FileExists(std::string pathInPackage, bool useWildcards)
 {
     StfsFileEntry entry;
     GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, &entry, NULL, false, false,
@@ -117,7 +117,7 @@ bool StfsPackage::FileExists(string pathInPackage, bool useWildcards)
     return (entry.nameLen != 0);
 }
 
-void StfsPackage::GetFileEntry(vector<string> locationOfFile, StfsFileListing* start,
+void StfsPackage::GetFileEntry(std::vector<std::string> locationOfFile, StfsFileListing* start,
     StfsFileEntry* out, StfsFileEntry* newEntry, bool updateEntry, bool checkFolders,
     bool useWildcards)
 {
@@ -189,18 +189,18 @@ void StfsPackage::GetFileEntry(vector<string> locationOfFile, StfsFileListing* s
         out->nameLen = 0;
 }
 
-vector<string> StfsPackage::SplitString(string str, string delimeter)
+std::vector<std::string> StfsPackage::SplitString(std::string str, std::string delimeter)
 {
     // Empty parts are dropped, except the last one: "a\\" gives {"a", ""}
     // and "" gives {""}.
-    vector<string> splits;
+    std::vector<std::string> splits;
     for (const auto part : std::views::split(std::string_view(str), std::string_view(delimeter)))
         splits.emplace_back(part.begin(), part.end());
     if (splits.empty())
-        return {string()};
+        return {std::string()};
 
     splits.erase(std::remove_if(splits.begin(), splits.end() - 1,
-            [](const string &part) { return part.empty(); }), splits.end() - 1);
+            [](const std::string &part) { return part.empty(); }), splits.end() - 1);
     return splits;
 }
 
@@ -236,7 +236,7 @@ void StfsPackage::RemoveFile(StfsFileEntry entry)
 {
     bool found = false;
 
-    vector<StfsFileEntry> files, folders;
+    std::vector<StfsFileEntry> files, folders;
     GenerateRawFileListing(&fileListing, &files, &folders);
 
     // remove the file from the listing
@@ -250,7 +250,7 @@ void StfsPackage::RemoveFile(StfsFileEntry entry)
 
     // make sure the file was found in the package
     if (!found)
-        throw string("STFS: File could not be deleted because it doesn't exist in the package.\n");
+        throw std::string("STFS: File could not be deleted because it doesn't exist in the package.\n");
 
     // Free only the blocks the entry owns: a zero-block entry's start is the
     // terminator, 0x7FFFFF (older Velocity) or 0 (another file's block).
@@ -266,11 +266,11 @@ void StfsPackage::RemoveFile(StfsFileEntry entry)
     WriteFileListing(true, &files, &folders);
 }
 
-void StfsPackage::WriteFileListing(bool usePassed, vector<StfsFileEntry>* outFis,
-    vector<StfsFileEntry>* outFos)
+void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* outFis,
+    std::vector<StfsFileEntry>* outFos)
 {
     // get the raw file listing
-    vector<StfsFileEntry> outFiles, outFolders;
+    std::vector<StfsFileEntry> outFiles, outFolders;
 
     if (!usePassed)
         GenerateRawFileListing(&fileListing, &outFiles, &outFolders);
@@ -399,7 +399,7 @@ void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
     entry->nameLen = entry->name.length();
 
     if (entry->nameLen > 0x28)
-        throw string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     // put the flags and name length into one byte
     u8 nameLengthAndFlags = entry->nameLen | (entry->flags << 6);
@@ -416,12 +416,12 @@ void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
     io->Write(entry->accessTimeStamp);
 }
 
-void StfsPackage::RemoveFile(string pathInPackage)
+void StfsPackage::RemoveFile(std::string pathInPackage)
 {
     RemoveFile(GetFileEntry(pathInPackage, false, NULL, false));
 }
 
-void StfsPackage::FindDirectoryListing(vector<string> locationOfDirectory, StfsFileListing* start,
+void StfsPackage::FindDirectoryListing(std::vector<std::string> locationOfDirectory, StfsFileListing* start,
     StfsFileListing** out, bool useWildcards)
 {
     if (out == nullptr || start == nullptr || *out != nullptr)
@@ -434,7 +434,7 @@ void StfsPackage::FindDirectoryListing(vector<string> locationOfDirectory, StfsF
     }
 
     const bool finalLoop = (locationOfDirectory.size() == 1);
-    const string &childName = locationOfDirectory.front();
+    const std::string &childName = locationOfDirectory.front();
 
     for (u32 i = 0; i < start->folderEntries.size(); i++)
     {
@@ -450,14 +450,14 @@ void StfsPackage::FindDirectoryListing(vector<string> locationOfDirectory, StfsF
 
         // Descend into the matching folder only. Searching every sibling here
         // made "A\Q" resolve to "Z\Q" whenever A had no Q.
-        vector<string> remaining(locationOfDirectory.begin() + 1, locationOfDirectory.end());
+        std::vector<std::string> remaining(locationOfDirectory.begin() + 1, locationOfDirectory.end());
         FindDirectoryListing(remaining, &child, out, useWildcards);
         if (*out != nullptr)
             return;
     }
 }
 
-void StfsPackage::UpdateEntry(string pathInPackage, StfsFileEntry entry)
+void StfsPackage::UpdateEntry(std::string pathInPackage, StfsFileEntry entry)
 {
     GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, NULL, &entry, true, false, false);
 }
@@ -505,10 +505,10 @@ bool StfsPackage::SiblingExists(const StfsFileListing &parent, const std::string
     return false;
 }
 
-void StfsPackage::RenameFile(string newName, string pathInPackage)
+void StfsPackage::RenameFile(std::string newName, std::string pathInPackage)
 {
     if (newName.empty() || newName.length() > 0x28)
-        throw string("STFS: File entry name length must be 1 to 40(0x28) characters.\n");
+        throw std::string("STFS: File entry name length must be 1 to 40(0x28) characters.\n");
 
     StfsFileEntry entry = GetFileEntry(pathInPackage, true, NULL, false);
 
@@ -516,16 +516,16 @@ void StfsPackage::RenameFile(string newName, string pathInPackage)
     // with a sibling in the same folder.
     if (!MatchesFileName(newName, entry.name, false))
     {
-        vector<string> parentPath = SplitString(pathInPackage, "\\");
+        std::vector<std::string> parentPath = SplitString(pathInPackage, "\\");
         parentPath.pop_back();
 
         StfsFileListing *parent = NULL;
         FindDirectoryListing(parentPath, &fileListing, &parent, false);
         if (parent == NULL)
-            throw string("STFS: The given folder could not be found.\n");
+            throw std::string("STFS: The given folder could not be found.\n");
 
         if (SiblingExists(*parent, newName))
-            throw string("STFS: A file or folder with that name already exists.\n");
+            throw std::string("STFS: A file or folder with that name already exists.\n");
     }
 
     entry.name = newName;
@@ -537,18 +537,18 @@ void StfsPackage::RenameFile(string newName, string pathInPackage)
     WriteFileEntry(&entry);
 }
 
-void StfsPackage::CreateFolder(string pathInPackage)
+void StfsPackage::CreateFolder(std::string pathInPackage)
 {
     // split the string and open a io
-    vector<string> split = SplitString(pathInPackage, "\\");
+    std::vector<std::string> split = SplitString(pathInPackage, "\\");
 
     StfsFileListing* folder = NULL;
     FindDirectoryListing(split, &fileListing, &folder, false);
     if (folder != NULL)
-        throw string("STFS: Directory already exists in the package.\n");
+        throw std::string("STFS: Directory already exists in the package.\n");
 
     int size = split.size();
-    string fileName;
+    std::string fileName;
     if (size > 1)
     {
         // get the name
@@ -558,7 +558,7 @@ void StfsPackage::CreateFolder(string pathInPackage)
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw string("STFS: The given folder could not be found.\n");
+            throw std::string("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -567,14 +567,14 @@ void StfsPackage::CreateFolder(string pathInPackage)
     }
 
     if (SiblingExists(*folder, fileName))
-        throw string("STFS: A file or folder with that name already exists.\n");
+        throw std::string("STFS: A file or folder with that name already exists.\n");
 
     // set up the entry
     StfsFileEntry entry;
     entry.name = fileName;
 
     if (fileName.length() > 0x28)
-        throw string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     entry.nameLen = fileName.length();
     entry.fileSize = 0;
@@ -591,7 +591,7 @@ void StfsPackage::CreateFolder(string pathInPackage)
     // makes siblings resolve to the wrong parent (or to themselves).
     {
         std::unordered_set<u32> usedIndices;
-        vector<StfsFileEntry> allFiles, allFolders;
+        std::vector<StfsFileEntry> allFiles, allFolders;
         GenerateRawFileListing(&fileListing, &allFiles, &allFolders);
         for (const StfsFileEntry &existing : allFolders)
             if (existing.entryIndex != 0xFFFF)
@@ -602,7 +602,7 @@ void StfsPackage::CreateFolder(string pathInPackage)
             ++newIndex;
 
         if (newIndex == 0xFFFF)
-            throw string("STFS: Too many folders in the package.\n");
+            throw std::string("STFS: Too many folders in the package.\n");
 
         entry.entryIndex = newIndex;
     }
@@ -615,8 +615,8 @@ void StfsPackage::CreateFolder(string pathInPackage)
     WriteFileListing();
 }
 
-void StfsPackage::GenerateRawFileListing(StfsFileListing* in, vector<StfsFileEntry>* outFiles,
-    vector<StfsFileEntry>* outFolders)
+void StfsPackage::GenerateRawFileListing(StfsFileListing* in, std::vector<StfsFileEntry>* outFiles,
+    std::vector<StfsFileEntry>* outFolders)
 {
     int fiEntries = in->fileEntries.size();
     int foEntries = in->folderEntries.size();

@@ -18,9 +18,9 @@ public:
 
     void WriteBytes(u8 *buffer, u32 len) override;
 
-    void SaveFile(string savePath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
+    void SaveFile(std::string savePath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
-    void OverWriteFile(string inPath, void (*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
+    void OverWriteFile(std::string inPath, void (*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     void SetPosition(u64 address, std::ios_base::seekdir dir = std::ios_base::beg) override;
 

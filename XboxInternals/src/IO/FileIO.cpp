@@ -2,12 +2,12 @@
 #include <vector>
 #include <filesystem>
 
-FileIO::FileIO(string path, bool truncate) :
+FileIO::FileIO(std::string path, bool truncate) :
     BaseIO(), filePath(path)
 {
-    std::ios_base::openmode mode = fstream::in | fstream::out | fstream::binary;
+    std::ios_base::openmode mode = std::fstream::in | std::fstream::out | std::fstream::binary;
     if (truncate)
-        mode |= fstream::trunc;
+        mode |= std::fstream::trunc;
 
 #ifdef _WIN32
     // Callers hand us UTF-8 (QString::toStdString); the narrow fstream constructor would
@@ -22,9 +22,9 @@ FileIO::FileIO(string path, bool truncate) :
         // not valid UTF-8 - fall back to the previous narrow-path behavior
         nativePath = std::filesystem::path(path);
     }
-    fstr = std::make_unique<fstream>(nativePath, mode);
+    fstr = std::make_unique<std::fstream>(nativePath, mode);
 #else
-    fstr = std::make_unique<fstream>(path.c_str(), mode);
+    fstr = std::make_unique<std::fstream>(path.c_str(), mode);
 #endif
 
     // A read-only file (a mounted ISO, a package on read-only media) can still
@@ -32,9 +32,9 @@ FileIO::FileIO(string path, bool truncate) :
     if ((!fstr || !fstr->is_open()) && !truncate)
     {
 #ifdef _WIN32
-        fstr = std::make_unique<fstream>(nativePath, fstream::in | fstream::binary);
+        fstr = std::make_unique<std::fstream>(nativePath, std::fstream::in | std::fstream::binary);
 #else
-        fstr = std::make_unique<fstream>(path.c_str(), fstream::in | fstream::binary);
+        fstr = std::make_unique<std::fstream>(path.c_str(), std::fstream::in | std::fstream::binary);
 #endif
         readOnly = true;
     }
@@ -64,7 +64,7 @@ FileIO::FileIO(string path, bool truncate) :
     }
 }
 
-void FileIO::SetPosition(u64 pos, ios_base::seekdir dir)
+void FileIO::SetPosition(u64 pos, std::ios_base::seekdir dir)
 {
     if (readOnly)
     {
@@ -76,7 +76,7 @@ void FileIO::SetPosition(u64 pos, ios_base::seekdir dir)
     // single position, so move both pointers to the same absolute offset;
     // otherwise a read after a write starts at the stale get position.
     u64 target;
-    if (dir == ios_base::beg)
+    if (dir == std::ios_base::beg)
     {
         target = pos;
     }
@@ -117,7 +117,7 @@ void FileIO::Flush()
         fstr->flush();
 }
 
-string FileIO::GetFilePath()
+std::string FileIO::GetFilePath()
 {
     return filePath;
 }
@@ -132,14 +132,14 @@ void FileIO::ReadBytes(u8 *outBuffer, u32 len)
         readNeedsSync = false;
     }
 
-    fstr->read((fstream::char_type*)outBuffer, len);
+    fstr->read((std::fstream::char_type*)outBuffer, len);
     if (fstr->fail())
     {
         // A partial transfer has moved the position and left failbit set; clear
         // it so the stream is usable. The caller must seek again.
         fstr->clear();
         writeNeedsSync = true;
-        throw string("FileIO: Error reading from file.\n");
+        throw std::string("FileIO: Error reading from file.\n");
     }
 
     writeNeedsSync = true;
@@ -148,7 +148,7 @@ void FileIO::ReadBytes(u8 *outBuffer, u32 len)
 void FileIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (readOnly)
-        throw string("FileIO: File was opened read-only.\n");
+        throw std::string("FileIO: File was opened read-only.\n");
 
     // Mirror ReadBytes: a read does not move the put pointer, so resync it.
     if (writeNeedsSync)
@@ -157,14 +157,14 @@ void FileIO::WriteBytes(u8 *buffer, u32 len)
         writeNeedsSync = false;
     }
 
-    fstr->write((fstream::char_type*)buffer, len);
+    fstr->write((std::fstream::char_type*)buffer, len);
     if (fstr->fail())
     {
         // A partial transfer has moved the position and left failbit set; clear
         // it so the stream is usable. The caller must seek again.
         fstr->clear();
         readNeedsSync = true;
-        throw string("FileIO: Error writing to file.\n");
+        throw std::string("FileIO: Error writing to file.\n");
     }
 
     const u64 end = static_cast<u64>(fstr->tellp());

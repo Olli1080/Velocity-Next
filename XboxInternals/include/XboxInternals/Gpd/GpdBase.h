@@ -8,24 +8,19 @@
 
 #include <XboxInternals/Export.h>
 
-using std::shared_ptr;
-using std::string;
-using std::unique_ptr;
-using std::vector;
-
 class XBOXINTERNALS_EXPORT GpdBase
 {
 public:
-    explicit GpdBase(shared_ptr<FileIO> io);
-    explicit GpdBase(FileIO *io) : GpdBase(shared_ptr<FileIO>(io)) {}
-    explicit GpdBase(string gpdPath);
+    explicit GpdBase(std::shared_ptr<FileIO> io);
+    explicit GpdBase(FileIO *io) : GpdBase(std::shared_ptr<FileIO>(io)) {}
+    explicit GpdBase(std::string gpdPath);
 
     virtual ~GpdBase() = default;
-    unique_ptr<Xdbf> xdbf;
+    std::unique_ptr<Xdbf> xdbf;
 
-    vector<ImageEntry> images;
-    vector<StringEntry> strings;
-    vector<SettingEntry> settings;
+    std::vector<ImageEntry> images;
+    std::vector<StringEntry> strings;
+    std::vector<SettingEntry> settings;
 
     // Description: delete the setting entry passed in from the xdbf file
     void DeleteSettingEntry(SettingEntry setting);
@@ -55,11 +50,11 @@ public:
     SettingEntry GetSetting(u64 id);
 
 protected:
-    shared_ptr<FileIO> io;
+    std::shared_ptr<FileIO> io;
 
 private:
     // Description: read the string entry passed in
-    wstring readStringEntry(XdbfEntry entry);
+    std::wstring readStringEntry(XdbfEntry entry);
 
     // Description: read the setting entry passed in
     SettingEntry readSettingEntry(XdbfEntry entry);

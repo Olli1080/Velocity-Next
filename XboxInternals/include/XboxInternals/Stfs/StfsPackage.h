@@ -13,17 +13,12 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::stringstream;
-using std::hex;
-using std::vector;
-
 class StfsIO;
 
 struct StfsFileEntry
 {
     u32 entryIndex = 0;
-    string name;
+    std::string name;
     u8 nameLen = 0;
     u8 flags = 0;
     u32 blocksForFile = 0;
@@ -33,13 +28,13 @@ struct StfsFileEntry
     u32 createdTimeStamp = 0;
     u32 accessTimeStamp = 0;
     u32 fileEntryAddress = 0;
-    vector<u32> blockChain;
+    std::vector<u32> blockChain;
 };
 
 struct StfsFileListing
 {
-    vector<StfsFileEntry> fileEntries;
-    vector<StfsFileListing> folderEntries;
+    std::vector<StfsFileEntry> fileEntries;
+    std::vector<StfsFileListing> folderEntries;
     StfsFileEntry folder;
 };
 
@@ -70,37 +65,37 @@ public:
     StfsPackage(BaseIO *io, u32 flags = 0);
 
     // Description: initialize a stfs package
-    StfsPackage(string packgePath, u32 flags = 0);
+    StfsPackage(std::string packgePath, u32 flags = 0);
 
     // Description: get the file listing of the package, forceUpdate reads from the package regardless
     StfsFileListing GetFileListing(bool forceUpdate = false);
 
     // Description: extract a file to designated file path
-    void ExtractFile(string pathInPackage, string outPath, void(*extractProgress)(void*, u32,
+    void ExtractFile(std::string pathInPackage, std::string outPath, void(*extractProgress)(void*, u32,
             u32) = NULL, void *arg = NULL);
 
     // Description: extract a file (by FileEntry) to a designated file path
-    void ExtractFile(StfsFileEntry *entry, string outPath, void(*extractProgress)(void*, u32,
+    void ExtractFile(StfsFileEntry *entry, std::string outPath, void(*extractProgress)(void*, u32,
             u32) = NULL, void *arg = NULL);
 
     // Description: get the file entry of a file's path, sets nameLen to '0' if not found
-    StfsFileEntry GetFileEntry(string pathInPackage, bool checkFolders = false,
+    StfsFileEntry GetFileEntry(std::string pathInPackage, bool checkFolders = false,
             StfsFileEntry *newEntry = NULL, bool useWildcards = true);
 
     // Description: creates an StfsIO based off of the given path
-    std::unique_ptr<StfsIO> GetStfsIO(string pathInPackage);
+    std::unique_ptr<StfsIO> GetStfsIO(std::string pathInPackage);
 
     // Description: creates an StfsIO based off of the given entry
     std::unique_ptr<StfsIO> GetStfsIO(StfsFileEntry entry);
 
     // Description: get the first 4 bytes of a file
-    u32 GetFileMagic(string pathInPackage);
+    u32 GetFileMagic(std::string pathInPackage);
 
     // Description: get the first 4 bytes of a file
     u32 GetFileMagic(StfsFileEntry entry);
 
     // Description: check if the file exists
-    bool FileExists(string pathInPackage, bool useWildcards = true);
+    bool FileExists(std::string pathInPackage, bool useWildcards = true);
 
     // Description: case-insensitive name match. With useWildcards (the default,
     // mirroring IoIsNameInExpression for lookups) '*' and '?' are patterns;
@@ -130,7 +125,7 @@ public:
     void ReloadHashTable();
 
     // Description: resign the file
-    void Resign(string kvPath);
+    void Resign(std::string kvPath);
 
     // Description: resign the file
     void Resign(u8* kvData, size_t length);
@@ -139,26 +134,26 @@ public:
     void RemoveFile(StfsFileEntry entry);
 
     // Description: remove a file entry from the file listing
-    void RemoveFile(string pathInPackage);
+    void RemoveFile(std::string pathInPackage);
 
     // Description: inject a file into the package
-    StfsFileEntry InjectFile(string path, string pathInPackage, void(*injectProgress)(void*, u32,
+    StfsFileEntry InjectFile(std::string path, std::string pathInPackage, void(*injectProgress)(void*, u32,
             u32) = NULL, void *arg = NULL);
 
     // Description: inject raw data into the package
-    StfsFileEntry InjectData(u8 *data, u32 length, string pathInPackage,
+    StfsFileEntry InjectData(u8 *data, u32 length, std::string pathInPackage,
             void(*injectProgress)(void*, u32, u32) = NULL, void *arg = NULL);
 
     // Description: replace an existing file into the package
-    void ReplaceFile(string path, string pathInPackage, void(*replaceProgress)(void*, u32,
+    void ReplaceFile(std::string path, std::string pathInPackage, void(*replaceProgress)(void*, u32,
             u32) = NULL, void *arg = NULL);
 
     // Description: replace an existing file into the package
-    void ReplaceFile(string path, StfsFileEntry *entry, string pathInPackage,
+    void ReplaceFile(std::string path, StfsFileEntry *entry, std::string pathInPackage,
             void(*replaceProgress)(void*, u32, u32) = NULL, void *arg = NULL);
 
     // Description: rename an existing file in the package
-    void RenameFile(string newName, string pathInPackage);
+    void RenameFile(std::string newName, std::string pathInPackage);
 
     // Description: convert a block into an address in the file
     u32 BlockToAddress(u32 blockNum);
@@ -173,7 +168,7 @@ public:
         void Close();
 
         // Description: creates a folder in the specified directory
-        void CreateFolder(string pathInPackage);
+        void CreateFolder(std::string pathInPackage);
 
         // Description: builds a block chain for the given entry
         void GenerateBlockChain(StfsFileEntry *entry, bool forceRefresh = false);
@@ -189,7 +184,7 @@ private:
         BaseIO *io;
         std::unique_ptr<BaseIO> ownedIO;
         std::unique_ptr<XContentHeader> metaDataOwner;
-    stringstream except;
+    std::stringstream except;
 
     Sex packageSex;
     u32 blockStep[2];
@@ -251,16 +246,16 @@ private:
     void AddToListing(StfsFileListing *fullListing, StfsFileListing *out);
 
     // Description: get the file entry from a file's path
-    void GetFileEntry(vector<string> locationOfFile, StfsFileListing *start, StfsFileEntry *out,
+    void GetFileEntry(std::vector<std::string> locationOfFile, StfsFileListing *start, StfsFileEntry *out,
             StfsFileEntry *newEntry = NULL, bool updateEntry = false, bool checkFolders = false,
             bool useWildcards = true);
 
     // Description: get the raw file listing
-    void GenerateRawFileListing(StfsFileListing *in, vector<StfsFileEntry> *outFiles,
-            vector<StfsFileEntry> *outFolders);
+    void GenerateRawFileListing(StfsFileListing *in, std::vector<StfsFileEntry> *outFiles,
+            std::vector<StfsFileEntry> *outFolders);
 
     // Description: split a string into multiple substrings
-    vector<string> SplitString(string str, string delimeter);
+    std::vector<std::string> SplitString(std::string str, std::string delimeter);
 
     // Description: get the hash address in the parent hash table to the corresponding table
     u32 GetTableHashAddress(u32 index, Level lvl);
@@ -284,8 +279,8 @@ private:
     void SetNextBlock(u32 blockNum, u32 nextBlockNum);
 
     // Description: discard the current file listing and reWrite it
-    void WriteFileListing(bool usePassed = false, vector<StfsFileEntry> *outFis = NULL,
-            vector<StfsFileEntry> *outFos = NULL);
+    void WriteFileListing(bool usePassed = false, std::vector<StfsFileEntry> *outFis = NULL,
+            std::vector<StfsFileEntry> *outFos = NULL);
 
     // Description: Write a file entry at the io's current position
     void WriteFileEntry(StfsFileEntry *entry);
@@ -300,11 +295,11 @@ private:
     Level CalcualateTopLevel();
 
     // Description: get the file listing that matches the directory path
-    void FindDirectoryListing(vector<string> locationOfDirectory, StfsFileListing *start,
+    void FindDirectoryListing(std::vector<std::string> locationOfDirectory, StfsFileListing *start,
             StfsFileListing **out, bool useWildcards = true);
 
     // Description: update the entry at the given path
-    void UpdateEntry(string pathInPackage, StfsFileEntry entry);
+    void UpdateEntry(std::string pathInPackage, StfsFileEntry entry);
 
     // Description: find the cached entry that owns the given file's first block, or null
     StfsFileEntry* FindCachedFileEntry(StfsFileListing *listing, const StfsFileEntry &entry);

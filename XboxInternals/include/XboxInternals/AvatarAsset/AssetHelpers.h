@@ -5,20 +5,18 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-
 class XBOXINTERNALS_EXPORT AssetHelpers
 {
 public:
-    static string AssetSubcategoryToString(AssetSubcategory category);
+    static std::string AssetSubcategoryToString(AssetSubcategory category);
 
-    static string AssetGenderToString(AssetGender gender);
+    static std::string AssetGenderToString(AssetGender gender);
 
-    static string BinaryAssetTypeToString(BinaryAssetType type);
+    static std::string BinaryAssetTypeToString(BinaryAssetType type);
 
-    static string SkeletonVersionToString(SkeletonVersion version);
+    static std::string SkeletonVersionToString(SkeletonVersion version);
 
-    static string BlockIDToString(STRRBBlockId id);
+    static std::string BlockIDToString(STRRBBlockId id);
 };
 
 

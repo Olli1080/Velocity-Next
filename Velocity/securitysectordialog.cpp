@@ -32,7 +32,7 @@ void SecuritySectorDialog::on_btnExtractSecuritySector_clicked()
         drive->ExtractSecurityBlob(savePath.toStdString());
         QMessageBox::information(this, "Success", "Successfully saved the security blob.");
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while extracting the security blob.\n\n" + QString::fromStdString(error));
@@ -51,7 +51,7 @@ void SecuritySectorDialog::on_btnReplaceSecuritySector_clicked()
         drive->ReplaceSecurityBlob(openPath.toStdString());
         QMessageBox::information(this, "Success", "Successfully replaced the security blob.");
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while replacing the security blob.\n\n" + QString::fromStdString(error));

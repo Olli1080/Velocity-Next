@@ -66,8 +66,6 @@
 #include <XboxInternals/Xex/Xuiz.h>
 #include <XboxInternals/IO/DeviceIO.h>
 
-using namespace std;
-
 Q_DECLARE_METATYPE( StfsPackage* )
 
 namespace Ui

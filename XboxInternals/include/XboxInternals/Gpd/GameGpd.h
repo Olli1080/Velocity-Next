@@ -8,18 +8,16 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-
 class XBOXINTERNALS_EXPORT GameGpd : public GpdBase
 {
 public:
-    GameGpd(string gpdPath);
+    GameGpd(std::string gpdPath);
     GameGpd(FileIO *io);
 
     ~GameGpd(void) override = default;
 
     // Description: all of the achievements in this gpd
-    vector<AchievementEntry> achievements;
+    std::vector<AchievementEntry> achievements;
 
     // Description: the name of the game the achievement is for
     StringEntry gameName;
@@ -37,7 +35,7 @@ public:
     void DeleteAchievement(AchievementEntry *entry);
 
     // Description: get the type of an achievement
-    static string GetAchievementType(AchievementEntry *entry);
+    static std::string GetAchievementType(AchievementEntry *entry);
 
     // Decription: retrieves the thumbnail image for the achievement passed in, returns true if found and false if not
     bool GetAchievementThumbnail(AchievementEntry *entry, ImageEntry *out);
@@ -62,7 +60,7 @@ private:
     // Description: read in all of the default stuff to be read in for a game gpd
     void init();
 
-    string filePath;
+    std::string filePath;
 };
 
 

@@ -77,10 +77,10 @@ u64 StfsIO::Length()
 void StfsIO::ReadBytes(u8 *outBuffer, u32 len)
 {
     if (this->entryPosition > Length() || len > Length() - this->entryPosition)
-        throw string("STFS: Cannot read past the end of the file.\n");
+        throw std::string("STFS: Cannot read past the end of the file.\n");
     if (len != 0 && (static_cast<u64>(this->entry.blockChain.size()) << 12) <
             this->entryPosition + len)
-        throw string("STFS: The file's block chain is shorter than its size.\n");
+        throw std::string("STFS: The file's block chain is shorter than its size.\n");
 
     u32 remaining = len;
     while (remaining != 0)
@@ -107,12 +107,12 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
     // A seek before 0 wraps GetPosition(); start + len can then wrap back below
     // Length() and write at a stale offset.
     if (startPosition > UINT32_MAX || len > UINT32_MAX - startPosition)
-        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+        throw std::string("STFS: File size exceeds the 32-bit on-disk limit.\n");
     const u64 endingPosition = startPosition + len;
 
     // A corrupt chain that is shorter than the size must not be extended.
     if (this->entry.blockChain.size() < (Length() + 0xFFF) / 0x1000)
-        throw string("STFS: The file's block chain is shorter than its size.\n");
+        throw std::string("STFS: The file's block chain is shorter than its size.\n");
 
     if (endingPosition > Length())
     {
@@ -160,7 +160,7 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
     }
 
     if ((static_cast<u64>(this->entry.blockChain.size()) << 12) < endingPosition)
-        throw string("STFS: The file's block chain is shorter than its size.\n");
+        throw std::string("STFS: The file's block chain is shorter than its size.\n");
 
     u32 remaining = len;
     while (remaining != 0)
@@ -225,10 +225,10 @@ void StfsIO::Resize(u64 size)
         return;
 
     if (size > UINT32_MAX)
-        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+        throw std::string("STFS: File size exceeds the 32-bit on-disk limit.\n");
 
     if (this->entry.blockChain.size() != (static_cast<u64>(this->entry.fileSize) + 0xFFF) / 0x1000)
-        throw string("STFS: The file's block chain does not match its size.\n");
+        throw std::string("STFS: The file's block chain does not match its size.\n");
 
     const u32 originalBlockCount = static_cast<u32>(
             (static_cast<u64>(this->entry.fileSize) + 0xFFF) / 0x1000);

@@ -162,7 +162,7 @@ void FatxDrive::processBootSector(Partition *part)
     part->drive = this;
 }
 
-void FatxDrive::ExtractSecurityBlob(string path)
+void FatxDrive::ExtractSecurityBlob(std::string path)
 {
     i64 originalPos = io->GetPosition();
 
@@ -417,7 +417,7 @@ void FatxDrive::InjectFile(FatxFileEntry *parent, std::string name, std::string 
 
     // seek to the end of the file
     FileIO inFile(filePath);
-    inFile.SetPosition(0, ios_base::end);
+    inFile.SetPosition(0, std::ios_base::end);
 
     // get the file size
     u64 fileSize = inFile.GetPosition();
@@ -967,7 +967,7 @@ void FatxDrive::loadProfiles()
     GetChildFileEntries(contentRoot);
 }
 
-void FatxDrive::injectRange(vector<u32> &clusters, Range &range)
+void FatxDrive::injectRange(std::vector<u32> &clusters, Range &range)
 {
     // do a binary search to find the position to inject the clusters
     int start = 0, end = clusters.size() - 1, pos = 0;
@@ -983,7 +983,7 @@ void FatxDrive::injectRange(vector<u32> &clusters, Range &range)
     }
 
     // generate the range of clusters to inject
-    vector<u32> sillyRange;
+    std::vector<u32> sillyRange;
     for (u32 i = 0; i < range.len; i++)
         sillyRange.push_back(range.start + i);
 
@@ -1273,7 +1273,7 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
 {
     // make sure the path starts with "Drive:\\"
     if (filePath.size() < 7 || filePath.substr(0, 7) != "Drive:\\")
-        throw string("FATX: Invalid path name.");
+        throw std::string("FATX: Invalid path name.");
 
     // strip off the prefix
     filePath = filePath.substr(7);

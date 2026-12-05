@@ -500,7 +500,7 @@ void MultiProgressDialog::injectFatxFiles()
             prevProgress = 0;
         }
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "",
                 "An error occurred while copying files to the drive.\n\n" + QString::fromStdString(error));

@@ -4,9 +4,6 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
 
-using std::string;
-using std::wstring;
-
 enum PasscodeKeys
 {
     DPAD_Up,
@@ -83,13 +80,13 @@ struct AccountInfo
 {
     u32 reservedFlags;
     u32 liveFlags;
-    wstring gamertag;
+    std::wstring gamertag;
     u64 xuid;
     u32 cachedUserFlags;
     XboxLiveServiceProvider serviceProvider;
     u8 passcode[4];
-    string onlineDomain;
-    string kerberosRealm;
+    std::string onlineDomain;
+    std::string kerberosRealm;
     u8 onlineKey[0x10];
 };
 

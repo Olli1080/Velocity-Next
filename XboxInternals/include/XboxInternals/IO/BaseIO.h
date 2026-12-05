@@ -7,9 +7,6 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::wstring;
-
 enum EndianType
 {
     BigEndian,
@@ -71,9 +68,9 @@ public:
 
     float ReadFloat();
     double ReadDouble();
-    string ReadString(int len = -1, char nullTerminator = 0, bool forceInclude0 = true,
+    std::string ReadString(int len = -1, char nullTerminator = 0, bool forceInclude0 = true,
             int maxLength = 0x7FFFFFFF);
-    wstring ReadWString(int len = -1);
+    std::wstring ReadWString(int len = -1);
 
     // Write functions
     void Write(u8 b);
@@ -82,8 +79,8 @@ public:
     void Write(u64 qw);
     // Writes the low 24 bits of value (3 bytes)
     void WriteInt24(u32 value, EndianType et = Default);
-    void Write(string s, int forceLen = -1, bool nullTerminating = true, u8 nullTerminator = 0);
-    void Write(wstring ws, bool nullTerminating = true);
+    void Write(std::string s, int forceLen = -1, bool nullTerminating = true, u8 nullTerminator = 0);
+    void Write(std::wstring ws, bool nullTerminating = true);
     void Write(u8 *buffer, u32 len);
 
     // flush the io's buffer

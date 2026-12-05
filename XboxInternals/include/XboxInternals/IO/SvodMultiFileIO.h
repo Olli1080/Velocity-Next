@@ -9,14 +9,10 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::wstring;
-using std::vector;
-
 class XBOXINTERNALS_EXPORT SvodMultiFileIO : public BaseIO
 {
 public:
-    SvodMultiFileIO(string fileDirectory);
+    SvodMultiFileIO(std::string fileDirectory);
     virtual ~SvodMultiFileIO();
 
     // seek to a certain address in the file, index of -1 for current file
@@ -52,10 +48,10 @@ private:
     u32 fileIndex;
 
     std::unique_ptr<FileIO> currentIO;
-    vector<string> files;
+    std::vector<std::string> files;
 
     // get all the file names in the directory
-    void loadDirectories(string path);
+    void loadDirectories(std::string path);
 };
 
 #endif // MULTIFILEIO_H

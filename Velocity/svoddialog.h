@@ -63,7 +63,7 @@ private:
     bool disposeSvod;
     QStatusBar *statusBar;
 
-    void loadListing(QTreeWidgetItem *parent, vector<GdfxFileEntry> *files);
+    void loadListing(QTreeWidgetItem *parent, std::vector<GdfxFileEntry> *files);
 
     friend void UpdateProgress(u32 cur, u32 total, void *arg);
 };

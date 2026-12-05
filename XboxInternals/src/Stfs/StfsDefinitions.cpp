@@ -45,34 +45,34 @@ void ReadSvodVolumeDescriptorEx(SvodVolumeDescriptor *descriptor, BaseIO *io)
     io->ReadBytes(descriptor->reserved, 0x05);
 }
 
-XBOXINTERNALS_EXPORT string LicenseTypeToString(LicenseType type)
+XBOXINTERNALS_EXPORT std::string LicenseTypeToString(LicenseType type)
 {
     switch (type)
     {
         case Unused:
-            return string("Unused");
+            return std::string("Unused");
         case Unrestricted:
-            return string("Unrestricted");
+            return std::string("Unrestricted");
         case ConsoleProfileLicense:
-            return string("ConsoleProfileLicense");
+            return std::string("ConsoleProfileLicense");
         case WindowsProfileLicense:
-            return string("WindowsProfileLicense");
+            return std::string("WindowsProfileLicense");
         case ConsoleLicense:
-            return string("ConsoleLicense");
+            return std::string("ConsoleLicense");
         case MediaFlags:
-            return string("MediaFlags");
+            return std::string("MediaFlags");
         case KeyVaultPrivileges:
-            return string("KeyVaultPrivileges");
+            return std::string("KeyVaultPrivileges");
         case HyperVisorFlags:
-            return string("HyperVisorFlags");
+            return std::string("HyperVisorFlags");
         case UserPrivileges:
-            return string("UserPrivileges");
+            return std::string("UserPrivileges");
         default:
-            throw string("STFS: Invalid 'License Type' value.\n");
+            throw std::string("STFS: Invalid 'License Type' value.\n");
     }
 }
 
-XBOXINTERNALS_EXPORT string ByteSizeToString(u64 bytes)
+XBOXINTERNALS_EXPORT std::string ByteSizeToString(u64 bytes)
 {
     u32 B = 1; //byte
     u32 KB = 1024 * B; //kilobyte
@@ -197,11 +197,11 @@ void ReadCertificateEx(Certificate *cert, BaseIO *io, u32 address)
     cert->ownerConsoleType = (ConsoleType)(temp & 3);
     cert->consoleTypeFlags = (ConsoleTypeFlags)(temp & 0xFFFFFFFC);
     if (cert->ownerConsoleType != DevKit && cert->ownerConsoleType != Retail)
-        throw string("STFS: Invalid console type.\n");
+        throw std::string("STFS: Invalid console type.\n");
 
     char tempGenDate[9] = {0};
     io->ReadBytes((u8*)tempGenDate, 8);
-    cert->dateGeneration = string(tempGenDate);
+    cert->dateGeneration = std::string(tempGenDate);
 
     cert->publicExponent = io->ReadDword();
     io->ReadBytes(cert->publicModulus, 0x80);
@@ -227,103 +227,103 @@ void WriteCertificateEx(Certificate *cert, BaseIO *io, u32 address)
     io->Write(cert->signature, 0x80);
 }
 
-XBOXINTERNALS_EXPORT string MagicToString(Magic magic)
+XBOXINTERNALS_EXPORT std::string MagicToString(Magic magic)
 {
     switch (magic)
     {
         case CON:
-            return string("CON ");
+            return std::string("CON ");
         case LIVE:
-            return string("LIVE");
+            return std::string("LIVE");
         case PIRS:
-            return string("PIRS");
+            return std::string("PIRS");
         default:
-            return string("N/A");
+            return std::string("N/A");
     }
 }
 
-XBOXINTERNALS_EXPORT string ConsoleTypeToString(ConsoleType type)
+XBOXINTERNALS_EXPORT std::string ConsoleTypeToString(ConsoleType type)
 {
     switch (type)
     {
         case DevKit:
-            return string("DevKit");
+            return std::string("DevKit");
         case Retail:
-            return string("Retail");
+            return std::string("Retail");
         default:
-            throw string("STFS: Invalid console type.\n");
+            throw std::string("STFS: Invalid console type.\n");
     }
 }
 
-XBOXINTERNALS_EXPORT string ContentTypeToString(ContentType type)
+XBOXINTERNALS_EXPORT std::string ContentTypeToString(ContentType type)
 {
     switch (type)
     {
         case ArcadeGame:
-            return string("Arcade Game");
+            return std::string("Arcade Game");
         case AvatarAssetPack:
-            return string("Avatar Asset Pack");
+            return std::string("Avatar Asset Pack");
         case AvatarItem:
-            return string("AvatarItem");
+            return std::string("AvatarItem");
         case CacheFile:
-            return string("Cache File");
+            return std::string("Cache File");
         case CommunityGame:
-            return string("Community Game");
+            return std::string("Community Game");
         case GameDemo:
-            return string("Game Demo");
+            return std::string("Game Demo");
         case GameOnDemand:
-            return string("Game On Demand");
+            return std::string("Game On Demand");
         case GamerPicture:
-            return string("Gamer Picture");
+            return std::string("Gamer Picture");
         case GamerTitle:
-            return string("Gamer Title");
+            return std::string("Gamer Title");
         case GameTrailer:
-            return string("Game Trailer");
+            return std::string("Game Trailer");
         case GameVideo:
-            return string("Game Video");
+            return std::string("Game Video");
         case InstalledGame:
-            return string("Installed Game");
+            return std::string("Installed Game");
         case Installer:
-            return string("Installer");
+            return std::string("Installer");
         case IPTVPauseBuffer:
-            return string("IPTV Pause Buffer");
+            return std::string("IPTV Pause Buffer");
         case LicenseStore:
-            return string("License Store");
+            return std::string("License Store");
         case MarketPlaceContent:
-            return string("Market Place Content");
+            return std::string("Market Place Content");
         case Movie:
-            return string("Movie");
+            return std::string("Movie");
         case MusicVideo:
-            return string("Music Video");
+            return std::string("Music Video");
         case PodcastVideo:
-            return string("Podcast Video");
+            return std::string("Podcast Video");
         case Profile:
-            return string("Profile");
+            return std::string("Profile");
         case Publisher:
-            return string("Publisher");
+            return std::string("Publisher");
         case SavedGame:
-            return string("Saved Game");
+            return std::string("Saved Game");
         case StorageDownload:
-            return string("Storage Download");
+            return std::string("Storage Download");
         case Theme:
-            return string("Theme");
+            return std::string("Theme");
         case Video:
-            return string("Video");
+            return std::string("Video");
         case ViralVideo:
-            return string("Viral Video");
+            return std::string("Viral Video");
         case XboxDownload:
-            return string("Xbox Download");
+            return std::string("Xbox Download");
         case XboxOriginalGame:
-            return string("Xbox Original Game");
+            return std::string("Xbox Original Game");
         case XboxSavedGame:
-            return string("Xbox Saved Game");
+            return std::string("Xbox Saved Game");
         case Xbox360Title:
-            return string("Xbox360 Title");
+            return std::string("Xbox360 Title");
         case XNA:
-            return string("XNA");
+            return std::string("XNA");
         case ContentTypeUnknown:
         default:
-            return string("Unknown");
+            return std::string("Unknown");
     }
 }
 

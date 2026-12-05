@@ -12,8 +12,6 @@
 #include <iostream>
 #include <vector>
 
-using namespace std;
-
 namespace Ui
 {
 class TransferFlagsDialog;
@@ -47,8 +45,8 @@ private:
     u8 *flags;
     QStatusBar *statusBar;
 
-    vector<Flag> availableFlags;
-    vector<Flag> usedFlags;
+    std::vector<Flag> availableFlags;
+    std::vector<Flag> usedFlags;
 };
 
 #endif // TRANSFERFLAGSDIALOG_H

@@ -1,7 +1,7 @@
 #include <XboxInternals/Gpd/GameGpd.h>
 
 
-GameGpd::GameGpd(string filePath) : GpdBase(filePath), filePath(filePath)
+GameGpd::GameGpd(std::string filePath) : GpdBase(filePath), filePath(filePath)
 {
     init();
     StopWriting();
@@ -24,7 +24,7 @@ AchievementEntry GameGpd::readAchievementEntry(XdbfEntry entry)
 {
     // ensure that the entry passed in is an achievement entry
     if (entry.type != Achievement)
-        throw string("Gpd: Error reading achievement entry. Specified entry isn't an achievement.\n");
+        throw std::string("Gpd: Error reading achievement entry. Specified entry isn't an achievement.\n");
 
     // seek to the beginning of the achievement entry
     io->SetPosition(xdbf->GetRealAddress(entry.addressSpecifier));
@@ -140,7 +140,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thum
 
     // make sure that the image is a PNG
     if (*(u32*)thumbnail != 0x474E5089)
-        throw string("Gpd: Error creating image entry. Image must be a PNG.\n");
+        throw std::string("Gpd: Error creating image entry. Image must be a PNG.\n");
 
     // create a new image entry for the thumbnail
     XdbfEntry imageEntry = xdbf->CreateEntry(Image, entry->imageID, thumbnailLen);
@@ -161,7 +161,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thum
     xdbf->UpdateEntry(&imageEntry);
 }
 
-string GameGpd::GetAchievementType(AchievementEntry *entry)
+std::string GameGpd::GetAchievementType(AchievementEntry *entry)
 {
     return XdbfHelpers::AchievementTypeToString((AchievementFlags)(entry->flags & 7));
 }
@@ -179,7 +179,7 @@ void GameGpd::DeleteAchievement(AchievementEntry *entry)
         }
     }
     if (i == achievements.size())
-        throw string("Gpd: Error deleting achievement. Achievement doesn't exist.\n");
+        throw std::string("Gpd: Error deleting achievement. Achievement doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(entry->entry);

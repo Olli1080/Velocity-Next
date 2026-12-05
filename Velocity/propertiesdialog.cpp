@@ -40,7 +40,7 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
     QString exten;
     if (entry->flags & 2)
         exten = "File folder";
-    else if (index != string::npos)
+    else if (index != std::string::npos)
         exten = QString::fromStdString(entry->name.substr(index)).toLower();
     else
         exten = "File";

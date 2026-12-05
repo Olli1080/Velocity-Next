@@ -7,17 +7,14 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::vector;
-
 class XBOXINTERNALS_EXPORT AvatarAsset
 {
 public:
-    AvatarAsset(string assetPath);
+    AvatarAsset(std::string assetPath);
     AvatarAsset(FileIO *io);
     ~AvatarAsset(void);
 
-    vector<STRBBlock> blocks;
+    std::vector<STRBBlock> blocks;
 
     // Description: retrieve the metadata that describes the asset
     AssetMetadata GetAssetMetadata();

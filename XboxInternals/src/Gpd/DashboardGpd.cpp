@@ -5,7 +5,7 @@
 using std::stringstream;
 
 
-DashboardGpd::DashboardGpd(string gpdPath) : GpdBase(gpdPath)
+DashboardGpd::DashboardGpd(std::string gpdPath) : GpdBase(gpdPath)
 {
     init();
 }
@@ -104,7 +104,7 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
 {
     // ensure that the entry is a title entry
     if (entry.type != Title)
-        throw string("Gpd: Error reading title entry. Specified entry isn't a title.\n");
+        throw std::string("Gpd: Error reading title entry. Specified entry isn't a title.\n");
 
     TitleEntry toReturn;
     toReturn.entry = entry;
@@ -142,12 +142,12 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
     return toReturn;
 }
 
-string DashboardGpd::GetSmallBoxArtURL(TitleEntry *entry)
+std::string DashboardGpd::GetSmallBoxArtURL(TitleEntry *entry)
 {
     return std::format("http://tiles.xbox.com/consoleAssets/{:x}/en-us/smallboxart.jpg", entry->titleID);
 }
 
-string DashboardGpd::GetLargeBoxArtURL(TitleEntry *entry)
+std::string DashboardGpd::GetLargeBoxArtURL(TitleEntry *entry)
 {
     return std::format("http://tiles.xbox.com/consoleAssets/{:x}/en-us/largeboxart.jpg", entry->titleID);
 }
@@ -219,7 +219,7 @@ void DashboardGpd::DeleteTitleEntry(TitleEntry *entry)
     }
 
     if (!found)
-        throw string("Gpd: Error deleting title entry. Title doesn't exist.\n");
+        throw std::string("Gpd: Error deleting title entry. Title doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(toDelete);

@@ -11,17 +11,17 @@
 void StfsPackage::ExtractBlock(u32 blockNum, u8* data, u32 length)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw string("STFS: Reference to illegal block number.\n");
+        throw std::string("STFS: Reference to illegal block number.\n");
 
     if (length > 0x1000)
-        throw string("STFS: length cannot be greater 0x1000.\n");
+        throw std::string("STFS: length cannot be greater 0x1000.\n");
 
     io->SetPosition(BlockToAddress(blockNum));
 
     io->ReadBytes(data, length);
 }
 
-u32 StfsPackage::GetFileMagic(string pathInPackage)
+u32 StfsPackage::GetFileMagic(std::string pathInPackage)
 {
     StfsFileEntry entry = GetFileEntry(pathInPackage);
     return GetFileMagic(entry);
@@ -40,7 +40,7 @@ u32 StfsPackage::GetFileMagic(StfsFileEntry entry)
     return io->ReadDword();
 }
 
-void StfsPackage::ExtractFile(string pathInPackage, string outPath, void (*extractProgress)(void*,
+void StfsPackage::ExtractFile(std::string pathInPackage, std::string outPath, void (*extractProgress)(void*,
     u32, u32), void* arg)
 {
     // get the given path's file entry
@@ -50,7 +50,7 @@ void StfsPackage::ExtractFile(string pathInPackage, string outPath, void (*extra
     ExtractFile(&entry, outPath, extractProgress, arg);
 }
 
-void StfsPackage::ExtractFile(StfsFileEntry* entry, string outPath, void (*extractProgress)(void*,
+void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*extractProgress)(void*,
     u32, u32), void* arg)
 {
     if (!entry)
@@ -273,18 +273,18 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, string outPath, void (*extra
     outFile.Close();
 }
 
-StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
+StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackage,
     void(*injectProgress)(void*, u32, u32), void* arg)
 {
     if (FileExists(pathInPackage, false))
-        throw string("STFS: File already exists in the package.\n");
+        throw std::string("STFS: File already exists in the package.\n");
 
     // split the string and open a io
-    vector<string> split = SplitString(pathInPackage, "\\");
+    std::vector<std::string> split = SplitString(pathInPackage, "\\");
     StfsFileListing* folder = NULL;
 
     int size = split.size();
-    string fileName;
+    std::string fileName;
     if (size > 1)
     {
         // get the name
@@ -294,7 +294,7 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw string("STFS: The given folder could not be found.\n");
+            throw std::string("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -303,11 +303,11 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     }
 
     if (SiblingExists(*folder, fileName))
-        throw string("STFS: A file or folder with that name already exists.\n");
+        throw std::string("STFS: A file or folder with that name already exists.\n");
 
     FileIO fileIn(path);
 
-    fileIn.SetPosition(0, ios_base::end);
+    fileIn.SetPosition(0, std::ios_base::end);
     u32 fileSize = fileIn.GetPosition();
     fileIn.SetPosition(0);
 
@@ -316,7 +316,7 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     entry.name = fileName;
 
     if (fileName.length() > 0x28)
-        throw string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     entry.fileSize = fileSize;
     entry.flags = ConsecutiveBlocks;
@@ -407,18 +407,18 @@ StfsFileEntry StfsPackage::InjectFile(string path, string pathInPackage,
     return GetFileEntry(pathInPackage, false, NULL, false);
 }
 
-StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage,
+StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPackage,
     void (*injectProgress)(void*, u32, u32), void* arg)
 {
     if (FileExists(pathInPackage, false))
-        throw string("STFS: File already exists in the package.\n");
+        throw std::string("STFS: File already exists in the package.\n");
 
     // split the string and open a io
-    vector<string> split = SplitString(pathInPackage, "\\");
+    std::vector<std::string> split = SplitString(pathInPackage, "\\");
     StfsFileListing* folder = NULL;
 
     int size = split.size();
-    string fileName;
+    std::string fileName;
     if (size > 1)
     {
         // get the name
@@ -428,7 +428,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw string("STFS: The given folder could not be found.\n");
+            throw std::string("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -437,7 +437,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage
     }
 
     if (SiblingExists(*folder, fileName))
-        throw string("STFS: A file or folder with that name already exists.\n");
+        throw std::string("STFS: A file or folder with that name already exists.\n");
 
     u32 fileSize = length;
 
@@ -524,16 +524,16 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, string pathInPackage
     return GetFileEntry(pathInPackage, false, NULL, false);
 }
 
-void StfsPackage::ReplaceFile(string path, StfsFileEntry* entry, string pathInPackage,
+void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::string pathInPackage,
     void (*replaceProgress)(void*, u32, u32), void* arg)
 {
     if (entry->nameLen == 0)
-        throw string("STFS: File doesn't exists in the package.\n");
+        throw std::string("STFS: File doesn't exists in the package.\n");
 
     FileIO fileIn(path);
 
     if (fileIn.Length() > UINT32_MAX)
-        throw string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+        throw std::string("STFS: File size exceeds the 32-bit on-disk limit.\n");
     const u32 fileSize = static_cast<u32>(fileIn.Length());
 
     // The blocks the old entry owns, in chain order. GenerateBlockChain stops on
@@ -615,7 +615,7 @@ void StfsPackage::ReplaceFile(string path, StfsFileEntry* entry, string pathInPa
     ClearCachedBlockChains();
 }
 
-void StfsPackage::ReplaceFile(string path, string pathInPackage, void (*replaceProgress)(void*,
+void StfsPackage::ReplaceFile(std::string path, std::string pathInPackage, void (*replaceProgress)(void*,
     u32, u32), void* arg)
 {
     StfsFileEntry entry = GetFileEntry(pathInPackage, false, NULL, false);

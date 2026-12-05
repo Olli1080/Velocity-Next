@@ -125,7 +125,7 @@ void ProfileCreatorWizard::onFinished(int status)
             if(dashGpdPath != "")
                 QFile::copy(dashGpdPath, dashGpdTempPath);
             else
-                throw string("FFFE07D1.gpd was not found.");
+                throw std::string("FFFE07D1.gpd was not found.");
         }
         else
         {
@@ -136,7 +136,7 @@ void ProfileCreatorWizard::onFinished(int status)
         DashboardGpd dashGpd(dashGpdTempPath.toStdString());
 
         // change the gamerpicture key
-        wstring picKey = L"fffe07d10002000" + QString::number(
+        std::wstring picKey = L"fffe07d10002000" + QString::number(
                     ui->listWidget->currentIndex().row()).toStdWString() + L"0001000" + QString::number(
                     ui->listWidget->currentIndex().row()).toStdWString();
         dashGpd.gamerPictureKey.str = picKey;
@@ -198,7 +198,7 @@ void ProfileCreatorWizard::onFinished(int status)
 
         statusBar->showMessage("Created profile successfully", 3000);
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while creating the profile.\n\n" + QString::fromStdString(error));

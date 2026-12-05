@@ -66,7 +66,7 @@ SvodDialog::~SvodDialog()
     delete ui;
 }
 
-void SvodDialog::loadListing(QTreeWidgetItem *parent, vector<GdfxFileEntry> *files)
+void SvodDialog::loadListing(QTreeWidgetItem *parent, std::vector<GdfxFileEntry> *files)
 {
     u32 addr, index;
 
@@ -199,7 +199,7 @@ void SvodDialog::on_pushButton_3_clicked()
         svod->Rehash(UpdateProgress, this);
         QMessageBox::information(this, "Success", "Successfully rehashed the system.");
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while rehashing the system.\n\n" + QString::fromStdString(error));
@@ -270,7 +270,7 @@ void SvodDialog::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, [[maybe_
                 }
             }
         }
-        catch (string error)
+        catch (std::string error)
         {
             QMessageBox::critical(this, "Error",
                     "An error occurred while editing the STFS package.\n\n" + QString::fromStdString(error));
@@ -292,7 +292,7 @@ void SvodDialog::on_btnResign_clicked()
     try
     {
         FileIO kvIO(kvPath.toStdString());
-        kvIO.SetPosition(0, ios_base::end);
+        kvIO.SetPosition(0, std::ios_base::end);
 
         const u64 kvSize = kvIO.GetPosition();
         u32 adder;
@@ -300,9 +300,9 @@ void SvodDialog::on_btnResign_clicked()
         {
             adder = XContentHeader::KeyvaultOffsetShift(kvSize);
         }
-        catch (const string &)
+        catch (const std::string &)
         {
-            throw string("The selected file is not a keyvault "
+            throw std::string("The selected file is not a keyvault "
                          "(expected 0x4000 or 0x3FF0 bytes).\n");
         }
 
@@ -311,7 +311,7 @@ void SvodDialog::on_btnResign_clicked()
         kvIO.ReadBytes(consoleID, 5);
         kvIO.Close();
     }
-    catch (const string &error)
+    catch (const std::string &error)
     {
         QMessageBox::critical(this, "Invalid KeyVault", QString::fromStdString(error));
         return;
@@ -338,7 +338,7 @@ void SvodDialog::on_btnResign_clicked()
         svod->Resign(kvPath.toStdString());
         QMessageBox::information(this, "Success", "Successfuly resigned the system.");
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while resigning the system.\n\n" + QString::fromStdString(error));

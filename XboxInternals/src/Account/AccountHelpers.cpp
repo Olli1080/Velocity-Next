@@ -3,81 +3,81 @@
 
 #include <cstring>
 
-string AccountHelpers::CountryToString(XboxLiveCountry country)
+std::string AccountHelpers::CountryToString(XboxLiveCountry country)
 {
     return XdbfHelpers::RegionIDtoString(country);
 }
 
-string AccountHelpers::SubscriptionTierToString(SubscriptionTier tier)
+std::string AccountHelpers::SubscriptionTierToString(SubscriptionTier tier)
 {
     switch (tier)
     {
         case NoSubscription:
-            return string("No Subscription");
+            return std::string("No Subscription");
         case Silver:
-            return string("Silver");
+            return std::string("Silver");
         case Gold:
-            return string("Gold");
+            return std::string("Gold");
         case FamilyGold:
-            return string("Family Gold");
+            return std::string("Family Gold");
         default:
-            throw string("Account: Invalid 'Subscription Tier' value.\n");
+            throw std::string("Account: Invalid 'Subscription Tier' value.\n");
     }
 }
 
-string AccountHelpers::XboxLiveServiceProviderToString(XboxLiveServiceProvider provider)
+std::string AccountHelpers::XboxLiveServiceProviderToString(XboxLiveServiceProvider provider)
 {
     switch (provider)
     {
         case LiveDisabled:
-            return string("Live Disabled");
+            return std::string("Live Disabled");
         case ProductionNet:
-            return string("ProductionNet");
+            return std::string("ProductionNet");
         case PartnerNet:
-            return string("PartnerNet");
+            return std::string("PartnerNet");
         default:
             // a four-character code, stored big-endian
             char temp[5] = {0};
             const u32 code = ByteOrder::Swap(static_cast<u32>(provider));
             memcpy(temp, &code, 4);
-            return string(temp);
+            return std::string(temp);
     }
 }
 
-string AccountHelpers::ConsoleLanguageToString(ConsoleLanguage language)
+std::string AccountHelpers::ConsoleLanguageToString(ConsoleLanguage language)
 {
     switch (language)
     {
         case NoLanguage:
-            return string("No Language");
+            return std::string("No Language");
         case English:
-            return string("English");
+            return std::string("English");
         case Japanese:
-            return string("Japanese");
+            return std::string("Japanese");
         case German:
-            return string("German");
+            return std::string("German");
         case French:
-            return string("French");
+            return std::string("French");
         case Spanish:
-            return string("Spanish");
+            return std::string("Spanish");
         case Italian:
-            return string("Italian");
+            return std::string("Italian");
         case Korean:
-            return string("Korean");
+            return std::string("Korean");
         case TChinese:
-            return string("TChinese");
+            return std::string("TChinese");
         case Portuguese:
-            return string("Portuguese");
+            return std::string("Portuguese");
         case SChinese:
-            return string("SChinese");
+            return std::string("SChinese");
         case Polish:
-            return string("Polish");
+            return std::string("Polish");
         case Russian:
-            return string("Russian");
+            return std::string("Russian");
         case Norwegian:
-            return string("Norwegian");
+            return std::string("Norwegian");
         default:
-            return string("Unknown Language");
+            return std::string("Unknown Language");
     }
 }
 

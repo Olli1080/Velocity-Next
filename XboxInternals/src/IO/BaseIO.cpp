@@ -114,7 +114,7 @@ u64 BaseIO::ReadMultiByte(size_t size)
         case 8:
             return ReadUInt64();
         default:
-            throw string("BaseIO: Invalid multi-byte size.\n");
+            throw std::string("BaseIO: Invalid multi-byte size.\n");
     }
 }
 
@@ -130,9 +130,9 @@ double BaseIO::ReadDouble()
     return std::bit_cast<double>(ReadUInt64());
 }
 
-string BaseIO::ReadString(int len, char nullTerminator, bool forceInclude0, int maxLength)
+std::string BaseIO::ReadString(int len, char nullTerminator, bool forceInclude0, int maxLength)
 {
-    string toReturn;
+    std::string toReturn;
 
     // assume it's null terminating
     if (len == -1)
@@ -157,9 +157,9 @@ string BaseIO::ReadString(int len, char nullTerminator, bool forceInclude0, int 
     return toReturn;
 }
 
-wstring BaseIO::ReadWString(int len)
+std::wstring BaseIO::ReadWString(int len)
 {
-    wstring toReturn;
+    std::wstring toReturn;
 
     // assume it's null terminating
     if (len == -1)
@@ -226,7 +226,7 @@ void BaseIO::Write(u64 qw)
     WriteBytes(reinterpret_cast<u8*>(&qw), 8);
 }
 
-void BaseIO::Write(string s, int forceLen, bool nullTerminating, u8 nullTerminator)
+void BaseIO::Write(std::string s, int forceLen, bool nullTerminating, u8 nullTerminator)
 {
     WriteBytes((u8*)s.c_str(), s.length() + nullTerminating);
 
@@ -239,7 +239,7 @@ void BaseIO::Write(string s, int forceLen, bool nullTerminating, u8 nullTerminat
     }
 }
 
-void BaseIO::Write(wstring ws, bool nullTerminating)
+void BaseIO::Write(std::wstring ws, bool nullTerminating)
 {
     for (wchar_t c : ws)
     {

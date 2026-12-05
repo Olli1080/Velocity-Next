@@ -3,13 +3,13 @@
 #include <bit>
 
 
-GpdBase::GpdBase(shared_ptr<FileIO> io) : io(std::move(io))
+GpdBase::GpdBase(std::shared_ptr<FileIO> io) : io(std::move(io))
 {
     xdbf = std::make_unique<Xdbf>(this->io);
     init();
 }
 
-GpdBase::GpdBase(string path) : GpdBase(std::make_shared<FileIO>(path))
+GpdBase::GpdBase(std::string path) : GpdBase(std::make_shared<FileIO>(path))
 {
 }
 
@@ -56,11 +56,11 @@ void GpdBase::init()
     }
 }
 
-wstring GpdBase::readStringEntry(XdbfEntry entry)
+std::wstring GpdBase::readStringEntry(XdbfEntry entry)
 {
     // ensure that the entry is a string entry
     if (entry.type != String)
-        throw string("Xdbf: Error reading string entry. Specified entry isn't a string.\n");
+        throw std::string("Xdbf: Error reading string entry. Specified entry isn't a string.\n");
 
     // seek to the entry's position
     io->SetPosition(xdbf->GetRealAddress(entry.addressSpecifier));
@@ -73,7 +73,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
 {
     // ensure the entry is a setting entry
     if (entry.type != Setting)
-        throw string("Xdbf: Error reading setting entry. The entry specified isn't a setting.\n");
+        throw std::string("Xdbf: Error reading setting entry. The entry specified isn't a setting.\n");
 
     SettingEntry toReturn;
     toReturn.entry = entry;
@@ -85,7 +85,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
     // read the setting entry type
     toReturn.type = io->ReadEnum<SettingEntryType>(1);
     if (toReturn.type == SettingEntryTypeUnknown)
-        throw string("Xdbf: Error reading setting entry. Invalid setting entry type.\n");
+        throw std::string("Xdbf: Error reading setting entry. Invalid setting entry type.\n");
 
     // skip past the nonsense
     io->SetPosition(entryAddr + 0x10);
@@ -153,7 +153,7 @@ void GpdBase::DeleteSettingEntry(SettingEntry setting)
         }
     }
     if (!found)
-        throw string("Gpd: Error deleting setting entry. Setting doesn't exist.\n");
+        throw std::string("Gpd: Error deleting setting entry. Setting doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(setting.entry);
@@ -173,7 +173,7 @@ void GpdBase::DeleteImageEntry(ImageEntry image)
         }
     }
     if (!found)
-        throw string("Gpd: Error deleting image entry. Image doesn't exist.\n");
+        throw std::string("Gpd: Error deleting image entry. Image doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(image.entry);
@@ -201,7 +201,7 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
             entryLen = 0x18 + static_cast<u32>(setting->binaryData.size());
             break;
         default:
-            throw string("Gpd: Error creating setting entry. Invalid setting entry type.\n");
+            throw std::string("Gpd: Error creating setting entry. Invalid setting entry type.\n");
     }
 
     // create the xdbf entry

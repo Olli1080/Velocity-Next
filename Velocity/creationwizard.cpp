@@ -197,7 +197,7 @@ void CreationWizard::onFinished(int status)
             QtHelpers::ResignWithKV(package.metaData->certificate.ownerConsoleType, this,
                     [&package](const std::string &kv) { package.Resign(kv); });
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while creating the package.\n\n" + QString::fromStdString(error));

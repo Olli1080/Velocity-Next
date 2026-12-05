@@ -26,7 +26,7 @@ XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bo
             SLOT(showContextMenu(QPoint)));
 }
 
-void XdbfDialog::addEntriesToTable(vector<XdbfEntry> entries, QString type)
+void XdbfDialog::addEntriesToTable(std::vector<XdbfEntry> entries, QString type)
 {
     for (u32 i = 0; i < entries.size(); i++)
     {
@@ -139,7 +139,7 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             statusBar->showMessage("Selected entries extracted successfully", 3000);
         }
-        catch (string error)
+        catch (std::string error)
         {
             QMessageBox::critical(this, "Error",
                     "An error occurred while extracting.\n\n" + QString::fromStdString(error));
@@ -183,7 +183,7 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             // open the file and get the length
             FileIO io(entryPath.toStdString());
-            io.SetPosition(0, ios_base::end);
+            io.SetPosition(0, std::ios_base::end);
             u32 fileLen = io.GetPosition();
 
             // allocate enough memory for the buffer
@@ -222,7 +222,7 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             statusBar->showMessage("Entry replaced successfully", 3000);
         }
-        catch (string error)
+        catch (std::string error)
         {
             QMessageBox::critical(this, "Error",
                     "An error occurred while replacing.\n\n" + QString::fromStdString(error));

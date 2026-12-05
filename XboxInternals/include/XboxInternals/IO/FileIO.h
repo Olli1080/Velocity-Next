@@ -8,17 +8,11 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
-using std::string;
-using std::wstring;
-using std::fstream;
-using std::streampos;
-using std::ios_base;
-
 class XBOXINTERNALS_EXPORT FileIO : public BaseIO
 {
 public:
-    FileIO(string path, bool truncate = false);
-    void SetPosition(u64 pos, ios_base::seekdir dir = ios_base::beg);
+    FileIO(std::string path, bool truncate = false);
+    void SetPosition(u64 pos, std::ios_base::seekdir dir = std::ios_base::beg);
     u64 GetPosition();
     u64 Length();
 
@@ -28,7 +22,7 @@ public:
     void Close();
     void Flush();
 
-    string GetFilePath();
+    std::string GetFilePath();
 
     virtual ~FileIO();
 private:
@@ -40,8 +34,8 @@ private:
     bool readNeedsSync = false;
     bool writeNeedsSync = false;
     void ReadBytesWithChecks(void *buffer, i32 size);
-    std::unique_ptr<fstream> fstr;
-    const string filePath;
+    std::unique_ptr<std::fstream> fstr;
+    const std::string filePath;
 };
 
 

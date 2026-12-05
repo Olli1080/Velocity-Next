@@ -58,7 +58,7 @@ private:
     bool *modified;
     QStatusBar *statusBar;
 
-    void addEntriesToTable(vector<XdbfEntry> entries, QString type);
+    void addEntriesToTable(std::vector<XdbfEntry> entries, QString type);
 
     std::optional<Entry> indexToEntry(u32 index);
 

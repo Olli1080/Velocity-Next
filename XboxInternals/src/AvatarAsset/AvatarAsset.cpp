@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-AvatarAsset::AvatarAsset(string assetPath)
+AvatarAsset::AvatarAsset(std::string assetPath)
 {
     metadata.gender = (AssetGender)0;
     customColors.count = 0;
@@ -31,7 +31,7 @@ void AvatarAsset::readHeader()
     // read in the magic to verify the file
     header.magic = io->ReadDword();
     if (header.magic != 0x53545242)
-        throw string("STRB: Invalid magic.\n");
+        throw std::string("STRB: Invalid magic.\n");
 
     // read in the rest of the header
     header.blockAlignmentStored = (bool)io->ReadByte();
@@ -55,7 +55,7 @@ void AvatarAsset::readHeader()
 void AvatarAsset::readBlocks()
 {
     u32 prevAddress = header.blockStartAddress, prevDataLen = 0;
-    io->SetPosition(0, ios_base::end);
+    io->SetPosition(0, std::ios_base::end);
     u32 fileSize = io->GetPosition();
 
     for (;;)
@@ -87,7 +87,7 @@ void AvatarAsset::readBlocks()
 
         // check the values read in
         if (block.dataLength < 0 || block.fieldSize == 0 || (block.dataLength % block.fieldSize) != 0)
-            throw string("STRB: Invalid block header value(s).\n");
+            throw std::string("STRB: Invalid block header value(s).\n");
 
         prevAddress = curBlockAddress + header.blockHeaderSize;
         block.dataAddress = prevAddress;
@@ -226,7 +226,7 @@ void AvatarAsset::readAnimationInfo(u32 pos)
 u32 AvatarAsset::roundUpToBlockAlignment(u32 valueToRound)
 {
     if (((header.blockAlignment & (header.blockAlignment - 1)) != 0) || (header.blockAlignment == 0))
-        throw string("STRB: Error when rounding.\n");
+        throw std::string("STRB: Error when rounding.\n");
     int blockAlignment = header.blockAlignment;
     return (((valueToRound + blockAlignment) - 1) & ~(blockAlignment - 1));
 }
@@ -234,7 +234,7 @@ u32 AvatarAsset::roundUpToBlockAlignment(u32 valueToRound)
 ColorTable AvatarAsset::GetCustomColorTable()
 {
     if (customColors.entries.empty())
-        throw string("Asset: No color table found for asset.\n");
+        throw std::string("Asset: No color table found for asset.\n");
 
     return customColors;
 }
@@ -242,7 +242,7 @@ ColorTable AvatarAsset::GetCustomColorTable()
 struct Animation AvatarAsset::GetAnimation()
 {
     if (animation.frameCount == 0)
-        throw string("Asset: No animation found for asset.\n");
+        throw std::string("Asset: No animation found for asset.\n");
 
     return animation;
 }
@@ -251,7 +251,7 @@ AssetMetadata AvatarAsset::GetAssetMetadata()
 {
     // if the metadata doesn't exist then we need to throw an error
     if (metadata.gender == 0)
-        throw string("Asset: No metadata available for asset.\n");
+        throw std::string("Asset: No metadata available for asset.\n");
 
     return metadata;
 }

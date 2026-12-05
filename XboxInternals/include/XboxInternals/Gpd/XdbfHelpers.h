@@ -7,15 +7,13 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-
 class XBOXINTERNALS_EXPORT XdbfHelpers
 {
 public:
 
-    static string EntryTypeToString(EntryType type);
+    static std::string EntryTypeToString(EntryType type);
 
-    static string SettingEntryTypeToString(SettingEntryType type);
+    static std::string SettingEntryTypeToString(SettingEntryType type);
 
     static bool CompareEntries(XdbfEntry a, XdbfEntry b);
 
@@ -27,17 +25,17 @@ public:
 
     static FileTime TimeTtoFILETIME(time_t time, unsigned int milliseconds);
 
-    static string AchievementTypeToString(AchievementFlags type);
+    static std::string AchievementTypeToString(AchievementFlags type);
 
-    static string RegionIDtoString(XboxLiveCountry id);
+    static std::string RegionIDtoString(XboxLiveCountry id);
 
-    static string AssetSubcategoryToString(AssetSubcategory category);
+    static std::string AssetSubcategoryToString(AssetSubcategory category);
 
-    static string AssetGenderToString(AssetGender gender);
+    static std::string AssetGenderToString(AssetGender gender);
 
-    static string IDtoString(u64 id);
+    static std::string IDtoString(u64 id);
 
-    static string GetAchievementState(AchievementEntry *entry);
+    static std::string GetAchievementState(AchievementEntry *entry);
 };
 
 

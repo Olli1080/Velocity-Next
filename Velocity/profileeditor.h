@@ -40,8 +40,6 @@
 
 #include <memory>
 
-using namespace std;
-
 namespace Ui
 {
 class ProfileEditor;

@@ -805,11 +805,11 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
                     [client, handle](u64 offset, u8 *data, u32 length) {
                 const QByteArray chunk = client->readAt(handle, offset, length);
                 if (static_cast<u32>(chunk.size()) != length)
-                    throw string("helper: short read while streaming video");
+                    throw std::string("helper: short read while streaming video");
                 std::memcpy(data, chunk.constData(), length);
             });
             if (!stream->open(QIODevice::ReadOnly))
-                throw string("Could not open the video stream.");
+                throw std::string("Could not open the video stream.");
             return stream;
         };
     }

@@ -124,7 +124,7 @@ void ThemeCreationWizard::onFinished(int status)
 
         statusBar->showMessage("Theme created successfully", 3000);
     }
-    catch (string error)
+    catch (std::string error)
     {
         QMessageBox::critical(this, "Error",
                 "An error occurred while creating the theme.\n\n" + QString::fromStdString(error));

@@ -9,7 +9,7 @@ void GdfxReadHeader(BaseIO *io, GdfxHeader *header)
     // verify the magic
     io->ReadBytes((u8*)header->magic, 0x14);
     if (memcmp(header->magic, "MICROSOFT*XBOX*MEDIA", 0x14) != 0)
-        throw string("GDFX: Invalid header magic\n");
+        throw std::string("GDFX: Invalid header magic\n");
 
     // read the rest of the header
     header->rootSector = io->ReadDword();

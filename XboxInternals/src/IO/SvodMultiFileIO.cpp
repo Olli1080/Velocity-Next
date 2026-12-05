@@ -5,14 +5,14 @@
 
 using namespace std;
 
-SvodMultiFileIO::SvodMultiFileIO(string fileDirectory) :
+SvodMultiFileIO::SvodMultiFileIO(std::string fileDirectory) :
     BaseIO(), addressInFile(0), fileIndex(0)
 {
     loadDirectories(fileDirectory);
 
     // make sure that there is atleast one file in the directory
     if (files.size() == 0)
-        throw string("MultiFileIO: Directory is empty\n");
+        throw std::string("MultiFileIO: Directory is empty\n");
 
     // open an IO on the first file at position 0
     currentIO = std::make_unique<FileIO>(files.at(0));
@@ -24,7 +24,7 @@ SvodMultiFileIO::~SvodMultiFileIO()
         currentIO->Close();
 }
 
-void SvodMultiFileIO::loadDirectories(string path)
+void SvodMultiFileIO::loadDirectories(std::string path)
 {
     files.clear();
     
@@ -33,7 +33,7 @@ void SvodMultiFileIO::loadDirectories(string path)
     
     if (!std::filesystem::exists(dirPath) || !std::filesystem::is_directory(dirPath))
     {
-        throw string("MultiFileIO: Error opening directory\n");
+        throw std::string("MultiFileIO: Error opening directory\n");
     }
     
     try
@@ -48,7 +48,7 @@ void SvodMultiFileIO::loadDirectories(string path)
     }
     catch (const std::filesystem::filesystem_error& e)
     {
-        throw string("MultiFileIO: Error reading directory - ") + e.what();
+        throw std::string("MultiFileIO: Error reading directory - ") + e.what();
     }
 }
 
@@ -58,7 +58,7 @@ void SvodMultiFileIO::SetPosition(u32 addressInFile, u32 fileIndex)
     if (fileIndex == (u32)-1 || fileIndex == this->fileIndex)
     {
         if (addressInFile >= CurrentFileLength())
-            throw string("MultiFileIO: Cannot seek beyond the end of the file\n");
+            throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
 
         currentIO->SetPosition(addressInFile);
 
@@ -67,14 +67,14 @@ void SvodMultiFileIO::SetPosition(u32 addressInFile, u32 fileIndex)
     else
     {
         if (fileIndex >= files.size())
-            throw string("MultiFileIO: Specified file index is out of range\n");
+            throw std::string("MultiFileIO: Specified file index is out of range\n");
 
         // open a new IO on the file
     currentIO->Close();
     currentIO = std::make_unique<FileIO>(files.at(fileIndex));
 
         if (addressInFile >= CurrentFileLength())
-            throw string("MultiFileIO: Cannot seek beyond the end of the file\n");
+            throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
 
         this->addressInFile = addressInFile;
         this->fileIndex = fileIndex;
@@ -89,7 +89,7 @@ void SvodMultiFileIO::GetPosition(u32 *addressInFile, u32 *fileIndex)
 
 u32 SvodMultiFileIO::CurrentFileLength()
 {
-    currentIO->SetPosition(0, ios_base::end);
+    currentIO->SetPosition(0, std::ios_base::end);
     u32 fileLen = currentIO->GetPosition();
     currentIO->SetPosition(addressInFile);
 
@@ -150,14 +150,14 @@ u32 SvodMultiFileIO::FileCount()
     return files.size();
 }
 
-void SvodMultiFileIO::SetPosition([[maybe_unused]] u64 position, [[maybe_unused]] ios_base::seekdir dir)
+void SvodMultiFileIO::SetPosition([[maybe_unused]] u64 position, [[maybe_unused]] std::ios_base::seekdir dir)
 {
-    throw string("MultiFileIO: Unused function has been called.\n");
+    throw std::string("MultiFileIO: Unused function has been called.\n");
 }
 
 u64 SvodMultiFileIO::GetPosition()
 {
-    throw string("MultiFileIO: Unused function has been called.\n");
+    throw std::string("MultiFileIO: Unused function has been called.\n");
 }
 
 void SvodMultiFileIO::Flush()

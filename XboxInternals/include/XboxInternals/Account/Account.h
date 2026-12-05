@@ -14,9 +14,6 @@
 
 #include <XboxInternals/Export.h>
 
-using std::string;
-using std::wstring;
-
 class XBOXINTERNALS_EXPORT Account
 {
 public:
@@ -63,7 +60,7 @@ public:
     ConsoleLanguage GetLanguage();
 
     // Description: get the player's gamertag
-    wstring GetGamertag();
+    std::wstring GetGamertag();
 
     // Description: get the player's XUID
     u64 GetXUID();
@@ -75,10 +72,10 @@ public:
     void GetPasscode(u8 *passcode);
 
     // Description: get the onlne domain for XboxLIVE
-    string GetOnlineDomain();
+    std::string GetOnlineDomain();
 
     // Description: get the kerberos realm for XboxLIVE
-    string GetKerberosRealm();
+    std::string GetKerberosRealm();
 
     // Description: get the online key for the player
     void GetOnlineKey(u8 *outKey);
