@@ -183,19 +183,20 @@ TEST(PackagePresenter, ConPackagesNeedAKeyVault)
     EXPECT_TRUE(f.prompt.warnings[0].startsWith("No KeyVault: "));
     EXPECT_EQ(f.prompt.statuses, QStringList({"Rehashed, not resigned"}));
 
-    // the IDs and the rehash are written even so
-    f.test.reopen();
-    EXPECT_EQ(f.test.package().metaData->profileID[0], 0xE0);
-    EXPECT_EQ(f.test.package().metaData->deviceID[19], 0xCC);
-
     // not a keyvault
     const auto keyVault = f.test.directory() / "kv.bin";
     std::ofstream(keyVault, std::ios::binary) << "not a keyvault";
     f.view.keyVault = QString::fromStdString(keyVault.string());
-    EXPECT_FALSE(f.presenter.rehash(QString(16, '0'), QString(40, '0')));
+    EXPECT_FALSE(f.presenter.rehash("E000000000000000", QString(38, '0') + "CC"));
     ASSERT_EQ(f.prompt.errors.size(), 1);
     EXPECT_TRUE(f.prompt.errors[0].startsWith("Resign Failed: The package could not be resigned."));
     EXPECT_TRUE(f.prompt.information.isEmpty());
+
+    // the IDs and the rehash are written even so; reopening leaves the
+    // presenter with a closed package, so it comes last
+    f.test.reopen();
+    EXPECT_EQ(f.test.package().metaData->profileID[0], 0xE0);
+    EXPECT_EQ(f.test.package().metaData->deviceID[19], 0xCC);
 }
 
 TEST(PackagePresenter, RemovesFiles)

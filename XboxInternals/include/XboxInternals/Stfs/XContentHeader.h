@@ -141,7 +141,7 @@ public:
     FileSystem fileSystem;
 
     // only in PEC, and im not sure exactly what this byte is but it needs to always be set to 1
-    bool enabled;
+    bool enabled = false;   // not read for a package that is being created
 
     // metadata v1
     u32 dataFileCount;

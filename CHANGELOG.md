@@ -48,6 +48,12 @@
   `std::filesystem::temp_directory_path()`. `_tempnam` and the clock reading
   used before are only unique within one process, so two programs (or two
   test processes under `ctest -j`) could read each other's Account.
+- The Sanitizers job passes again. `XContentHeader::enabled` was
+  uninitialised in a package being created and written out as whatever byte
+  was in memory; it starts as false now. `AssetSubcategory` is based on `u32`,
+  so the 0xFFFFFFFF the dashboard writes for unlocked avatar awards is a valid
+  value instead of undefined behaviour. A package viewer test used its
+  presenter after closing the package under it.
 
 ### 🗜️ Archive viewer
 

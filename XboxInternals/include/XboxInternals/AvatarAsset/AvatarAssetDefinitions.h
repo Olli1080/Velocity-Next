@@ -4,7 +4,10 @@
 #include <XboxInternals/EnumTraits.h>
 #include <vector>
 
-enum AssetSubcategory
+// Fixed to u32: award entries hold values outside the list (the dashboard
+// writes 0xFFFFFFFF for unlocked awards), which an enum without a fixed
+// underlying type can't represent.
+enum AssetSubcategory : u32
 {
     AssetSubcategoryUnknown = 0,
     CarryableCarryable = 0x44c,
