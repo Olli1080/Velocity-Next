@@ -89,17 +89,19 @@ struct XdbfEntryGroup
     SyncList syncs;
 };
 
+// The values are the type byte stored in a setting entry, so they must stay
+// 0 to 7; the sentinel goes last, or it would shift them.
 enum SettingEntryType
 {
-    SettingEntryTypeUnknown = 0xFF,
-    Context,
+    Context = 0,
     Int32,
     Int64,
     Double,
     UnicodeString,
     Float,
     Binary,
-    TimeStamp
+    TimeStamp,
+    SettingEntryTypeUnknown = 0xFF
 };
 
 template <>

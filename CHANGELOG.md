@@ -58,6 +58,14 @@
   of shifted, and `RAND_MAX` is `0x7FFF` on Windows) and the same ID for two
   profiles created within the same second.
 
+### 🗃️ GPD
+
+- Settings are read again. Since v0.3.2 every setting in a GPD (gamerscore,
+  name, motto, bio, region, ...) was read with an unknown type and without its
+  value, so the profile editor showed them empty and saved none of the edits.
+  `SettingEntryType` had gained its `Unknown` sentinel as the first
+  enumerator, which moved every type off the byte stored in the file.
+
 ### ⌨️ xbstore-cli
 
 - Arguments are parsed with CLI11 and the JSON output is written with
