@@ -1,4 +1,6 @@
 #include "strbdialog.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_strbdialog.h"
 
 StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
@@ -24,7 +26,7 @@ StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
         ui->lblSkeletonV->setText("Skeleton Version: " + QString::fromStdString(
                     AssetHelpers::SkeletonVersionToString(metadata.skeletonVersion)));
     }
-    catch(std::string error)
+    catch(const XboxInternals::Error &error)
     {
         ui->groupBox->setTitle("Metadata - Not Found");
         ui->groupBox->setEnabled(false);
@@ -38,7 +40,7 @@ StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
         ui->lblFPS->setText("Frames Per Second: " + QString::number(animation.framesPerSecond));
         ui->lblFrameCnt->setText("Frame Count: " + QString::number(animation.frameCount));
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         ui->groupBox_2->setTitle("Animation - Not Found");
         ui->groupBox_2->setEnabled(false);

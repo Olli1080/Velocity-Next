@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QMutexLocker>
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Utils.h>
 #include <exception>
 #include <memory>
@@ -14,8 +15,9 @@ namespace
 {
     // Thrown from the progress callback so a long copy stops at the next
     // progress tick instead of running to completion after a cancel request.
-    struct ExtractionCancelled
+    struct ExtractionCancelled : std::exception
     {
+        const char *what() const noexcept override { return "Extraction cancelled."; }
     };
 
     // Run a cleanup on every exit path, including the early `return`s below.
@@ -36,7 +38,7 @@ namespace
     {
         std::string target;
         if (!Utils::SafeJoin(outDir.toStdString(), relative.toStdString(), target))
-            throw std::string(what) + ": Unsafe extraction path.\n";
+            throw XboxInternals::Error(std::string(what) + ": Unsafe extraction path.\n");
 
         const QString parent = QFileInfo(QString::fromStdString(target)).path();
         if (!parent.isEmpty())
@@ -82,10 +84,6 @@ namespace
         catch (const std::exception &e)
         {
             return QString("Error %1 '%2': %3").arg(verb, fileName, QString::fromUtf8(e.what()));
-        }
-        catch (const std::string &error)
-        {
-            return QString("Error %1 '%2': %3").arg(verb, fileName, QString::fromStdString(error));
         }
         catch (...)
         {
@@ -500,10 +498,10 @@ void MultiProgressDialog::injectFatxFiles()
             prevProgress = 0;
         }
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "",
-                "An error occurred while copying files to the drive.\n\n" + QString::fromStdString(error));
+                "An error occurred while copying files to the drive.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &error)
     {

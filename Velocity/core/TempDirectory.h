@@ -29,5 +29,4 @@ private:
     int nextName = 0;
 };
 
-
 #endif // VELOCITY_CORE_TEMPDIRECTORY_H

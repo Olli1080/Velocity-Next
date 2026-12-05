@@ -1,5 +1,6 @@
 // StfsPackage: Opening and parsing a package, resigning, closing.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/IO/StfsIO.h>
 #include "StfsPackageInternal.h"
@@ -20,7 +21,7 @@ StfsPackage::StfsPackage(BaseIO* io, u32 flags) :
     {
         Init();
     }
-    catch (std::string&)
+    catch (const XboxInternals::Error &)
     {
         Cleanup();
         throw;
@@ -36,7 +37,7 @@ StfsPackage::StfsPackage(std::string packagePath, u32 flags) :
     {
         Init();
     }
-    catch (std::string&)
+    catch (const XboxInternals::Error &)
     {
         Cleanup();
         throw;
@@ -159,7 +160,7 @@ void StfsPackage::Parse()
     }
 
     if (metaData->fileSystem != FileSystemSTFS && (flags & StfsPackagePEC) == 0)
-        throw std::string("STFS: Invalid file system header.\n");
+        throw XboxInternals::Error("STFS: Invalid file system header.\n");
 
     packageSex = (Sex)((~metaData->stfsVolumeDescriptor.blockSeparation) & 1);
 

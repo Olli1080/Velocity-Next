@@ -17,6 +17,7 @@
 #include <QMessageBox>
 #include <QPixmap>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
@@ -481,9 +482,9 @@ void DeviceContentViewer::OpenContent(bool updateButton)
             viewer.exec();
         }
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        QMessageBox::critical(this, "Error", QString::fromStdString(error));
+        QMessageBox::critical(this, "Error", QString::fromUtf8(error.what()));
     }
     catch (const std::exception &error)
     {
@@ -626,15 +627,15 @@ void DeviceContentViewer::showContextMenu(const QPoint &pos)
             {
                 FatxFileEntry *entry = drive->GetFileEntry(path.toStdString());
                 if (entry == nullptr)
-                    throw std::string("Could not find " + path.toStdString() + " on the device.");
+                    throw XboxInternals::Error("Could not find " + path.toStdString() + " on the device.");
                 filesToExtract.push_back(new FatxFileEntry(*entry));
             }
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             for (void *file : filesToExtract)
                 delete static_cast<FatxFileEntry *>(file);
-            QMessageBox::critical(this, "Error", QString::fromStdString(error));
+            QMessageBox::critical(this, "Error", QString::fromUtf8(error.what()));
             return;
         }
 
@@ -665,11 +666,11 @@ void DeviceContentViewer::showContextMenu(const QPoint &pos)
                 CleanupEmptyItems(curItem);
             }
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Error",
                     "An error occurred while deleting files.\n\n" +
-                            QString::fromStdString(error));
+                            QString::fromUtf8(error.what()));
         }
     }
     else if (chosen == copyHere)
@@ -724,7 +725,7 @@ void DeviceContentViewer::CopyFilesToDevice(XContentDevice *device, const QStrin
             }
         }
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
         QMessageBox::critical(this, "Invalid XContent",
                 "Copying halted. One or more of the files are not valid Xbox 360 content.");

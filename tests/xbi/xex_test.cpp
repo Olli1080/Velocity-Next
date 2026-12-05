@@ -1,5 +1,6 @@
 // The LZX decoder's error paths and stored blocks, and XEX base-file descriptors.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MemoryIO.h>
 #include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
@@ -94,7 +95,7 @@ TEST(Lzx, Garbage)
                 decoder.DecodeChunk(length == 0 ? nullptr : input.data(), length,
                                     output, sizeof(output));
             }
-            catch (const std::string &)
+            catch (const XboxInternals::Error &)
             {
             }
             catch (const std::exception &)
@@ -126,7 +127,7 @@ TEST(Lzx, Regression)
     {
         decoder.DecodeChunk(input, sizeof(input), output, sizeof(output));
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
     }
     catch (const std::exception &)

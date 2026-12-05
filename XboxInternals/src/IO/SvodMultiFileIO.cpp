@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/SvodMultiFileIO.h>
 #include <XboxInternals/Utils.h>
 
@@ -13,7 +14,7 @@ SvodMultiFileIO::SvodMultiFileIO(std::string fileDirectory) :
 
     // make sure that there is atleast one file in the directory
     if (files.size() == 0)
-        throw std::string("MultiFileIO: Directory is empty\n");
+        throw XboxInternals::Error("MultiFileIO: Directory is empty\n");
 
     // open an IO on the first file at position 0
     currentIO = std::make_unique<FileIO>(files.at(0));
@@ -34,7 +35,7 @@ void SvodMultiFileIO::loadDirectories(std::string path)
     
     if (!std::filesystem::exists(dirPath) || !std::filesystem::is_directory(dirPath))
     {
-        throw std::string("MultiFileIO: Error opening directory\n");
+        throw XboxInternals::Error("MultiFileIO: Error opening directory\n");
     }
     
     try
@@ -49,7 +50,7 @@ void SvodMultiFileIO::loadDirectories(std::string path)
     }
     catch (const std::filesystem::filesystem_error& e)
     {
-        throw std::string("MultiFileIO: Error reading directory - ") + e.what();
+        throw XboxInternals::Error(std::string("MultiFileIO: Error reading directory - ") + e.what());
     }
 }
 
@@ -59,7 +60,7 @@ void SvodMultiFileIO::SetPosition(u32 addressInFile, u32 fileIndex)
     if (fileIndex == (u32)-1 || fileIndex == this->fileIndex)
     {
         if (addressInFile >= CurrentFileLength())
-            throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
+            throw XboxInternals::Error("MultiFileIO: Cannot seek beyond the end of the file\n");
 
         currentIO->SetPosition(addressInFile);
 
@@ -68,14 +69,14 @@ void SvodMultiFileIO::SetPosition(u32 addressInFile, u32 fileIndex)
     else
     {
         if (fileIndex >= files.size())
-            throw std::string("MultiFileIO: Specified file index is out of range\n");
+            throw XboxInternals::Error("MultiFileIO: Specified file index is out of range\n");
 
         // open a new IO on the file
     currentIO->Close();
     currentIO = std::make_unique<FileIO>(files.at(fileIndex));
 
         if (addressInFile >= CurrentFileLength())
-            throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
+            throw XboxInternals::Error("MultiFileIO: Cannot seek beyond the end of the file\n");
 
         this->addressInFile = addressInFile;
         this->fileIndex = fileIndex;
@@ -153,12 +154,12 @@ u32 SvodMultiFileIO::FileCount()
 
 void SvodMultiFileIO::SetPosition([[maybe_unused]] u64 position, [[maybe_unused]] std::ios_base::seekdir dir)
 {
-    throw std::string("MultiFileIO: Unused function has been called.\n");
+    throw XboxInternals::Error("MultiFileIO: Unused function has been called.\n");
 }
 
 u64 SvodMultiFileIO::GetPosition()
 {
-    throw std::string("MultiFileIO: Unused function has been called.\n");
+    throw XboxInternals::Error("MultiFileIO: Unused function has been called.\n");
 }
 
 void SvodMultiFileIO::Flush()

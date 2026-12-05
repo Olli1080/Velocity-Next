@@ -1,6 +1,7 @@
 /* Most parts of this class were originally developed by Lander Griffith (https://github.com/landr0id/).
    Much of his code is used throughout this class or very slightly modified */
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 #include <XboxInternals/AsciiCase.h>
 
@@ -128,7 +129,7 @@ void FatxDrive::processBootSector(Partition *part)
         case 0x80:
             break;
         default:
-            throw std::string("FATX: Found invalid sectors per cluster.\n");
+            throw XboxInternals::Error("FATX: Found invalid sectors per cluster.\n");
     }
 
     part->clusterSize = part->sectorsPerCluster * FATX_SECTOR_SIZE;
@@ -175,7 +176,7 @@ void FatxDrive::ExtractSecurityBlob(std::string path)
     // allocate memory for the data
     const u64 blobSize = static_cast<u64>(securityBlob.msLogoSize) + 0x204;
     if (blobSize > 0xFFFFFFFFULL)
-        throw std::string("FATX: Security blob size overflow.\n");
+        throw XboxInternals::Error("FATX: Security blob size overflow.\n");
 
     const u32 blobSize32 = static_cast<u32>(blobSize);
     std::vector<u8> buffer(static_cast<size_t>(blobSize));
@@ -198,11 +199,11 @@ void FatxDrive::ReplaceSecurityBlob(std::string path)
 
     const u64 blobSize = static_cast<u64>(securityBlob.msLogoSize) + 0x204;
     if (blobSize > 0xFFFFFFFFULL)
-        throw std::string("FATX: Security blob size overflow.\n");
+        throw XboxInternals::Error("FATX: Security blob size overflow.\n");
 
     // verify the file size
     if (inFile.Length() != blobSize)
-        throw std::string("FATX: Invalid security blob, size mismatch.\n");
+        throw XboxInternals::Error("FATX: Invalid security blob, size mismatch.\n");
 
     // seek to the beginning of the security blob
     io->SetPosition(0x2000);
@@ -232,7 +233,7 @@ void FatxDrive::CreateFileX(FatxFileEntry *parent, std::string name)
 FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *newEntry, bool errorIfAlreadyExists)
 {
     if (!(parent->fileAttributes & FatxDirectory))
-        throw std::string("FATX: Parent file entry is not a directory.\n");
+        throw XboxInternals::Error("FATX: Parent file entry is not a directory.\n");
 
     newEntry->path = parent->path + parent->name + "\\";
 
@@ -259,7 +260,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
                 {
                     std::stringstream errorText;
                     errorText << "FATX: Entry \"" << newEntry->path << newEntry->name << "\" already exists.\n";
-                    throw errorText.str();
+                    throw XboxInternals::Error(errorText.str());
                 }
                 else
                     return NULL;
@@ -307,7 +308,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
 FatxFileEntry* FatxDrive::CreateFolder(FatxFileEntry *parent, std::string folderName)
 {
     if (this->FileExists(parent, folderName))
-        throw std::string("FATX: The folder already exists.");
+        throw XboxInternals::Error("FATX: The folder already exists.");
 
     FatxFileEntry newEntry;
     newEntry.fileSize = FATX_ENTRY_SIZE;
@@ -330,7 +331,7 @@ FatxFileEntry* FatxDrive::CreatePath(std::string folderPath)
         elems.push_back(item);
 
     if (elems.size() < 3)
-        throw std::string("FATX: Invalid folder path given.");
+        throw XboxInternals::Error("FATX: Invalid folder path given.");
 
     std::string currentPath = elems.at(0) + "\\" + elems.at(1);
 
@@ -400,17 +401,17 @@ void FatxDrive::InjectFile(FatxFileEntry *parent, std::string name, std::string 
 #ifdef _WIN32
     WIN32_FILE_ATTRIBUTE_DATA fileInfo;
     if (!GetFileAttributesExA(filePath.c_str(), GetFileExInfoStandard, &fileInfo))
-        throw std::string("FATX: Error opening the file.\n");
+        throw XboxInternals::Error("FATX: Error opening the file.\n");
     fileLength = ((u64)fileInfo.nFileSizeHigh << 32) | fileInfo.nFileSizeLow;
 #else
     struct stat fileInfo;
     if (stat(filePath.c_str(), &fileInfo) != 0)
-        throw std::string("FATX: Error opening the file.\n");
+        throw XboxInternals::Error("FATX: Error opening the file.\n");
     fileLength = fileInfo.st_size;
 #endif
 
     if (fileLength >= 4294967296)
-        throw std::string("FATX: File too large. All files in this file system must be less than 4GB.\n");
+        throw XboxInternals::Error("FATX: File too large. All files in this file system must be less than 4GB.\n");
 
     FatxFileEntry entry;
     entry.name = name;
@@ -519,7 +520,7 @@ void FatxDrive::GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*,
             // read the rest of the entry information
             newEntry.startingCluster = io->ReadDword();
             if (newEntry.startingCluster == entry->startingCluster)
-                throw std::string("FATX: FAT has circular link.\n");
+                throw XboxInternals::Error("FATX: FAT has circular link.\n");
 
             newEntry.fileSize = io->ReadDword();
             newEntry.creationDate = io->ReadDword();
@@ -637,18 +638,18 @@ void FatxDrive::ReadClusterChain(FatxFileEntry *entry)
     while (previousCluster != lastCluster && previousCluster != availableCluster)
     {
         if (previousCluster == 0 || previousCluster > maxCluster)
-            throw std::string("FATX: Cluster chain of \"") + entry->name +
+            throw XboxInternals::Error(std::string("FATX: Cluster chain of \"") + entry->name +
                     "\" references cluster " + std::to_string(previousCluster) +
                     " outside partition \"" + entry->partition->name + "\" (1.." +
-                    std::to_string(maxCluster) + ").\n";
+                    std::to_string(maxCluster) + ").\n");
 
         if (entry->clusterChain.size() >= maxChainLength)
-            throw std::string("FATX: Cluster chain of \"") + entry->name +
-                    "\" is longer than partition \"" + entry->partition->name + "\".\n";
+            throw XboxInternals::Error(std::string("FATX: Cluster chain of \"") + entry->name +
+                    "\" is longer than partition \"" + entry->partition->name + "\".\n");
 
         if (!visited.insert(previousCluster).second)
-            throw std::string("FATX: Cluster chain of \"") + entry->name +
-                    "\" contains a loop at cluster " + std::to_string(previousCluster) + ".\n";
+            throw XboxInternals::Error(std::string("FATX: Cluster chain of \"") + entry->name +
+                    "\" contains a loop at cluster " + std::to_string(previousCluster) + ".\n");
 
         // add it to the cluster chain
         entry->clusterChain.push_back(previousCluster);
@@ -721,20 +722,20 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
     HANDLE hFile = CreateFileW(wBackupPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
     if (hFile == INVALID_HANDLE_VALUE)
-        throw std::string("FATX: Could not open drive backup.");
+        throw XboxInternals::Error("FATX: Could not open drive backup.");
 
     LARGE_INTEGER backupSize {};
     if (!GetFileSizeEx(hFile, &backupSize))
     {
         CloseHandle(hFile);
-        throw std::string("FATX: Could not determine the backup size.");
+        throw XboxInternals::Error("FATX: Could not determine the backup size.");
     }
 
     const u64 bytesLeftTotal = static_cast<u64>(backupSize.QuadPart);
     if (deviceLength != 0 && bytesLeftTotal != deviceLength)
     {
         CloseHandle(hFile);
-        throw std::string("FATX: Backup size does not match the device size.");
+        throw XboxInternals::Error("FATX: Backup size does not match the device size.");
     }
 
     io->SetPosition(0);
@@ -754,7 +755,7 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
                 DWORD got = 0;
                 if (!ReadFile(hFile, buffer.data() + totalRead, toRead - totalRead, &got, NULL) ||
                     got == 0)
-                    throw std::string("FATX: Error reading from the backup file.");
+                    throw XboxInternals::Error("FATX: Error reading from the backup file.");
                 totalRead += got;
             }
 
@@ -776,15 +777,15 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
 #else
     struct stat sb {};
     if (stat(backupPath.c_str(), &sb) != 0)
-        throw std::string("FATX: Could not determine the backup size.");
+        throw XboxInternals::Error("FATX: Could not determine the backup size.");
 
     const u64 bytesLeftTotal = static_cast<u64>(sb.st_size);
     if (deviceLength != 0 && bytesLeftTotal != deviceLength)
-        throw std::string("FATX: Backup size does not match the device size.");
+        throw XboxInternals::Error("FATX: Backup size does not match the device size.");
 
     const int backupFile = open(backupPath.c_str(), O_RDONLY);
     if (backupFile == -1)
-        throw std::string("FATX: Could not open drive backup.");
+        throw XboxInternals::Error("FATX: Could not open drive backup.");
 
     io->SetPosition(0);
     const u64 totalProgress = bytesLeftTotal / 0x100000;
@@ -806,10 +807,10 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
                 {
                     if (errno == EINTR)
                         continue;
-                    throw std::string("FATX: Error reading from the backup file.");
+                    throw XboxInternals::Error("FATX: Error reading from the backup file.");
                 }
                 if (got == 0)
-                    throw std::string("FATX: Backup file ended early.");
+                    throw XboxInternals::Error("FATX: Backup file ended early.");
                 totalRead += static_cast<size_t>(got);
             }
 
@@ -979,7 +980,7 @@ void FatxDrive::injectRange(std::vector<u32> &clusters, Range &range)
         else if (clusters.at(pos) > range.start)
             end = pos - 1;
         else if (clusters.at(pos) == range.start)
-            throw std::string("FATX: Error freeing cluster, cluster already free.\n");
+            throw XboxInternals::Error("FATX: Error freeing cluster, cluster already free.\n");
     }
 
     // generate the range of clusters to inject
@@ -1067,7 +1068,7 @@ void FatxDrive::loadFatxDrive()
         else if (configurationData.securityLength == 0x100)
             io->ReadBytes(configurationData.deviceSignature, 0x100);
         else
-            throw std::string("FATX: Device contains invalid configuration data.\n");
+            throw XboxInternals::Error("FATX: Device contains invalid configuration data.\n");
 
         // set this so the next check fails
         lastFormatRecoveryVersion.major = 0;
@@ -1273,7 +1274,7 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
 {
     // make sure the path starts with "Drive:\\"
     if (filePath.size() < 7 || filePath.substr(0, 7) != "Drive:\\")
-        throw std::string("FATX: Invalid path name.");
+        throw XboxInternals::Error("FATX: Invalid path name.");
 
     // strip off the prefix
     filePath = filePath.substr(7);
@@ -1351,7 +1352,7 @@ void FatxDrive::SetDriveName(std::wstring name)
     int count = (name.length() * 2) + 2;
 
     if (count > 0x36)
-        throw std::string("FATX: Drive name cannot be larger than 26 characters.\n");
+        throw XboxInternals::Error("FATX: Drive name cannot be larger than 26 characters.\n");
 
     // A fresh name.txt owns no clusters; allocate before the size is set,
     // because SetPosition() maps through the cluster chain.

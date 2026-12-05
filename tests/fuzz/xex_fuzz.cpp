@@ -6,6 +6,7 @@
  * nothing crashes and no out-of-range enum value is produced.
  */
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MemoryIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
@@ -32,7 +33,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
         (void)xex.GetModuleFlags();
         (void)xex.GetOriginalPEImageName();
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
     }
     catch (const std::exception &)

@@ -1,4 +1,6 @@
 #include "securitysectordialog.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_securitysectordialog.h"
 
 SecuritySectorDialog::SecuritySectorDialog(FatxDrive *drive, QWidget *parent) :
@@ -32,10 +34,10 @@ void SecuritySectorDialog::on_btnExtractSecuritySector_clicked()
         drive->ExtractSecurityBlob(savePath.toStdString());
         QMessageBox::information(this, "Success", "Successfully saved the security blob.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while extracting the security blob.\n\n" + QString::fromStdString(error));
+                "An error occurred while extracting the security blob.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -51,10 +53,10 @@ void SecuritySectorDialog::on_btnReplaceSecuritySector_clicked()
         drive->ReplaceSecurityBlob(openPath.toStdString());
         QMessageBox::information(this, "Success", "Successfully replaced the security blob.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while replacing the security blob.\n\n" + QString::fromStdString(error));
+                "An error occurred while replacing the security blob.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 

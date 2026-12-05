@@ -1,4 +1,6 @@
 #include "themecreationwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_themecreationwizard.h"
 
 ThemeCreationWizard::ThemeCreationWizard(QStatusBar *statusBar, QWidget *parent) :
@@ -88,7 +90,7 @@ void ThemeCreationWizard::onFinished(int status)
                 "").replace("}", "").replace("-", "");
         QFile params(paramsFilePath);
         if (!params.open(QIODevice::Truncate | QIODevice::WriteOnly))
-            throw std::string("Could not create the temporary parameters file: " +
+            throw XboxInternals::Error("Could not create the temporary parameters file: " +
                     paramsFilePath.toStdString());
 
         // Write the correct information to it
@@ -124,10 +126,10 @@ void ThemeCreationWizard::onFinished(int status)
 
         statusBar->showMessage("Theme created successfully", 3000);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while creating the theme.\n\n" + QString::fromStdString(error));
+                "An error occurred while creating the theme.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 

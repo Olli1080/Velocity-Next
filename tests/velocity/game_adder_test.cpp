@@ -5,6 +5,8 @@
 #include "games/GameAdderSession.h"
 #include "games/GameCatalog.h"
 
+#include <XboxInternals/Error.h>
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -269,7 +271,7 @@ TEST(GameAdderSession, ReportsAProfileWithoutDashboardGpd)
     ProfileSpec spec = ProfileWithGames(false);
     spec.leaveOut = {"FFFE07D1.gpd"};
     TestProfilePackage profile(spec);
-    EXPECT_THROW(GameAdderSession(profile.package(), profile.tempRoot()), std::string);
+    EXPECT_THROW(GameAdderSession(profile.package(), profile.tempRoot()), XboxInternals::Error);
     EXPECT_TRUE(IsEmptyDirectory(profile.tempRoot()));
 }
 

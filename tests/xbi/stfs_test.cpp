@@ -1,6 +1,8 @@
 // STFS packages built in memory: header validation, block chains, resizing,
 // counters, rehash/resign and the file listing.
 
+#include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
 #include <XboxInternals/IO/MemoryIO.h>
 #include <XboxInternals/IO/StfsIO.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
@@ -106,9 +108,9 @@ TEST(Stfs, CorruptHeaders)
         {
             XContentHeader metadata(&io);
         }
-        catch (const std::string &e)
+        catch (const XboxInternals::Error &e)
         {
-            std::fprintf(stderr, "  (corrupt STFS parse threw: %s)\n", e.c_str());
+            std::fprintf(stderr, "  (corrupt STFS parse threw: %s)\n", e.what());
             failed = true;
         }
         catch (const std::exception &e)
@@ -161,9 +163,9 @@ TEST(Stfs, ResignFailureLeavesPackageIntact)
     {
         metadata = std::make_unique<XContentHeader>(&io);
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (synthetic CON parse threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (synthetic CON parse threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -329,9 +331,9 @@ TEST(Stfs, BlockChainTerminator)
               "STFS removes an empty file with an old start block");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS chain test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS chain test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -430,9 +432,9 @@ TEST(Stfs, UnalignedIo)
 
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS unaligned test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS unaligned test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -489,9 +491,9 @@ TEST(Stfs, CountersAndResize)
         io.reset();
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS counter test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS counter test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -539,9 +541,9 @@ TEST(Stfs, CountersAndResize)
         CHECK(fillerBack == filler, "STFS shrink does not recycle a live block");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS shrink test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS shrink test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -595,9 +597,9 @@ TEST(Stfs, CorruptChain)
         shortIo.reset();
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS corrupt chain test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS corrupt chain test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -660,9 +662,9 @@ TEST(Stfs, CachedListing)
               "the second append lands after the table rewrite");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS cached listing test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS cached listing test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -735,9 +737,9 @@ TEST(Stfs, ReplaceFreesBlocks)
               "the empty replacement frees its last block");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS replace test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS replace test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -796,9 +798,9 @@ TEST(Stfs, ZeroBlockResize)
               "reopen sees the new start block");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS zero resize test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS zero resize test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -864,9 +866,9 @@ TEST(Stfs, CounterRepair)
               "the repaired free count is persisted by the next edit");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS counter repair test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS counter repair test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {
@@ -921,9 +923,9 @@ TEST(Stfs, NameCollisions)
         CHECK(listing.folderEntries.size() == 1, "the listing still has one folder");
         completed = true;
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        std::fprintf(stderr, "  (STFS collision test threw: %s)\n", e.c_str());
+        std::fprintf(stderr, "  (STFS collision test threw: %s)\n", e.what());
     }
     catch (const std::exception &e)
     {

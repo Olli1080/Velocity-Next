@@ -5,6 +5,8 @@
 
 #include "profile/Achievements.h"
 
+#include <XboxInternals/Error.h>
+
 #include <gtest/gtest.h>
 
 using namespace ProfileEditing;
@@ -157,7 +159,7 @@ TEST(Achievements, OutOfRangeThrowsWithoutChanges)
 {
     TestProfile profile = MixedProfile();
     EXPECT_THROW(SetAchievementState(profile.dashboard(), profile.game(0), 3,
-            UnlockState::UnlockedOffline, kNow), std::string);
+            UnlockState::UnlockedOffline, kNow), XboxInternals::Error);
     EXPECT_FALSE(profile.game(0).modified);
 }
 
@@ -260,7 +262,7 @@ TEST(Achievements, AFailedAddLeavesTheTotalsAlone)
     entry.name = L"Broken";
 
     EXPECT_THROW(AddAchievement(profile.dashboard(), profile.game(0), entry, { 1, 2, 3 }),
-            std::string);
+            XboxInternals::Error);
     EXPECT_EQ(profile.game(0).title->achievementCount, 3u);
     EXPECT_EQ(profile.game(0).title->totalGamerscore, 60u);
 }

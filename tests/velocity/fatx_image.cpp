@@ -1,5 +1,6 @@
 #include "fatx_image.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FileIO.h>
 
 #include <fstream>
@@ -49,9 +50,9 @@ namespace
         {
             return f();
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
-            throw std::runtime_error("FATX: " + error);
+            throw std::runtime_error("FATX: " + std::string(error.what()));
         }
     }
 }

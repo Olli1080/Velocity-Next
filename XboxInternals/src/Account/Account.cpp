@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Account/Account.h>
 #include <XboxInternals/Utils.h>
 
@@ -266,12 +267,12 @@ void Account::decryptAccount(std::string encryptedPath, std::string *outPath, Co
     hmacSha1->final(confoundPayloadHash);
 
     if (memcmp(confoundPayloadHash, hmacHash, 0x10) != 0)
-        throw std::string("Account: Account decryption failed.\n");
+        throw XboxInternals::Error("Account: Account decryption failed.\n");
 
 
     // Write the payload
     if (outPath == nullptr)
-        throw std::string("Account: decryptAccount requires an output path.\n");
+        throw XboxInternals::Error("Account: decryptAccount requires an output path.\n");
 
     *outPath = GenerateTempAccountPath();
 

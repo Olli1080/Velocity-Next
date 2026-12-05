@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FatxIO.h>
 #include <XboxInternals/Fatx/FatxHelpers.h>
 
@@ -34,13 +35,13 @@ void FatxIO::SetPosition(u64 position, std::ios_base::seekdir dir)
 
     // A zero cluster size indicates a corrupt partition header.
     if (entry->partition->clusterSize == 0)
-        throw std::string("FATX: Invalid cluster size.\n");
+        throw XboxInternals::Error("FATX: Invalid cluster size.\n");
 
     // calculate the cluster index to look at
     u32 clusterIndex =  position / entry->partition->clusterSize;
 
     if (clusterIndex >= entry->clusterChain.size())
-        throw std::string("FATX: Cluster chain not sufficient enough for file size.\n");
+        throw XboxInternals::Error("FATX: Cluster chain not sufficient enough for file size.\n");
 
     u32 cluster = entry->clusterChain.at(clusterIndex);
 
@@ -86,7 +87,7 @@ int FatxIO::AllocateMemory(u32 byteAmount)
     // get the free clusters
     std::vector<u32> freeClusters = getFreeClusters(entry->partition, clusterCount);
     if (freeClusters.size() != clusterCount)
-        throw std::string("FATX: Cannot find requested amount of free clusters.\n");
+        throw XboxInternals::Error("FATX: Cannot find requested amount of free clusters.\n");
 
     // if it's a folder, then we need to 0xFF out all of the clusters allocated so that it doesn't pick up fake entries
     if (entry->fileAttributes & FatxDirectory)
@@ -144,7 +145,7 @@ void FatxIO::ReadBytes(u8 *outBuffer, u32 len)
 {
     if (!(entry->fileAttributes & FatxDirectory) &&
             (pos > entry->fileSize || len > entry->fileSize - pos))
-        throw std::string("FATX: Cannot read past the end of the file.\n");
+        throw XboxInternals::Error("FATX: Cannot read past the end of the file.\n");
 
     // get the length
     u32 origLen = len;
@@ -216,7 +217,7 @@ void FatxIO::EraseIndexRanges(std::vector<u32> &list, std::vector<Range> ranges)
     for (const Range &r : ranges)
     {
         if (r.start + r.len > list.size())
-            throw std::string("FATX: Cluster range out of bounds.\n");
+            throw XboxInternals::Error("FATX: Cluster range out of bounds.\n");
         list.erase(list.begin() + static_cast<std::ptrdiff_t>(r.start),
                 list.begin() + static_cast<std::ptrdiff_t>(r.start + r.len));
     }
@@ -236,7 +237,7 @@ std::vector<u32> FatxIO::getFreeClusters(Partition *part, u32 count)
         ss << ByteSizeToString(part->freeClusters.size() * part->clusterSize).c_str();
         ss << " of free memory remaining on this partition.\n";
 
-        throw ss.str();
+        throw XboxInternals::Error(ss.str());
     }
 
     // get the consecutive clusters
@@ -344,12 +345,12 @@ void FatxIO::WriteEntryToDisk(std::vector<u32> *clusterChain)
     {
         nameLen = entry->name.length();
         if (nameLen > FATX_ENTRY_MAX_NAME_LENGTH)
-            throw std::string("FATX: Entry name must be less than 42 characters.\n");
+            throw XboxInternals::Error("FATX: Entry name must be less than 42 characters.\n");
     }
     bool wantsToWriteClusterChain = (clusterChain != NULL);
 
     if (wantsToWriteClusterChain && entry->startingCluster != clusterChain->at(0))
-        throw std::string("FATX: Entry starting cluster does not match with cluster chain.\n");
+        throw XboxInternals::Error("FATX: Entry starting cluster does not match with cluster chain.\n");
 
     device->SetPosition(entry->address);
     device->Write(nameLen);
@@ -497,7 +498,7 @@ void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
     if (startingCluster == 0 || clusterChain.size() == 0)
         return;
     else if (startingCluster > part->clusterCount)
-        throw std::string("FATX: Cluster is greater than cluster count.\n");
+        throw XboxInternals::Error("FATX: Cluster is greater than cluster count.\n");
 
     bool clusterSizeIs16 = part->clusterEntrySize == FAT16;
 

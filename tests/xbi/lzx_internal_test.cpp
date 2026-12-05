@@ -7,6 +7,8 @@
 
 #include "test_helpers.h"
 
+#include <XboxInternals/Error.h>
+
 #include <string>
 
 using XexLzx::BitReader;
@@ -49,8 +51,8 @@ TEST(LzxBitReader, RawReadsStayInsideTheChunk)
     EXPECT_EQ(out[0], 1);
     EXPECT_EQ(out[1], 2);
 
-    EXPECT_THROW(bits.ReadRaw(out, 3), std::string);
-    EXPECT_THROW(bits.Skip(3), std::string);
+    EXPECT_THROW(bits.ReadRaw(out, 3), XboxInternals::Error);
+    EXPECT_THROW(bits.Skip(3), XboxInternals::Error);
 
     bits.Skip(2);
     EXPECT_EQ(bits.GetConsumedBytes(), 4u);

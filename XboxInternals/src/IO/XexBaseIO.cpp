@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/XexBaseIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
@@ -11,7 +12,7 @@ XexBaseIO::XexBaseIO(BaseIO *io, Xex *xex) :
 void XexBaseIO::SetPosition(u64 position, std::ios_base::seekdir dir)
 {
     if (position != 0 || dir != std::ios_base::beg)
-        throw std::string("XexBaseIO: Can only seek to the beginning.");
+        throw XboxInternals::Error("XexBaseIO: Can only seek to the beginning.");
 
     xex->io->SetPosition(xex->header.dataAddress);
     this->position = 0;

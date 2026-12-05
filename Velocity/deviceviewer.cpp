@@ -22,6 +22,7 @@ namespace
 #include "device/ContentNames.h"
 #include "titlenameservice.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/AsciiCase.h>
 
 #include "streambasedevice.h"
@@ -287,7 +288,7 @@ void DeviceViewer::revealLocation(const Location &location)
     {
         SelectNavigationItem(location.folder);
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
         // Revealing the folder is best effort; the file list is already correct.
     }
@@ -523,9 +524,9 @@ void DeviceViewer::showContextMenu(QPoint point)
             browser->refresh();
         }
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
-        QMessageBox::warning(this, "Problem", "The operation failed.\n\n" + QString::fromStdString(error));
+        QMessageBox::warning(this, "Problem", "The operation failed.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &exception)
     {
@@ -607,7 +608,7 @@ void DeviceViewer::LoadDrives()
                             loadedDrives.push_back(std::move(drive));
                         }
                     }
-                    catch (const std::string &)
+                    catch (const XboxInternals::Error &)
                     {
                         // Not a FATX device; try the next candidate.
                     }
@@ -645,10 +646,10 @@ void DeviceViewer::LoadDrives()
         SetWidgetsEnabled(true);
         statusBar->showMessage("Drive(s) loaded successfully", 3000);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Problem Loading",
-                "The drive failed to load.\n\n" + QString::fromStdString(error));
+                "The drive failed to load.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &exception)
     {
@@ -689,10 +690,10 @@ void DeviceViewer::on_treeWidget_doubleClicked(const QModelIndex &index)
         if (entry != nullptr && (entry->fileAttributes & FatxDirectory) != 0)
             browser->openFolder(entry, true);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::warning(this, "Problem Loading",
-                "The folder failed to load.\n\n" + QString::fromStdString(error));
+                "The folder failed to load.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &exception)
     {
@@ -805,11 +806,11 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
                     [client, handle](u64 offset, u8 *data, u32 length) {
                 const QByteArray chunk = client->readAt(handle, offset, length);
                 if (static_cast<u32>(chunk.size()) != length)
-                    throw std::string("helper: short read while streaming video");
+                    throw XboxInternals::Error("helper: short read while streaming video");
                 std::memcpy(data, chunk.constData(), length);
             });
             if (!stream->open(QIODevice::ReadOnly))
-                throw std::string("Could not open the video stream.");
+                throw XboxInternals::Error("Could not open the video stream.");
             return stream;
         };
     }

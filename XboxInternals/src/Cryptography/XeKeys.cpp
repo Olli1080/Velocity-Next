@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Cryptography/XeKeys.h>
 
 #include <algorithm>
@@ -34,7 +35,7 @@ bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
             exponent1 = exponent2 = 3;
             break;
         default:
-            throw std::string("XeKeys: Invalid key.\n");
+            throw XboxInternals::Error("XeKeys: Invalid key.\n");
     }
 
     // format the signature

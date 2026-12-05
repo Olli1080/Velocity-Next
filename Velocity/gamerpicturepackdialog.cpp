@@ -1,4 +1,6 @@
 #include "gamerpicturepackdialog.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_gamerpicturepackdialog.h"
 
 GamerPicturePackDialog::GamerPicturePackDialog(QStatusBar *statusBar, QWidget *parent) :
@@ -478,10 +480,10 @@ void GamerPicturePackDialog::on_btnCreatePack_clicked()
         ui->pushButton->setEnabled(true);
         QMessageBox::information(this, "Success", "Successfully created your picture pack.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while creating your picture pack.\n\n" + QString::fromStdString(error));
+                "An error occurred while creating your picture pack.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 

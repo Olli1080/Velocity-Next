@@ -1,5 +1,6 @@
 // StfsPackage: Moving file data in and out: extracting, injecting and replacing files.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
 #include <algorithm>
@@ -11,10 +12,10 @@
 void StfsPackage::ExtractBlock(u32 blockNum, u8* data, u32 length)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     if (length > 0x1000)
-        throw std::string("STFS: length cannot be greater 0x1000.\n");
+        throw XboxInternals::Error("STFS: length cannot be greater 0x1000.\n");
 
     io->SetPosition(BlockToAddress(blockNum));
 
@@ -54,13 +55,13 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
     u32, u32), void* arg)
 {
     if (!entry)
-        throw std::string("STFS: NULL file entry pointer");
+        throw XboxInternals::Error("STFS: NULL file entry pointer");
     
     if (entry->nameLen == 0)
     {
         except.str(std::string());
         except << "STFS: File '" << entry->name.c_str() << "' doesn't exist in the package.\n";
-        throw except.str();
+        throw XboxInternals::Error(except.str());
     }
 
     if (entry->fileSize != 0 && entry->blocksForFile == 0)
@@ -68,7 +69,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
         except.str(std::string());
         except << "STFS: File '" << entry->name.c_str()
                << "' has data but no allocated blocks.\n";
-        throw except.str();
+        throw XboxInternals::Error(except.str());
     }
 
     // A corrupt file table can claim more bytes than the entry's block chain
@@ -80,7 +81,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
         except.str(std::string());
         except << "STFS: File '" << entry->name.c_str()
                << "' is larger than its allocated blocks.\n";
-        throw except.str();
+        throw XboxInternals::Error(except.str());
     }
 
     // A zero-byte file has no start block (0xFFFFFF here, 0x7FFFFF in older
@@ -160,7 +161,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             // The buffer holds exactly one hash-table group (0xAA blocks); a
             // larger size here would mean the block-count arithmetic is wrong.
             if (entry->fileSize > buffer.size())
-                throw std::string("STFS: File size exceeds the contiguous read buffer.\n");
+                throw XboxInternals::Error("STFS: File size exceeds the contiguous read buffer.\n");
 
             io->ReadBytes(buffer.data(), entry->fileSize);
             outFile.Write(buffer.data(), entry->fileSize);
@@ -245,7 +246,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
                 except.str(std::string());
                 except << "STFS: Block chain cycle detected at block " << block
                        << " while extracting '" << entry->name << "'";
-                throw except.str();
+                throw XboxInternals::Error(except.str());
             }
 
             ExtractBlock(block, data);
@@ -277,7 +278,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     void(*injectProgress)(void*, u32, u32), void* arg)
 {
     if (FileExists(pathInPackage, false))
-        throw std::string("STFS: File already exists in the package.\n");
+        throw XboxInternals::Error("STFS: File already exists in the package.\n");
 
     // split the string and open a io
     std::vector<std::string> split = SplitString(pathInPackage, "\\");
@@ -294,7 +295,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw std::string("STFS: The given folder could not be found.\n");
+            throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -303,7 +304,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     }
 
     if (SiblingExists(*folder, fileName))
-        throw std::string("STFS: A file or folder with that name already exists.\n");
+        throw XboxInternals::Error("STFS: A file or folder with that name already exists.\n");
 
     FileIO fileIn(path);
 
@@ -316,7 +317,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     entry.name = fileName;
 
     if (fileName.length() > 0x28)
-        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     entry.fileSize = fileSize;
     entry.flags = ConsecutiveBlocks;
@@ -411,7 +412,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
     void (*injectProgress)(void*, u32, u32), void* arg)
 {
     if (FileExists(pathInPackage, false))
-        throw std::string("STFS: File already exists in the package.\n");
+        throw XboxInternals::Error("STFS: File already exists in the package.\n");
 
     // split the string and open a io
     std::vector<std::string> split = SplitString(pathInPackage, "\\");
@@ -428,7 +429,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw std::string("STFS: The given folder could not be found.\n");
+            throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -437,7 +438,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
     }
 
     if (SiblingExists(*folder, fileName))
-        throw std::string("STFS: A file or folder with that name already exists.\n");
+        throw XboxInternals::Error("STFS: A file or folder with that name already exists.\n");
 
     u32 fileSize = length;
 
@@ -528,12 +529,12 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
     void (*replaceProgress)(void*, u32, u32), void* arg)
 {
     if (entry->nameLen == 0)
-        throw std::string("STFS: File doesn't exists in the package.\n");
+        throw XboxInternals::Error("STFS: File doesn't exists in the package.\n");
 
     FileIO fileIn(path);
 
     if (fileIn.Length() > UINT32_MAX)
-        throw std::string("STFS: File size exceeds the 32-bit on-disk limit.\n");
+        throw XboxInternals::Error("STFS: File size exceeds the 32-bit on-disk limit.\n");
     const u32 fileSize = static_cast<u32>(fileIn.Length());
 
     // The blocks the old entry owns, in chain order. GenerateBlockChain stops on

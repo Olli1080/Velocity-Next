@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/Utils.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
@@ -271,15 +272,15 @@ void Xex::ExtractBaseImageFile(std::string outPath)
     {
         const u64 imageBase = GetImageBaseAddress();
         if (firstResourceFileAddr < imageBase)
-            throw std::string("XEX: Resource address is below the image base.");
+            throw XboxInternals::Error("XEX: Resource address is below the image base.");
         const u64 firstResourceFileDataOffset = firstResourceFileAddr - imageBase;
         if (firstResourceFileDataOffset > baseImageSize)
-            throw std::string("XEX: Resource address is outside the image.");
+            throw XboxInternals::Error("XEX: Resource address is outside the image.");
         baseImageSize = firstResourceFileDataOffset;
     }
 
     if (baseImageSize > UINT32_MAX)
-        throw std::string("XEX: Base image is too large to extract.");
+        throw XboxInternals::Error("XEX: Base image is too large to extract.");
 
     ExtractFromRawData(outPath, 0, static_cast<u32>(baseImageSize));
 }
@@ -300,11 +301,11 @@ void Xex::ExtractResource(std::string resourceName, std::string outPath)
     }
 
     if (!found)
-        throw std::string("XEX: Couldn't find resource to extract.");
+        throw XboxInternals::Error("XEX: Couldn't find resource to extract.");
 
     const u64 imageBase = GetImageBaseAddress();
     if (entry.address < imageBase)
-        throw std::string("XEX: Resource address is below the image base.");
+        throw XboxInternals::Error("XEX: Resource address is below the image base.");
     const u64 resourceOffset = entry.address - imageBase;
 
     BaseIO *rawDataIO = GetRawDataIO();
@@ -313,7 +314,7 @@ void Xex::ExtractResource(std::string resourceName, std::string outPath)
     const u64 available = rawLength > dataStart ? rawLength - dataStart : 0;
     if (resourceOffset > available || entry.size > available - resourceOffset ||
         resourceOffset > UINT32_MAX || entry.size > UINT32_MAX)
-        throw std::string("XEX: Resource is outside the image.");
+        throw XboxInternals::Error("XEX: Resource is outside the image.");
 
     ExtractFromRawData(outPath, static_cast<u32>(resourceOffset), entry.size);
 }
@@ -327,7 +328,7 @@ void Xex::ExtractData(std::string path)
     else if (compressionState == XexSupercompressed)
         ExtractCompressedData(path);
     else if (compressionState == XexDeltaCompressed)
-        throw std::string("XEX: Delta compression (type 3) is not supported yet.\n");
+        throw XboxInternals::Error("XEX: Delta compression (type 3) is not supported yet.\n");
     else if (compressionState == XexDecompressed)
     {
         // Plain, unencrypted image: copy the raw bytes after the header. The
@@ -336,11 +337,11 @@ void Xex::ExtractData(std::string path)
         const u64 dataStart = header.dataAddress;
         const u64 fileLength = io->Length();
         if (dataStart > fileLength)
-            throw std::string("XEX: Data starts past the end of the file.\n");
+            throw XboxInternals::Error("XEX: Data starts past the end of the file.\n");
 
         const u64 dataSize = fileLength - dataStart;
         if (dataSize > UINT32_MAX)
-            throw std::string("XEX: Extracted data is too large.\n");
+            throw XboxInternals::Error("XEX: Extracted data is too large.\n");
 
         ExtractFromRawData(path, 0, static_cast<u32>(dataSize));
     }
@@ -361,7 +362,7 @@ void Xex::ExtractDecryptedData(std::string path) const
     // calculate how many blocks there are
     const u64 fileLength = io->Length();
     if (header.dataAddress > fileLength)
-        throw std::string("XEX: Data starts past the end of the file.\n");
+        throw XboxInternals::Error("XEX: Data starts past the end of the file.\n");
     u32 blockCount = static_cast<u32>(
             (fileLength - header.dataAddress) / XEX_AES_BLOCK_SIZE);
 
@@ -407,7 +408,7 @@ void Xex::ExtractDecompressedData(std::string path)
         // an overrunning run instead; rejecting the table is deliberate.
         const u64 blockTotal = static_cast<u64>(block.size) + block.nullSize;
         if (blockTotal > static_cast<u64>(securityInfo.imageSize) - produced)
-            throw std::string("XEX: The compression block table exceeds the image size.\n");
+            throw XboxInternals::Error("XEX: The compression block table exceeds the image size.\n");
 
         // XeCryptAesCbc decrypts only len>>4 blocks and leaves a partial tail
         // as ciphertext; the loader carries the IV across chunks and runs but
@@ -415,7 +416,7 @@ void Xex::ExtractDecompressedData(std::string path)
         // instead of writing ciphertext into the extracted image. Retail runs
         // are page-aligned, so this only affects hand-built files.
         if (IsEncrypted() && block.size % XEX_AES_BLOCK_SIZE != 0)
-            throw std::string("XEX: Encrypted type-1 run is not AES-block aligned.\n");
+            throw XboxInternals::Error("XEX: Encrypted type-1 run is not AES-block aligned.\n");
 
         // determine how many copy iterations it will take
         u32 copyIterations = block.size / XEX_COPY_BUFFER_SIZE;
@@ -472,7 +473,7 @@ void Xex::ExtractDecompressedData(std::string path)
     // kernel zeroes the rest of the destination (XexpLoadRawImage). Title
     // images can stop short of imageSize (Default.xex: 32 KiB).
     if (produced > securityInfo.imageSize)
-        throw std::string("XEX: The compression block table exceeds the image size.\n");
+        throw XboxInternals::Error("XEX: The compression block table exceeds the image size.\n");
 
     if (produced < securityInfo.imageSize)
     {
@@ -563,7 +564,7 @@ std::string Xex::GetEncryptionStateStr() const
         case Decrypted:
             return "Decrypted";
         default:
-            throw std::string("XEX: Unknown encryption state");
+            throw XboxInternals::Error("XEX: Unknown encryption state");
     }
 }
 
@@ -590,7 +591,7 @@ std::string Xex::GetCompressionStateStr() const
         case XexDecompressed:
             return "Decompressed";
         default:
-            throw std::string("XEX: Invalid compression state.");
+            throw XboxInternals::Error("XEX: Invalid compression state.");
     }
 }
 
@@ -602,7 +603,7 @@ void Xex::Parse()
     // read the header
     header.magic = io->ReadDword();
     if (header.magic != XEX_HEADER_MAGIC)
-        throw std::string("XEX: Invalid header magic.");
+        throw XboxInternals::Error("XEX: Invalid header magic.");
     header.moduleFlags = io->ReadDword();
     header.dataAddress = io->ReadDword();
     header.reserved = io->ReadDword();
@@ -617,7 +618,7 @@ void Xex::Parse()
     const u64 fileLength = io->Length();
     if (header.headerAddress >= header.dataAddress ||
         static_cast<u64>(header.headerAddress) + 0x184 > fileLength)
-        throw std::string("XEX: Invalid security header offset.");
+        throw XboxInternals::Error("XEX: Invalid security header offset.");
 
     io->SetPosition(header.headerAddress);
     securityInfo.size = io->ReadDword();
@@ -876,12 +877,12 @@ void Xex::ParseBaseFileDescriptor(u32 address)
 
     u32 baseFileDescriptorSize = io->ReadDword();
     if (baseFileDescriptorSize < 8)
-        throw std::string("XEX: Invalid base file descriptor size.\n");
+        throw XboxInternals::Error("XEX: Invalid base file descriptor size.\n");
 
     encrypted = !!(io->ReadWord());
     const u16 compression = io->ReadWord();
     if (compression > XexDeltaCompressed)
-        throw std::string("XEX: Unknown compression state.\n");
+        throw XboxInternals::Error("XEX: Unknown compression state.\n");
     compressionState = static_cast<XexCompressionState>(compression);
 
     // Type 1 (raw/zero-based) uses 8-byte blocks. Type 2 uses a digest-chained
@@ -892,18 +893,18 @@ void Xex::ParseBaseFileDescriptor(u32 address)
     {
         if (baseFileDescriptorSize < 0x10 ||
             (baseFileDescriptorSize - 8) % XEX_COMPRESSION_BLOCK_SIZE != 0)
-            throw std::string("XEX: Invalid compression block table.\n");
+            throw XboxInternals::Error("XEX: Invalid compression block table.\n");
 
         // XexpLoadRawImage requires the descriptor to end in a zero dword and
         // stops at the first block whose nullSize is zero; trailing entries are
         // not consumed.
         const u64 descriptorEnd = static_cast<u64>(address) + baseFileDescriptorSize;
         if (descriptorEnd > io->Length())
-            throw std::string("XEX: Compression block table is outside the file.\n");
+            throw XboxInternals::Error("XEX: Compression block table is outside the file.\n");
 
         io->SetPosition(static_cast<u32>(descriptorEnd - 4));
         if (io->ReadDword() != 0)
-            throw std::string("XEX: Compression block table has no terminator.\n");
+            throw XboxInternals::Error("XEX: Compression block table has no terminator.\n");
 
         io->SetPosition(address + 8);
         const u32 blockCount = (baseFileDescriptorSize - 8) / XEX_COMPRESSION_BLOCK_SIZE;
@@ -921,7 +922,7 @@ void Xex::ParseBaseFileDescriptor(u32 address)
     else if (compressionState == XexSupercompressed)
     {
         if (baseFileDescriptorSize < 0x24)
-            throw std::string("XEX: Invalid LZX base file descriptor size.\n");
+            throw XboxInternals::Error("XEX: Invalid LZX base file descriptor size.\n");
 
         compressedBlockSize = io->ReadDword();
         compressedBlock0Size = io->ReadDword();
@@ -929,10 +930,10 @@ void Xex::ParseBaseFileDescriptor(u32 address)
 
         // the kernel requires a power of two here (XexpLoadCompressedImage)
         if (compressedBlockSize == 0 || (compressedBlockSize & (compressedBlockSize - 1)) != 0)
-            throw std::string("XEX: Invalid LZX block size.\n");
+            throw XboxInternals::Error("XEX: Invalid LZX block size.\n");
 
         if (compressedBlock0Size < 0x18)
-            throw std::string("XEX: Invalid LZX first block size.\n");
+            throw XboxInternals::Error("XEX: Invalid LZX first block size.\n");
     }
 }
 
@@ -1076,10 +1077,10 @@ const u8 *Xex::SelectCompressedImageKey()
     const u64 fileLength = io->Length();
 
     if (header.dataAddress >= fileLength)
-        throw std::string("XEX: Compressed data starts past the end of the file.\n");
+        throw XboxInternals::Error("XEX: Compressed data starts past the end of the file.\n");
 
     if (compressedBlock0Size > fileLength - header.dataAddress)
-        throw std::string("XEX: The first compressed block is larger than the file.\n");
+        throw XboxInternals::Error("XEX: The first compressed block is larger than the file.\n");
 
     // read the first block as it is stored in the file
     std::vector<u8> block0(compressedBlock0Size);
@@ -1103,7 +1104,7 @@ const u8 *Xex::SelectCompressedImageKey()
         if (masterKeys[i] != nullptr)
         {
             if ((compressedBlock0Size % XEX_AES_BLOCK_SIZE) != 0)
-                throw std::string("XEX: Encrypted first compressed block is not AES aligned.\n");
+                throw XboxInternals::Error("XEX: Encrypted first compressed block is not AES aligned.\n");
 
             u8 imageKey[XEX_AES_BLOCK_SIZE];
             ComputeImageKey(masterKeys[i], imageKey);
@@ -1129,18 +1130,18 @@ const u8 *Xex::SelectCompressedImageKey()
         }
     }
 
-    throw std::string("XEX: Could not identify the compression key (block 0 digest mismatch).\n");
+    throw XboxInternals::Error("XEX: Could not identify the compression key (block 0 digest mismatch).\n");
 }
 
 void Xex::ExtractCompressedData(std::string path)
 {
     // A type 2 image decompresses to exactly securityInfo.imageSize bytes.
     if (securityInfo.imageSize == 0 || securityInfo.imageSize > MaxDecompressedImageSize)
-        throw std::string("XEX: Unsupported decompressed image size.\n");
+        throw XboxInternals::Error("XEX: Unsupported decompressed image size.\n");
 
     const u64 fileLength = io->Length();
     if (header.dataAddress >= fileLength)
-        throw std::string("XEX: Compressed data starts past the end of the file.\n");
+        throw XboxInternals::Error("XEX: Compressed data starts past the end of the file.\n");
 
     const bool decrypt = (encryptionState == RetailEncrypted || encryptionState == DevKitEncrypted);
 
@@ -1174,13 +1175,13 @@ void Xex::ExtractCompressedData(std::string path)
     while (produced < securityInfo.imageSize)
     {
         if (currentBlockSize < 0x18)
-            throw std::string("XEX: Compressed block is too small.\n");
+            throw XboxInternals::Error("XEX: Compressed block is too small.\n");
 
         if (currentBlockSize > fileLength - cursor)
-            throw std::string("XEX: Compressed block runs past the end of the file.\n");
+            throw XboxInternals::Error("XEX: Compressed block runs past the end of the file.\n");
 
         if (decrypt && (currentBlockSize % XEX_AES_BLOCK_SIZE) != 0)
-            throw std::string("XEX: Encrypted compressed block is not AES aligned.\n");
+            throw XboxInternals::Error("XEX: Encrypted compressed block is not AES aligned.\n");
 
         block.resize(currentBlockSize);
         io->SetPosition(cursor);
@@ -1199,8 +1200,8 @@ void Xex::ExtractCompressedData(std::string path)
         ComputeSha1(block.data(), currentBlockSize, hash);
 
         if (memcmp(hash, expectedHash, sizeof(expectedHash)) != 0)
-            throw std::string("XEX: Compressed block ") + std::to_string(blockIndex) +
-                " failed its digest check (corrupt data or wrong key).\n";
+            throw XboxInternals::Error(std::string("XEX: Compressed block ") + std::to_string(blockIndex) +
+                " failed its digest check (corrupt data or wrong key).\n");
 
         // chunk list: { u16 compressedLength; u8 data[compressedLength]; } until u16 0
         size_t offset = 0x18;
@@ -1214,7 +1215,7 @@ void Xex::ExtractCompressedData(std::string path)
                 break;
 
             if (chunkLength > currentBlockSize - offset)
-                throw std::string("XEX: Compressed chunk runs past the end of its block.\n");
+                throw XboxInternals::Error("XEX: Compressed chunk runs past the end of its block.\n");
 
             // each chunk decodes to one frame, the last one to the remainder
             const u32 expectedOutput = std::min<u32>(XexLzxDecoder::FrameSize,
@@ -1239,7 +1240,7 @@ void Xex::ExtractCompressedData(std::string path)
         blockIndex++;
 
         if (currentBlockSize == 0 && produced < securityInfo.imageSize)
-            throw std::string("XEX: The compressed block chain ended before the image was complete.\n");
+            throw XboxInternals::Error("XEX: The compressed block chain ended before the image was complete.\n");
     }
 
     outFile.Close();

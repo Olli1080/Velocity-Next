@@ -3,6 +3,7 @@
 #include "UserPrompt.h"
 #include "package/PackageSummary.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
 #include <algorithm>
@@ -19,9 +20,9 @@ namespace
         {
             std::rethrow_exception(error);
         }
-        catch (const std::string &message)
+        catch (const XboxInternals::Error &message)
         {
-            return QString::fromStdString(message);
+            return QString::fromUtf8(message.what());
         }
         catch (const std::exception &e)
         {

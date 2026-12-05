@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Account/AccountHelpers.h>
 #include <XboxInternals/ByteOrder.h>
 
@@ -21,7 +22,7 @@ std::string AccountHelpers::SubscriptionTierToString(SubscriptionTier tier)
         case FamilyGold:
             return std::string("Family Gold");
         default:
-            throw std::string("Account: Invalid 'Subscription Tier' value.\n");
+            throw XboxInternals::Error("Account: Invalid 'Subscription Tier' value.\n");
     }
 }
 

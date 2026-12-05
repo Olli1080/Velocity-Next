@@ -17,6 +17,7 @@
 
 #include "package/TextDecoding.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/AvatarAsset/AvatarAsset.h>
 #include <XboxInternals/AvatarAsset/Ytgr.h>
 #include <XboxInternals/Disc/Asf.h>
@@ -107,7 +108,7 @@ LocalCopy CopyToTemp(Source &source, QWidget *parent)
 
     auto directory = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/velocity-open-XXXXXX");
     if (!directory->isValid())
-        throw std::string("Could not create a temporary directory.");
+        throw XboxInternals::Error("Could not create a temporary directory.");
     const QString path = directory->filePath(SafeFileName(source.name));
 
     std::unique_ptr<BaseIO> io = source.openIO();
@@ -115,7 +116,7 @@ LocalCopy CopyToTemp(Source &source, QWidget *parent)
 
     QFile out(path);
     if (!out.open(QIODevice::WriteOnly))
-        throw std::string("Could not create a temporary copy of the file.");
+        throw XboxInternals::Error("Could not create a temporary copy of the file.");
 
     QProgressDialog progress(QObject::tr("Copying %1...").arg(source.name), QObject::tr("Cancel"),
             0, 1000, parent);
@@ -129,7 +130,7 @@ LocalCopy CopyToTemp(Source &source, QWidget *parent)
         const u32 chunk = static_cast<u32>(std::min<u64>(buffer.size(), total - done));
         io->ReadBytes(buffer.data(), chunk);
         if (out.write(reinterpret_cast<const char *>(buffer.data()), chunk) != chunk)
-            throw std::string("Could not write the temporary copy of the file.");
+            throw XboxInternals::Error("Could not write the temporary copy of the file.");
         done += chunk;
 
         progress.setValue(static_cast<int>(done * 1000 / total));
@@ -148,7 +149,7 @@ QByteArray ReadAll(Source &source)
     {
         QFile file(source.localPath);
         if (!file.open(QIODevice::ReadOnly))
-            throw std::string("The file could not be read.");
+            throw XboxInternals::Error("The file could not be read.");
         return file.readAll();
     }
 
@@ -290,7 +291,7 @@ void OpenVideo(Source &source, const Context &context)
         const bool drm = XboxInternals::Asf::IsDrmProtected(probe.get());
         probe->Close();
         if (drm)
-            throw std::string("This video is DRM-protected (Windows Media DRM / PlayReady) "
+            throw XboxInternals::Error("This video is DRM-protected (Windows Media DRM / PlayReady) "
                               "and cannot be played.");
     }
 
@@ -313,7 +314,7 @@ void OpenVideo(Source &source, const Context &context)
     const QString problem = Content::VideoCopyProblem(source.size,
             storage.isValid() ? std::optional<u64>(storage.bytesAvailable()) : std::nullopt);
     if (!problem.isEmpty())
-        throw problem.toStdString();
+        throw XboxInternals::Error(problem.toStdString());
 
     LocalCopy copy = CopyToTemp(source, context.parent);
     if (copy.path.isEmpty())
@@ -365,7 +366,7 @@ void Open(Type type, Source &source, const Context &context)
 
     const QString sizeProblem = Content::SizeProblem(type, source.size);
     if (!sizeProblem.isEmpty())
-        throw sizeProblem.toStdString();
+        throw XboxInternals::Error(sizeProblem.toStdString());
 
     switch (type)
     {
@@ -377,7 +378,7 @@ void Open(Type type, Source &source, const Context &context)
         case Type::Svod:
         {
             if (!source.openSvod)
-                throw std::string("GOD / SVOD content can only be opened from a device or "
+                throw XboxInternals::Error("GOD / SVOD content can only be opened from a device or "
                                   "from the local disk.");
             SVOD *svod = source.openSvod();
             if (source.readersEndWithCall)
@@ -431,7 +432,7 @@ void Open(Type type, Source &source, const Context &context)
             const QByteArray data = ReadAll(source);
             QImage image;
             if (!image.loadFromData(data))
-                throw std::string("The file is not a supported image.");
+                throw XboxInternals::Error("The file is not a supported image.");
             Present(new ImageDialog(image, source.name, parent), context);
             return;
         }
@@ -469,12 +470,12 @@ bool OpenContent(Type type, Source &source, const Context &context)
     {
         Open(type, source, context);
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::warning(context.parent, QObject::tr("Problem Opening"),
                 QObject::tr("%1 could not be opened.\n\n%2")
                         .arg(source.name.isEmpty() ? QObject::tr("The file") : source.name,
-                             QString::fromStdString(error)));
+                             QString::fromUtf8(error.what())));
     }
     catch (const std::exception &error)
     {

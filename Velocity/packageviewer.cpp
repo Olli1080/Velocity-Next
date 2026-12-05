@@ -6,6 +6,7 @@
 #include "multiprogressdialog.h"
 #include "contentopener.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/StfsIO.h>
 
 #include <QSet>
@@ -523,9 +524,9 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
             }
         }
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        QMessageBox::critical(this, "Error", "The operation failed.\n\n" + QString::fromStdString(error));
+        QMessageBox::critical(this, "Error", "The operation failed.\n\n" + QString::fromUtf8(error.what()));
         presenter->reload();
     }
     catch (const std::exception &error)
@@ -554,7 +555,7 @@ void PackageViewer::OpenItem(QTreeWidgetItem *item, const QString &type)
     {
         std::unique_ptr<StfsIO> io = package->GetStfsIO(path);
         if (!io)
-            throw std::string("The file could not be found in the package.");
+            throw XboxInternals::Error("The file could not be found in the package.");
         return io;
     };
     source.writeBack = [this, path](const QString &editedCopy)

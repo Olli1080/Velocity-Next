@@ -1,4 +1,6 @@
 #include "xeniasaveexportwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_xeniasaveexportwizard.h"
 
 #include <algorithm>
@@ -421,13 +423,13 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
     QString targetXuidHex = ui->txtTargetXuid->text();
 
     if (!QFile::exists(entry.bodyPath))
-        throw std::string("Source file no longer exists: " + entry.bodyPath.toStdString());
+        throw XboxInternals::Error("Source file no longer exists: " + entry.bodyPath.toStdString());
 
     // Read the source header, patching its console-type byte if needed (see below),
     // and open it read-only just to pull out its metadata fields.
     QFile headerFile(entry.headerPath);
     if (!headerFile.open(QIODevice::ReadOnly))
-        throw std::string("Could not read: " + entry.headerPath.toStdString());
+        throw XboxInternals::Error("Could not read: " + entry.headerPath.toStdString());
     QByteArray headerBytes = headerFile.readAll();
     headerFile.close();
 
@@ -448,7 +450,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
     {
         QFile tempHeaderFile(tempHeaderPath);
         if (!tempHeaderFile.open(QIODevice::WriteOnly))
-            throw std::string("Could not create a temporary file to read source metadata.");
+            throw XboxInternals::Error("Could not create a temporary file to read source metadata.");
         tempHeaderFile.write(headerBytes);
     }
 
@@ -547,9 +549,9 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
             {
                 newPkg.Resign(kvPath.toStdString());
             }
-            catch (std::string &e)
+            catch (const XboxInternals::Error &e)
             {
-                throw std::string("KeyVault signing failed (wrong or incomplete KV.bin?): " + e);
+                throw XboxInternals::Error("KeyVault signing failed (wrong or incomplete KV.bin?): " + std::string(e.what()));
             }
         }
 
@@ -557,9 +559,9 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
         }
 
         if (QFile::exists(destPath) && !QFile::remove(destPath))
-            throw std::string("Could not replace existing file: " + destPath.toStdString());
+            throw XboxInternals::Error("Could not replace existing file: " + destPath.toStdString());
         if (!QFile::rename(partPath, destPath))
-            throw std::string("Could not move the finished package into place: " + destPath.toStdString());
+            throw XboxInternals::Error("Could not move the finished package into place: " + destPath.toStdString());
     }
     catch (...)
     {
@@ -590,16 +592,12 @@ void XeniaSaveExportWizard::onFinished(int status)
             exportSave(entry);
             successCount++;
         }
-        catch (std::string &ex)
+        catch (const XboxInternals::Error &ex)
         {
             failures << tr("%1/%2/%3: %4").arg(entry.titleId, entry.contentType, entry.slotName,
-                    QString::fromStdString(ex));
+                    QString::fromUtf8(ex.what()));
         }
-        catch (QString &ex)
-        {
-            failures << tr("%1/%2/%3: %4").arg(entry.titleId, entry.contentType, entry.slotName, ex);
-        }
-        catch (std::exception &ex)
+        catch (const std::exception &ex)
         {
             failures << tr("%1/%2/%3: %4").arg(entry.titleId, entry.contentType, entry.slotName, ex.what());
         }

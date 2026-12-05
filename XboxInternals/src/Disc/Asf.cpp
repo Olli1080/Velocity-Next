@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Disc/Asf.h>
 
 #include <algorithm>
@@ -110,7 +111,7 @@ bool XboxInternals::Asf::IsDrmProtected(BaseIO *io)
                 ContainsGuid(header, kExtendedContentEncryption) ||
                 ContainsGuid(header, kAdvancedContentEncryption);
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
         return false;
     }

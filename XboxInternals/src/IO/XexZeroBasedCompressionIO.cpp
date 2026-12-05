@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/XexZeroBasedCompressionIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
@@ -13,7 +14,7 @@ XexZeroBasedCompressionIO::XexZeroBasedCompressionIO(BaseIO *io, Xex *xex) :
 void XexZeroBasedCompressionIO::ReadBytes(u8 *outBuffer, u32 readLength)
 {
     if (Length() < (position + readLength))
-        throw std::string("XexZeroBasedCompressionIO: Cannot read beyond end of data.");
+        throw XboxInternals::Error("XexZeroBasedCompressionIO: Cannot read beyond end of data.");
 
     u32 bytesRemaining = readLength;
     while (bytesRemaining > 0)
@@ -57,7 +58,7 @@ void XexZeroBasedCompressionIO::ReadBytes(u8 *outBuffer, u32 readLength)
         }
 
         if (!foundBlock)
-            throw std::string("XexZeroBasedCompressionIO: Position is outside the compression table.");
+            throw XboxInternals::Error("XexZeroBasedCompressionIO: Position is outside the compression table.");
 
         // read the data bytes in
         if (isData)

@@ -22,6 +22,7 @@
 
 #include <exception>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 #include <QStandardPaths>
 #include <QStringList>
@@ -86,11 +87,11 @@ public:
             resign(kvPath);
             return true;
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(parent, QObject::tr("Resign Failed"),
                     QObject::tr("The package could not be resigned.\n\n%1")
-                            .arg(QString::fromStdString(error)));
+                            .arg(QString::fromUtf8(error.what())));
         }
         catch (const std::exception &error)
         {

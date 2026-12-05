@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Disc/Svod.h>
 
 #include <botan/hash.h>
@@ -101,18 +102,18 @@ SVOD::SVOD(std::string rootPath, FatxDrive *drive, bool readFileListing)
     // data block 0.
     u32 headerBlock = 0;
     if (!XboxInternals::SvodLayout::GdfHeaderBlock(dataBlockOffset, enhanced, &headerBlock))
-        throw std::string("SVOD: The GDF volume descriptor is inside the skipped prefix.\n");
+        throw XboxInternals::Error("SVOD: The GDF volume descriptor is inside the skipped prefix.\n");
 
     baseAddress = static_cast<u32>(XboxInternals::SvodLayout::DataBlockAddress(headerBlock));
     offset = static_cast<u32>(XboxInternals::SvodLayout::DataBlockAddress(0));
 
     if (metaData->fileSystem != FileSystemSVOD)
-        throw std::string("SVOD: Invalid file system header.\n");
+        throw XboxInternals::Error("SVOD: Invalid file system header.\n");
 
     // A zero data-block count would silently disable the volume bound in
     // SvodLayout::Map, so a corrupt/truncated descriptor must fail here.
     if (metaData->svodVolumeDescriptor.dataBlockCount == 0)
-        throw std::string("SVOD: The data volume is empty.\n");
+        throw XboxInternals::Error("SVOD: The data volume is empty.\n");
 
     switch (metaData->contentType)
     {
@@ -121,7 +122,7 @@ SVOD::SVOD(std::string rootPath, FatxDrive *drive, bool readFileListing)
         case XboxOriginalGame:
             break;
         default:
-            throw std::string("SVOD: Unrecognized content type.\n");
+            throw XboxInternals::Error("SVOD: Unrecognized content type.\n");
     }
 
     if (drive == nullptr)
@@ -140,7 +141,7 @@ SVOD::SVOD(std::string rootPath, FatxDrive *drive, bool readFileListing)
     GdfxReadHeader(io.get(), &header);
 
     if (!VerifyRoot())
-        throw std::string("SVOD: Root hash does not match part 0.\n");
+        throw XboxInternals::Error("SVOD: Root hash does not match part 0.\n");
 
     if (readFileListing)
         GetFileListing();
@@ -162,7 +163,7 @@ SVOD::~SVOD()
 void SVOD::Resign(std::string kvPath)
 {
     if (metaData->magic != CON)
-        throw std::string("SVOD: Can only resign console systems.\n");
+        throw XboxInternals::Error("SVOD: Can only resign console systems.\n");
     metaData->ResignHeader(kvPath);
 }
 
@@ -171,14 +172,14 @@ void SVOD::SectorToAddress(u32 sector, u32 *addressInDataFile, u32 *dataFileInde
     if (!XboxInternals::SvodLayout::Map(sector, SvodDataBlockOffset(*metaData),
             SvodIsEnhanced(*metaData), addressInDataFile, dataFileIndex,
             metaData->svodVolumeDescriptor.dataBlockCount))
-        throw std::string("SVOD: Sector outside the data volume.\n");
+        throw XboxInternals::Error("SVOD: Sector outside the data volume.\n");
 }
 
 void SVOD::ValidateDataFiles()
 {
     const u32 expected = metaData->dataFileCount;
     if (expected == 0 || expected > 0x38)
-        throw std::string("SVOD: Invalid data file count.\n");
+        throw XboxInternals::Error("SVOD: Invalid data file count.\n");
 
     const auto &paths = io->FilePaths();
     for (u32 i = 0; i < expected; ++i)
@@ -199,7 +200,7 @@ void SVOD::ValidateDataFiles()
         }
 
         if (!found)
-            throw std::string("SVOD: Missing data part ") + name + ".\n";
+            throw XboxInternals::Error(std::string("SVOD: Missing data part ") + name + ".\n");
     }
 }
 
@@ -313,7 +314,7 @@ GdfxFileEntry SVOD::GetFileEntry(std::string path, std::vector<GdfxFileEntry> *l
         path.erase(0, 1);
 
     if (path.empty())
-        throw std::string("SVOD: Empty path.\n");
+        throw XboxInternals::Error("SVOD: Empty path.\n");
 
     const size_t separator = path.find('/');
     const std::string entryName = path.substr(0, separator);
@@ -329,7 +330,7 @@ GdfxFileEntry SVOD::GetFileEntry(std::string path, std::vector<GdfxFileEntry> *l
         return GetFileEntry(path.substr(separator + 1), &entry.files);
     }
 
-    throw std::string("SVOD: File not found.\n");
+    throw XboxInternals::Error("SVOD: File not found.\n");
 }
 
 SvodIO SVOD::GetSvodIO(std::string path)
@@ -345,7 +346,7 @@ SvodIO SVOD::GetSvodIO(GdfxFileEntry entry)
 void SVOD::Rehash(void (*progress)(u32, u32, void*), void *arg)
 {
     if (metaData->magic != CON)
-        throw std::string("SVOD: Rehash is only supported for console-signed packages; the LIVE package signature cannot be recomputed.\n");
+        throw XboxInternals::Error("SVOD: Rehash is only supported for console-signed packages; the LIVE package signature cannot be recomputed.\n");
 
     u32 fileCount = io->FileCount();
     u8 master[0x1000] = {0};
@@ -362,18 +363,18 @@ void SVOD::Rehash(void (*progress)(u32, u32, void*), void *arg)
 
         const u32 fileLength = io->CurrentFileLength();
         if (fileLength < 0x2000)
-            throw std::string("SVOD: Data part is too small for a master block.\n");
+            throw XboxInternals::Error("SVOD: Data part is too small for a master block.\n");
 
         const u64 hashBytes = static_cast<u64>(fileLength) - 0x2000;
         const u32 hashTableCount = static_cast<u32>(
                 (hashBytes + XboxInternals::SvodLayout::kGroupStrideBytes - 1) /
                 XboxInternals::SvodLayout::kGroupStrideBytes);
         if (hashTableCount > XboxInternals::SvodLayout::kGroupsPerPart)
-            throw std::string("SVOD: Hash table count exceeds the master block.\n");
+            throw XboxInternals::Error("SVOD: Hash table count exceeds the master block.\n");
 
         const u64 tableBytes = static_cast<u64>(hashTableCount) * 0x1000;
         if (static_cast<u64>(fileLength) < 0x1000 + tableBytes)
-            throw std::string("SVOD: Data part is shorter than its hash tables.\n");
+            throw XboxInternals::Error("SVOD: Data part is shorter than its hash tables.\n");
 
         u32 totalBlockCount = static_cast<u32>(
                 (static_cast<u64>(fileLength) - 0x1000 - tableBytes) >> 0xC);
@@ -426,7 +427,7 @@ void SVOD::Rehash(void (*progress)(u32, u32, void*), void *arg)
     // corrupt value used to underflow to ~4 GiB or read past the file.
     const u32 alignedHeaderSize = (metaData->headerSize + 0xFFF) & 0xFFFFF000;
     if (alignedHeaderSize < 0x344 || static_cast<u64>(alignedHeaderSize) > rootFile->Length())
-        throw std::string("SVOD: Invalid header size while rehashing.\n");
+        throw XboxInternals::Error("SVOD: Invalid header size while rehashing.\n");
 
     const u32 dataLen = alignedHeaderSize - 0x344;
     std::vector<u8> buff(dataLen);
@@ -542,7 +543,7 @@ void SVOD::HashBlock(u8 *block, u8 *outHash)
 void SVOD::WriteFileEntry(GdfxFileEntry *entry)
 {
     if (metaData->magic != CON)
-        throw std::string("SVOD: Only console-signed (CON) packages can be modified; "
+        throw XboxInternals::Error("SVOD: Only console-signed (CON) packages can be modified; "
                 "a LIVE/PIRS signature cannot be recomputed after the hashes change.\n");
 
     io->SetPosition(entry->address, static_cast<int>(entry->fileIndex));

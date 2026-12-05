@@ -1,6 +1,7 @@
 #include "xexdialog.h"
 #include "ui_xexdialog.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 #include <XboxInternals/Utils.h>
 
@@ -213,10 +214,10 @@ void XexDialog::on_pushButton_clicked()
     {
         xex->ExtractBaseImageFile(outBaseFilePath.toStdString());
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error Extracting Base File", "An error occurred while extracting the base file.\n\n" +
-                              QString::fromStdString(error));
+                              QString::fromUtf8(error.what()));
     }
 }
 
@@ -248,10 +249,10 @@ void XexDialog::showContextMenu(QPoint point)
             {
                 xex->ExtractResource(fileName.toStdString(), outPath.toStdString());
             }
-            catch (std::string error)
+            catch (const XboxInternals::Error &error)
             {
                 QMessageBox::critical(this, "Extracting Error", "An error occurred while extracted a file.\n\n" +
-                                      QString::fromStdString(error));
+                                      QString::fromUtf8(error.what()));
             }
         }
     }

@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/IndexableMultiFileIO.h>
 
 #include <algorithm>
@@ -10,13 +11,13 @@ IndexableMultiFileIO::~IndexableMultiFileIO() = default;
 void IndexableMultiFileIO::SetPosition(u32 newAddressInFile, int desiredFileIndex)
 {
     if (files.empty())
-        throw std::string("MultiFileIO: No files are loaded.\n");
+        throw XboxInternals::Error("MultiFileIO: No files are loaded.\n");
 
     if (desiredFileIndex == -1)
         desiredFileIndex = static_cast<int>(fileIndex);
 
     if (desiredFileIndex < 0 || static_cast<size_t>(desiredFileIndex) >= files.size())
-        throw std::string("MultiFileIO: Specified file index is out of range\n");
+        throw XboxInternals::Error("MultiFileIO: Specified file index is out of range\n");
 
     if (currentIO == nullptr || static_cast<u32>(desiredFileIndex) != fileIndex)
     {
@@ -31,7 +32,7 @@ void IndexableMultiFileIO::SetPosition(u32 newAddressInFile, int desiredFileInde
 
     // The end of a part is a valid position; past it is not.
     if (newAddressInFile > CurrentFileLength())
-        throw std::string("MultiFileIO: Cannot seek beyond the end of the file\n");
+        throw XboxInternals::Error("MultiFileIO: Cannot seek beyond the end of the file\n");
 
     currentIO->SetPosition(newAddressInFile);
     addressInFile = newAddressInFile;
@@ -48,7 +49,7 @@ void IndexableMultiFileIO::ensureAvailable(u32 len)
     }
 
     if (available < len)
-        throw std::string("MultiFileIO: Cannot access beyond the end of the last file\n");
+        throw XboxInternals::Error("MultiFileIO: Cannot access beyond the end of the last file\n");
 }
 
 void IndexableMultiFileIO::GetPosition(u32 *addressOut, u32 *fileIndexOut)
@@ -64,7 +65,7 @@ void IndexableMultiFileIO::GetPosition(u32 *addressOut, u32 *fileIndexOut)
 u32 IndexableMultiFileIO::CurrentFileLength()
 {
     if (currentIO == nullptr) {
-        throw std::string("MultiFileIO: No current file is open\n");
+        throw XboxInternals::Error("MultiFileIO: No current file is open\n");
     }
 
     currentIO->SetPosition(0, std::ios_base::end);
@@ -143,10 +144,10 @@ u32 IndexableMultiFileIO::FileCount()
 
 void IndexableMultiFileIO::SetPosition(u64, std::ios_base::seekdir)
 {
-    throw std::string("MultiFileIO: Unused function has been called.\n");
+    throw XboxInternals::Error("MultiFileIO: Unused function has been called.\n");
 }
 
 u64 IndexableMultiFileIO::GetPosition()
 {
-    throw std::string("MultiFileIO: Unused function has been called.\n");
+    throw XboxInternals::Error("MultiFileIO: Unused function has been called.\n");
 }

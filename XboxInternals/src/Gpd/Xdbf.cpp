@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/Xdbf.h>
 #include <XboxInternals/Utils.h>
 #include <stdio.h>
@@ -102,7 +103,7 @@ void Xdbf::Clean()
         {
             std::error_code ignore;
             std::filesystem::remove(tempFilePath, ignore);
-            throw std::string("XDBF: Could not replace the file while cleaning it.\n");
+            throw XboxInternals::Error("XDBF: Could not replace the file while cleaning it.\n");
         }
 
         std::error_code moveError;
@@ -112,7 +113,7 @@ void Xdbf::Clean()
             std::error_code ignore;
             std::filesystem::rename(backupPath, targetPath, ignore);
             std::filesystem::remove(tempFilePath, ignore);
-            throw std::string("XDBF: Could not replace the file while cleaning it.\n");
+            throw XboxInternals::Error("XDBF: Could not replace the file while cleaning it.\n");
         }
 
         std::error_code ignore;
@@ -203,7 +204,7 @@ void Xdbf::readHeader()
     // ensure the magic is correct
     header.magic = io->ReadDword();
     if (header.magic != 0x58444246)
-        throw std::string("Xdbf: Invalid magic.\n");
+        throw XboxInternals::Error("Xdbf: Invalid magic.\n");
 
     // read in the rest of the header
     header.version = io->ReadDword();
@@ -248,7 +249,7 @@ SyncData Xdbf::readSyncData(XdbfEntry entry)
 {
     // make sure the entry passed in is sync data
     if (entry.type == Image || entry.type == String || (entry.id != 0x200000000 && entry.id != 2))
-        throw std::string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
+        throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
     u32 pos = (u32)io->GetPosition();
@@ -289,7 +290,7 @@ SyncList Xdbf::readSyncList(XdbfEntry entry)
 {
     // make sure the entry passed in is a sync list
     if (entry.type == Image || entry.type == String || (entry.id != 0x100000000 && entry.id != 1))
-        throw std::string("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
+        throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
     u32 pos = (u32)io->GetPosition();
@@ -375,7 +376,7 @@ u32 Xdbf::GetSpecifier(u32 address)
 {
     u32 headerSize = (header.entryTableLength * 0x12) + (header.freeMemTableLength * 8) + 0x18;
     if (address < headerSize)
-        throw std::string("Xdbf: Invalid address for converting.\n");
+        throw XboxInternals::Error("Xdbf: Invalid address for converting.\n");
     return address - headerSize;
 }
 
@@ -420,11 +421,11 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             entries = &avatarAwards.entries;
             break;
         default:
-            throw std::string("Xdbf: Error creating entry. Invalid entry type.\n");
+            throw XboxInternals::Error("Xdbf: Error creating entry. Invalid entry type.\n");
     }
     for (u32 i = 0; i < entries->size(); i++)
         if (entries->at(i).id == entry.id)
-            throw std::string("Xdbf: Error creating entry. Entry already exists.\n");
+            throw XboxInternals::Error("Xdbf: Error creating entry. Entry already exists.\n");
 
     // allocate memory for the entry
     entry.addressSpecifier = GetSpecifier(AllocateMemory(size));
@@ -434,7 +435,7 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
     {
             default: break;
         case Undefined:
-            throw std::string("Xdbf: Cannot create entry with Undefined type.\n");
+            throw XboxInternals::Error("Xdbf: Cannot create entry with Undefined type.\n");
         case Achievement:
         {
             // add the entry to the list
@@ -785,7 +786,7 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
             group = &avatarAwards;
             break;
         default:
-            throw std::string("Xdbf: Error updating entry. Invalid entry type.\n");
+            throw XboxInternals::Error("Xdbf: Error updating entry. Invalid entry type.\n");
     }
 
     // find the entry in the table and update it
@@ -892,7 +893,7 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
             entryList = &avatarAwards.entries;
             break;
         default:
-            throw std::string("Xdbf: Error rewriting entry, entry type not supported.\n");
+            throw XboxInternals::Error("Xdbf: Error rewriting entry, entry type not supported.\n");
     }
 
     // make sure the entry already exists
@@ -901,7 +902,7 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
         if (entryList->at(i).id == entry.id)
             break;
     if (i == entryList->size())
-        throw std::string("Xdbf: Error rewriting entry, entry not found.\n");
+        throw XboxInternals::Error("Xdbf: Error rewriting entry, entry not found.\n");
 
     // if the size has changed, then we need to reallocate memory
     if (entry.length != entryList->at(i).length)
@@ -950,7 +951,7 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
             group = &avatarAwards;
             break;
         default:
-            throw std::string("Xdbf: Error deleting entry. Invalid entry type.\n");
+            throw XboxInternals::Error("Xdbf: Error deleting entry. Invalid entry type.\n");
     }
     u32 index;
     for (index = 0; index < entries->size(); index++)
@@ -958,7 +959,7 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
             break;
     // if the entry doesn't exist then we have some problems
     if (index == entries->size())
-        throw std::string("Xdbf: Error deleting entry. Specified entry doesn't exist.");
+        throw XboxInternals::Error("Xdbf: Error deleting entry. Specified entry doesn't exist.");
 
     // deallocate the entry's memory
     DeallocateMemory(GetRealAddress(entry.addressSpecifier), entry.length);
@@ -996,7 +997,7 @@ WriteSyncs:
         case String:
             break;
         default:
-            throw std::string("Xdbf: Error deleting entry. Invalid entry type.\n");
+            throw XboxInternals::Error("Xdbf: Error deleting entry. Invalid entry type.\n");
     }
 
     // re-Write the entry table

@@ -1,4 +1,6 @@
 #include "profilecleanerwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_profilecleanerwizard.h"
 
 ProfileCleanerWizard::ProfileCleanerWizard(QWidget *parent) :
@@ -58,10 +60,10 @@ void ProfileCleanerWizard::on_pushButton_clicked()
     {
         opened = std::make_unique<StfsPackage>(filePath.toStdString());
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while opening your profile.\n\n" + QString::fromStdString(error));
+                "An error occurred while opening your profile.\n\n" + QString::fromUtf8(error.what()));
         return;
     }
 
@@ -138,10 +140,10 @@ void ProfileCleanerWizard::clean()
                 gpd.Clean();
                 QApplication::processEvents();
             }
-            catch (std::string error)
+            catch (const XboxInternals::Error &error)
             {
                 QMessageBox::critical(this, "Clean Error",
-                        "An error has occurred while cleaning your profile.\n\n" + QString::fromStdString(error));
+                        "An error has occurred while cleaning your profile.\n\n" + QString::fromUtf8(error.what()));
 
                 deleteAllRecursive(QDir(directory));
                 d.rmdir(directory);
@@ -294,9 +296,9 @@ void ProfileCleanerWizard::injectAll(StfsPackage *profile, QDir currentDirectory
                       currentStfsDir + dirs.at(i).fileName() + "\\");
         }
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
-        qDebug() << "Clean error: " << QString::fromStdString(error);
+        qDebug() << "Clean error: " << QString::fromUtf8(error.what());
         return;
     }
 }

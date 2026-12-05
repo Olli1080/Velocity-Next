@@ -2,6 +2,7 @@
 
 #include "profile/Gamercard.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Hex.h>
 #include <XboxInternals/Utils.h>
 
@@ -36,10 +37,6 @@ namespace
         try
         {
             std::rethrow_exception(error);
-        }
-        catch (const std::string &message)
-        {
-            return message;
         }
         catch (const std::exception &e)
         {
@@ -265,14 +262,14 @@ void ProfileSession::extractGameGpd(u32 titleId, const std::string &path)
 void ProfileSession::extractAwardGpd(u32 titleId, const std::string &path)
 {
     if (!pecPackage)
-        throw std::string("The profile has no PEC.\n");
+        throw XboxInternals::Error("The profile has no PEC.\n");
     pecPackage->ExtractFile(GpdName(titleId), path);
 }
 
 SaveReport ProfileSession::save(const std::string &kvPath)
 {
     if (saved)
-        throw std::string("The profile has already been saved.\n");
+        throw XboxInternals::Error("The profile has already been saved.\n");
     saved = true;
 
     SaveReport report;

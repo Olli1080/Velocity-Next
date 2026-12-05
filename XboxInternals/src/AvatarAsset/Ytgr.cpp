@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/AvatarAsset/Ytgr.h>
 
 #include <botan/hash.h>
@@ -22,7 +23,7 @@ void Ytgr::Parse()
     // verify the magic
     magic = io->ReadDword();
     if (magic != 0x59544752)
-        throw std::string("Ytgr: Invalid magic.");
+        throw XboxInternals::Error("Ytgr: Invalid magic.");
 
     // read the version
     io->SetEndian(LittleEndian);
@@ -34,7 +35,7 @@ void Ytgr::Parse()
 
     structSize = io->ReadDword();
     if (structSize != 0x130)
-        throw std::string("Ytgr: Invalid struct size.");
+        throw XboxInternals::Error("Ytgr: Invalid struct size.");
 
     // parse the timestamp
     FileTime fileTime;

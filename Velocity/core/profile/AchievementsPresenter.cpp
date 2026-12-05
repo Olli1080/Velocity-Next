@@ -1,5 +1,7 @@
 #include "profile/AchievementsPresenter.h"
 
+#include <XboxInternals/Error.h>
+
 #include "profile/Achievements.h"
 #include "UserPrompt.h"
 
@@ -123,9 +125,9 @@ void AchievementsPresenter::changeState(UnlockState state)
     {
         SetAchievementState(*titles.dashboard, *game, index, state, clock());
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("updating the achievement", error);
+        reportError("updating the achievement", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -155,9 +157,9 @@ void AchievementsPresenter::changeUnlockTime(const QDateTime &time)
                 static_cast<unsigned int>(time.time().msec())))
             return;
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("updating the unlock time", error);
+        reportError("updating the unlock time", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -184,9 +186,9 @@ void AchievementsPresenter::unlockAllInGame()
     {
         UnlockAllAchievements(*titles.dashboard, *game);
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("unlocking the achievements", error);
+        reportError("unlocking the achievements", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -215,10 +217,10 @@ void AchievementsPresenter::unlockAllGames(const std::function<void(int done)> &
             if (game.gpd != nullptr && game.title != nullptr)
                 UnlockAllAchievements(*titles.dashboard, game);
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             reportError("unlocking the achievements of " +
-                    QString::fromStdWString(game.title->gameName), error);
+                    QString::fromStdWString(game.title->gameName), error.what());
             break;
         }
         catch (const std::exception &error)
@@ -247,9 +249,9 @@ void AchievementsPresenter::addAchievement(const AchievementEntry &entry, const 
     {
         index = AddAchievement(*titles.dashboard, *game, entry, image);
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("creating the achievement", error);
+        reportError("creating the achievement", error.what());
         return;
     }
     catch (const std::exception &error)

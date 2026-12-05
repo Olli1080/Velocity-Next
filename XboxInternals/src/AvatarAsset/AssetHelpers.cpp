@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 
 std::string AssetHelpers::AssetSubcategoryToString(AssetSubcategory category)
@@ -137,7 +138,7 @@ std::string AssetHelpers::AssetSubcategoryToString(AssetSubcategory category)
         case WristwearWatch:
             return std::string("Wristwear, Watch");
         default:
-            throw std::string("Asset: Error converting 'AssetSubcategory' to string, invalid value.\n");
+            throw XboxInternals::Error("Asset: Error converting 'AssetSubcategory' to string, invalid value.\n");
     }
 }
 
@@ -152,7 +153,7 @@ std::string AssetHelpers::AssetGenderToString(AssetGender gender)
         case Both:
             return std::string("Both");
         default:
-            throw std::string("Asset: Error converting 'AssetGender' to string, invalid value.");
+            throw XboxInternals::Error("Asset: Error converting 'AssetGender' to string, invalid value.");
     }
 }
 
@@ -165,7 +166,7 @@ std::string AssetHelpers::SkeletonVersionToString(SkeletonVersion version)
         case Natal:
             return std::string("Natal");
         default:
-            throw std::string("Asset: Invalid 'Skeleton Version' value.\n");
+            throw XboxInternals::Error("Asset: Invalid 'Skeleton Version' value.\n");
     }
 }
 
@@ -194,7 +195,7 @@ std::string AssetHelpers::BlockIDToString(STRRBBlockId id)
         case STRBTexture:
             return std::string("Texture");
         default:
-            throw std::string("STRB: Invalid 'STRBBlockId' value.\n");
+            throw XboxInternals::Error("STRB: Invalid 'STRBBlockId' value.\n");
     }
 }
 
@@ -213,7 +214,7 @@ std::string AssetHelpers::BinaryAssetTypeToString(BinaryAssetType type)
         case ShapeOverridePost:
             return std::string("ShapeOverridePost");
         default:
-            throw std::string("Asset: Invalid 'BinaryAssetType' value.\n");
+            throw XboxInternals::Error("Asset: Invalid 'BinaryAssetType' value.\n");
     }
 }
 

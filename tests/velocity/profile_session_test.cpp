@@ -5,6 +5,9 @@
 #include "profile/Gamercard.h"
 #include "profile/ProfileSession.h"
 
+#include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
+
 #include <gtest/gtest.h>
 
 #include <fstream>
@@ -48,7 +51,7 @@ namespace
             return error;
         }
         ADD_FAILURE() << "the profile opened";
-        return {};
+        return ProfileOpenError("", "");
     }
 
     bool IsEmptyDirectory(const fs::path &path)
@@ -178,7 +181,7 @@ TEST(ProfileSession, ReportsMissingFiles)
         TestProfilePackage profile(spec);
         const ProfileOpenError error = OpenError(profile);
         EXPECT_EQ(error.title, "File Not Found");
-        EXPECT_EQ(error.message, c.expected);
+        EXPECT_EQ(error.what(), c.expected);
     }
 }
 
@@ -245,7 +248,7 @@ TEST(ProfileSession, SavesOnce)
     TestProfilePackage profile(MixedProfile());
     ProfileSession session(profile.package(), OptionsFor(profile));
     session.save("");
-    EXPECT_THROW(session.save(""), std::string);
+    EXPECT_THROW(session.save(""), XboxInternals::Error);
 }
 
 TEST(ProfileSession, FailedResigningKeepsTheOldPec)
@@ -263,7 +266,7 @@ TEST(ProfileSession, FailedResigningKeepsTheOldPec)
         SetAchievementState(session.dashboard(), titles.games[0], 0, UnlockState::UnlockedOffline, 0);
         SetAvatarAwardState(session.dashboard(), titles.awardGames[1], 0, UnlockState::UnlockedOffline, 0);
 
-        const SaveReport report = session.save(badKeyVault.string());
+        const SaveReport report = session.save(Utils::PathToUtf8(badKeyVault));
         EXPECT_FALSE(report.resigned);
         ASSERT_EQ(report.errors.size(), 2u);
         EXPECT_EQ(report.errors[0].rfind("The avatar award package could not be resigned.", 0), 0u);
@@ -304,10 +307,11 @@ TEST(ProfileSession, ExtractsGpds)
     ProfileSession session(profile.package(), OptionsFor(profile));
     const fs::path out = profile.tempRoot().parent_path();
 
-    session.extractGameGpd(kBoth, (out / "game.gpd").string());
-    session.extractAwardGpd(kAwardsOnly, (out / "award.gpd").string());
+    session.extractGameGpd(kBoth, Utils::PathToUtf8(out / "game.gpd"));
+    session.extractAwardGpd(kAwardsOnly, Utils::PathToUtf8(out / "award.gpd"));
     EXPECT_GT(fs::file_size(out / "game.gpd"), 0u);
     EXPECT_GT(fs::file_size(out / "award.gpd"), 0u);
 
-    EXPECT_THROW(session.extractGameGpd(kNothing + 1, (out / "missing.gpd").string()), std::string);
+    EXPECT_THROW(session.extractGameGpd(kNothing + 1, Utils::PathToUtf8(out / "missing.gpd")),
+            XboxInternals::Error);
 }

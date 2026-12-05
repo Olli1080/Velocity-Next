@@ -1,5 +1,7 @@
 #include "package/MetadataPresenter.h"
 
+#include <XboxInternals/Error.h>
+
 #include "UserPrompt.h"
 
 #include <exception>
@@ -32,9 +34,9 @@ bool MetadataPresenter::save(const MetadataForm &form)
         header.WriteMetaData();
         header.FixHeaderHash();
     }
-    catch (const std::string &message)
+    catch (const XboxInternals::Error &message)
     {
-        error = QString::fromStdString(message);
+        error = QString::fromUtf8(message.what());
     }
     catch (const std::exception &e)
     {

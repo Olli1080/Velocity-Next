@@ -1,5 +1,7 @@
 #include "stfs_fixture.h"
 
+#include <XboxInternals/Error.h>
+
 #include <random>
 #include <stdexcept>
 
@@ -53,10 +55,10 @@ TestPackage::TestPackage(const PackageContents &contents) :
         }
         created.Close();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         // XboxInternals throws strings, which GoogleTest cannot print
-        throw std::runtime_error("building the test package failed: " + error);
+        throw std::runtime_error("building the test package failed: " + std::string(error.what()));
     }
 }
 
@@ -75,9 +77,9 @@ StfsPackage &TestPackage::package()
         {
             open = std::make_unique<StfsPackage>(packagePath.string());
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
-            throw std::runtime_error("opening the test package failed: " + error);
+            throw std::runtime_error("opening the test package failed: " + std::string(error.what()));
         }
     }
     return *open;

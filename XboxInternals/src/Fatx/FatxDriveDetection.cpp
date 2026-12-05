@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/FatxDriveDetection.h>
 #include <XboxInternals/Utils.h>
 
@@ -80,14 +81,14 @@ std::vector<std::unique_ptr<FatxDrive>> FatxDriveDetection::GetAllFatxDrives(
                 }
             }
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             if (diagnostics)
             {
                 diagnostics->push_back(DeviceDiagnostic{
                         path,
                         errorCode == DeviceErrorCode::None ? DeviceErrorCode::IoError : errorCode,
-                        error});
+                        error.what()});
             }
         }
         catch (...)

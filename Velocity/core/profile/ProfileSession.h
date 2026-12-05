@@ -9,22 +9,29 @@
 #include "profile/ProfileTitles.h"
 
 #include <XboxInternals/Account/Account.h>
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ProfileEditing
 {
 
-// Why a profile could not be opened, worded for a message box.
-struct ProfileOpenError
+// Why a profile could not be opened, worded for a message box: what() is the
+// message, `title` the box's title.
+struct ProfileOpenError : XboxInternals::Error
 {
+    ProfileOpenError(std::string title, const std::string &message) :
+        XboxInternals::Error(message), title(std::move(title))
+    {
+    }
+
     std::string title;
-    std::string message;
 };
 
 // Copies of a game's GPDs for the anonymous GPD upload; empty paths when the

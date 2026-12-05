@@ -1,5 +1,7 @@
 #include "profile/Achievements.h"
 
+#include <XboxInternals/Error.h>
+
 #include "profile/GpdCounters.h"
 
 #include <algorithm>
@@ -17,9 +19,9 @@ namespace
     AchievementEntry &AchievementAt(GameTitle &game, size_t index)
     {
         if (game.gpd == nullptr || game.title == nullptr)
-            throw std::string("Profile: The game has no GPD loaded.\n");
+            throw XboxInternals::Error("Profile: The game has no GPD loaded.\n");
         if (index >= game.gpd->achievements.size())
-            throw std::string("Profile: Achievement index out of range.\n");
+            throw XboxInternals::Error("Profile: Achievement index out of range.\n");
         return game.gpd->achievements[index];
     }
 }
@@ -103,7 +105,7 @@ bool SetAchievementUnlockTime(GameTitle &game, size_t index, time_t seconds,
 void UnlockAllAchievements(DashboardGpd &dashboard, GameTitle &game)
 {
     if (game.gpd == nullptr || game.title == nullptr)
-        throw std::string("Profile: The game has no GPD loaded.\n");
+        throw XboxInternals::Error("Profile: The game has no GPD loaded.\n");
 
     int newlyUnlocked = 0;
     int gamerscoreAdded = 0;
@@ -136,10 +138,10 @@ size_t AddAchievement(DashboardGpd &dashboard, GameTitle &game, AchievementEntry
         const std::vector<u8> &png)
 {
     if (game.gpd == nullptr || game.title == nullptr)
-        throw std::string("Profile: The game has no GPD loaded.\n");
+        throw XboxInternals::Error("Profile: The game has no GPD loaded.\n");
     // CreateAchievement reads the first four bytes to check the PNG signature.
     if (!png.empty() && png.size() < 8)
-        throw std::string("Profile: The achievement thumbnail is not a PNG image.\n");
+        throw XboxInternals::Error("Profile: The achievement thumbnail is not a PNG image.\n");
 
     // The thumbnail gets the next free image ID after the existing achievements'.
     u32 maxImageId = 0;

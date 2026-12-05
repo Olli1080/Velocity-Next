@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Utils.h>
 
 #include <XboxInternals/AsciiCase.h>
@@ -20,7 +21,7 @@ fs::path Utils::Utf8ToPath(std::string_view utf8)
     }
     catch (const std::exception &)
     {
-        throw std::invalid_argument("The path is not valid UTF-8: " + std::string(utf8));
+        throw XboxInternals::Error("The path is not valid UTF-8: " + std::string(utf8));
     }
 }
 
@@ -34,7 +35,7 @@ std::string Utils::PathToUtf8(const fs::path &path)
     }
     catch (const std::exception &)
     {
-        throw std::runtime_error("The path cannot be converted to UTF-8.");
+        throw XboxInternals::Error("The path cannot be converted to UTF-8.");
     }
 }
 
@@ -93,10 +94,10 @@ std::vector<std::string> Utils::FilesInDirectory(std::string directoryPath)
                 }
             }
         } else {
-            throw std::string("Utils: Error opening directory\n");
+            throw XboxInternals::Error("Utils: Error opening directory\n");
         }
     } catch (const fs::filesystem_error&) {
-        throw std::string("Utils: Error opening directory\n");
+        throw XboxInternals::Error("Utils: Error opening directory\n");
     }
 
     return toReturn;
@@ -113,7 +114,7 @@ bool Utils::CreateLocalDirectory(std::string filePath)
 {
     try {
         return fs::create_directories(Utf8ToPath(filePath));
-    } catch (const fs::filesystem_error&) {
+    } catch (const std::exception&) {
         return false;
     }
 }
@@ -140,7 +141,7 @@ bool Utils::DeleteLocalFile(std::string path)
 {
     try {
         return fs::remove(Utf8ToPath(path));
-    } catch (const fs::filesystem_error&) {
+    } catch (const std::exception&) {
         return false;
     }
 }

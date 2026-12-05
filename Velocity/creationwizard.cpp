@@ -1,4 +1,6 @@
 #include "creationwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_creationwizard.h"
 
 CreationWizard::CreationWizard(QString *fileName, QWidget *parent) :
@@ -197,10 +199,10 @@ void CreationWizard::onFinished(int status)
             QtHelpers::ResignWithKV(package.metaData->certificate.ownerConsoleType, this,
                     [&package](const std::string &kv) { package.Resign(kv); });
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while creating the package.\n\n" + QString::fromStdString(error));
+                "An error occurred while creating the package.\n\n" + QString::fromUtf8(error.what()));
         return;
     }
 

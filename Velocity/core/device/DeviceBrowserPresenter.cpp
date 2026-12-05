@@ -4,6 +4,7 @@
 #include "device/ContentNames.h"
 #include "device/FatxPaths.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FatxIO.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
@@ -24,9 +25,9 @@ namespace
         {
             std::rethrow_exception(error);
         }
-        catch (const std::string &message)
+        catch (const XboxInternals::Error &message)
         {
-            return QString::fromStdString(message);
+            return QString::fromUtf8(message.what());
         }
         catch (const std::exception &e)
         {

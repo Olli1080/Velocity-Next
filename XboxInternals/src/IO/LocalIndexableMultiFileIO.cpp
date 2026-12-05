@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/LocalIndexableMultiFileIO.h>
 
 #include <algorithm>
@@ -12,7 +13,7 @@ LocalIndexableMultiFileIO::LocalIndexableMultiFileIO(std::string fileDirectory)
     loadDirectories(std::move(fileDirectory));
 
     if (files.empty()) {
-        throw std::string("MultiFileIO: Directory is empty\n");
+        throw XboxInternals::Error("MultiFileIO: Directory is empty\n");
     }
 
     currentIO = std::make_unique<FileIO>(files.front());

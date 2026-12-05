@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/AvatarAwardGpd.h>
 #include <sstream>
 #include <array>
@@ -38,7 +39,7 @@ AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
 {
     // make sure the entry passed in is an avatar award
     if (entry.type != AvatarAward)
-        throw std::string("Gpd: Error reading avatar award, specified entry isn't an award.\n");
+        throw XboxInternals::Error("Gpd: Error reading avatar award, specified entry isn't an award.\n");
 
     AvatarAwardData award;
     award.entry = entry;
@@ -196,7 +197,7 @@ void AvatarAwardGpd::DeleteAvatarAward(AvatarAwardData *award)
         }
     }
     if (i == avatarAwards.size())
-        throw std::string("Gpd: Error deleting avatar award. Award doesn't exist.\n");
+        throw XboxInternals::Error("Gpd: Error deleting avatar award. Award doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(award->entry);

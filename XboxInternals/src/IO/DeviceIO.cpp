@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/DeviceIO.h>
 
 #include <algorithm>
@@ -177,7 +178,7 @@ void DeviceIO::ReadRaw(u8 *buffer, u32 length)
         DWORD count = 0;
         if (!ReadFile(impl->deviceHandle, buffer + done, length - done, &count, nullptr) ||
             count == 0)
-            throw std::string("DeviceIO: Error reading from device, may be disconnected.\n");
+            throw XboxInternals::Error("DeviceIO: Error reading from device, may be disconnected.\n");
         done += count;
     }
 #else
@@ -186,7 +187,7 @@ void DeviceIO::ReadRaw(u8 *buffer, u32 length)
     {
         const ssize_t count = read(impl->device, buffer + done, length - done);
         if (count <= 0)
-            throw std::string("DeviceIO: Error reading from device.\n");
+            throw XboxInternals::Error("DeviceIO: Error reading from device.\n");
         done += static_cast<size_t>(count);
     }
 #endif
@@ -201,7 +202,7 @@ void DeviceIO::WriteRaw(const u8 *buffer, u32 length)
         DWORD count = 0;
         if (!WriteFile(impl->deviceHandle, buffer + done, length - done, &count, nullptr) ||
             count == 0)
-            throw std::string("DeviceIO: Error writing to the device, may be disconnected.\n");
+            throw XboxInternals::Error("DeviceIO: Error writing to the device, may be disconnected.\n");
         done += count;
     }
 #else
@@ -210,7 +211,7 @@ void DeviceIO::WriteRaw(const u8 *buffer, u32 length)
     {
         const ssize_t count = write(impl->device, buffer + done, length - done);
         if (count <= 0)
-            throw std::string("DeviceIO: Error writing to device.\n");
+            throw XboxInternals::Error("DeviceIO: Error writing to device.\n");
         done += static_cast<size_t>(count);
     }
 #endif
@@ -229,7 +230,7 @@ void DeviceIO::ReadBytes(u8 *outBuffer, u32 len)
     // this, Linux rejects the lseek, leaves the offset unmoved, and the read
     // silently returns bytes from the previous position.
     if (impl->deviceLength != 0 && requestEnd > impl->deviceLength)
-        throw std::string("DeviceIO: Cannot Read beyond the end of the stream.\n");
+        throw XboxInternals::Error("DeviceIO: Cannot Read beyond the end of the stream.\n");
 
     // Serve small reads that fit inside one aligned window from the cache.
     if (impl->cache != nullptr && len <= kCacheWindow)
@@ -299,7 +300,7 @@ void DeviceIO::ReadBytes(u8 *outBuffer, u32 len)
 void DeviceIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (readOnly)
-        throw std::string("DeviceIO: Device was opened read-only; elevated access is required for writes.\n");
+        throw XboxInternals::Error("DeviceIO: Device was opened read-only; elevated access is required for writes.\n");
 
     if (len == 0)
         return;
@@ -311,7 +312,7 @@ void DeviceIO::WriteBytes(u8 *buffer, u32 len)
     const u64 requestEnd = pos + len;
 
     if (requestEnd > Length())
-        throw std::string("DeviceIO: Cannot Write beyond the end of the stream.\n");
+        throw XboxInternals::Error("DeviceIO: Cannot Write beyond the end of the stream.\n");
 
     u64 cursor = DownToSector(requestStart);
     u64 remaining = RoundUpToSector(static_cast<size_t>(requestStart - cursor) + len);
@@ -437,7 +438,7 @@ u64 DeviceIO::Length()
 void DeviceIO::SetPosition(u64 address, std::ios_base::seekdir dir)
 {
     if (dir != std::ios_base::beg)
-        throw std::string("DeviceIO: Unsupported seek direction\n");
+        throw XboxInternals::Error("DeviceIO: Unsupported seek direction\n");
 
     pos = address;
     address = DownToSector(address); // Round the position down to the nearest sector offset
@@ -449,15 +450,15 @@ void DeviceIO::SetPosition(u64 address, std::ios_base::seekdir dir)
     LARGE_INTEGER target {};
     target.QuadPart = static_cast<LONGLONG>(address);
     if (!SetFilePointerEx(impl->deviceHandle, target, nullptr, FILE_BEGIN))
-        throw std::string("DeviceIO: seek failed.\n");
+        throw XboxInternals::Error("DeviceIO: seek failed.\n");
 #elif defined(__linux__)
     impl->offset = address;
     if (lseek64(impl->device, address, SEEK_SET) == static_cast<off_t>(-1))
-        throw std::string("DeviceIO: seek failed.\n");
+        throw XboxInternals::Error("DeviceIO: seek failed.\n");
 #else
     impl->offset = address;
     if (lseek(impl->device, address, SEEK_SET) == static_cast<off_t>(-1))
-        throw std::string("DeviceIO: seek failed.\n");
+        throw XboxInternals::Error("DeviceIO: seek failed.\n");
 #endif
 }
 
@@ -542,7 +543,7 @@ void DeviceIO::loadDevice(std::wstring devicePath, DeviceErrorCode *error)
         const DWORD lastError = GetLastError();
         if (error)
             *error = mapWindowsError(lastError);
-        throw std::string("DeviceIO: Could not open device handle (error " +
+        throw XboxInternals::Error("DeviceIO: Could not open device handle (error " +
                           std::to_string(lastError) + ").\n");
     }
 #else
@@ -566,7 +567,7 @@ void DeviceIO::loadDevice(std::wstring devicePath, DeviceErrorCode *error)
     {
         if (error)
             *error = mapPosixError(firstErrno);
-        throw std::string("DeviceIO: Error opening device.\n" + std::string(strerror(firstErrno)));
+        throw XboxInternals::Error("DeviceIO: Error opening device.\n" + std::string(strerror(firstErrno)));
     }
 #endif
 
@@ -590,7 +591,7 @@ void DeviceIO::loadDevice(std::wstring devicePath, DeviceErrorCode *error)
     const size_t capacity = RoundUpToSector(kBounceTarget);
     impl->bounce = AllocateAligned(capacity, impl->sectorSize);
     if (impl->bounce == nullptr)
-        throw std::string("DeviceIO: Could not allocate the aligned I/O buffer.\n");
+        throw XboxInternals::Error("DeviceIO: Could not allocate the aligned I/O buffer.\n");
     impl->bounceCapacity = capacity;
 
     // The cache is an optimisation; carry on uncached if it cannot be allocated
@@ -605,10 +606,10 @@ void DeviceIO::Flush()
 {
 #ifdef _WIN32
     if (!readOnly && !FlushFileBuffers(impl->deviceHandle))
-        throw std::string("DeviceIO: flush failed.\n");
+        throw XboxInternals::Error("DeviceIO: flush failed.\n");
 #else
     if (!readOnly && fsync(impl->device) != 0 && errno != EINVAL && errno != EROFS)
-        throw std::string("DeviceIO: flush failed.\n");
+        throw XboxInternals::Error("DeviceIO: flush failed.\n");
 #endif
 }
 

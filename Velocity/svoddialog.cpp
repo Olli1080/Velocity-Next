@@ -3,6 +3,7 @@
 
 #include <QCryptographicHash>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
 static QByteArray FileDigest(const QString &path)
@@ -199,10 +200,10 @@ void SvodDialog::on_pushButton_3_clicked()
         svod->Rehash(UpdateProgress, this);
         QMessageBox::information(this, "Success", "Successfully rehashed the system.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while rehashing the system.\n\n" + QString::fromStdString(error));
+                "An error occurred while rehashing the system.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -270,10 +271,10 @@ void SvodDialog::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, [[maybe_
                 }
             }
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Error",
-                    "An error occurred while editing the STFS package.\n\n" + QString::fromStdString(error));
+                    "An error occurred while editing the STFS package.\n\n" + QString::fromUtf8(error.what()));
         }
 
         QFile::remove(tempName);
@@ -300,9 +301,9 @@ void SvodDialog::on_btnResign_clicked()
         {
             adder = XContentHeader::KeyvaultOffsetShift(kvSize);
         }
-        catch (const std::string &)
+        catch (const XboxInternals::Error &)
         {
-            throw std::string("The selected file is not a keyvault "
+            throw XboxInternals::Error("The selected file is not a keyvault "
                          "(expected 0x4000 or 0x3FF0 bytes).\n");
         }
 
@@ -311,9 +312,9 @@ void SvodDialog::on_btnResign_clicked()
         kvIO.ReadBytes(consoleID, 5);
         kvIO.Close();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        QMessageBox::critical(this, "Invalid KeyVault", QString::fromStdString(error));
+        QMessageBox::critical(this, "Invalid KeyVault", QString::fromUtf8(error.what()));
         return;
     }
     catch (const std::exception &error)
@@ -338,10 +339,10 @@ void SvodDialog::on_btnResign_clicked()
         svod->Resign(kvPath.toStdString());
         QMessageBox::information(this, "Success", "Successfuly resigned the system.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while resigning the system.\n\n" + QString::fromStdString(error));
+                "An error occurred while resigning the system.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 

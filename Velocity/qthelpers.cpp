@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
 #include "content/ContentType.h"
@@ -43,7 +44,7 @@ void QtHelpers::ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len)
     bytes = bytes.trimmed().replace(" ", "");
 
     if (len != (bytes.length() / 2))
-        throw QString("QT: Error converting hex string to byte array, length mismatch.\n");
+        throw XboxInternals::Error("QT: Error converting hex string to byte array, length mismatch.\n");
 
     for (int i = 0; i < len; i++)
     {

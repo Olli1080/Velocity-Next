@@ -6,6 +6,7 @@
 
 #include <exception>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/XContentDevice.h>
 
 static void SvodRehashProgress(u32 cur, u32 total, void *arg)
@@ -83,7 +84,7 @@ void SingleProgressDialog::start()
             case FileSystemSVOD:
             {
                 if (op != OpReplace)
-                    throw std::string("Invalid SVOD operation.\n");
+                    throw XboxInternals::Error("Invalid SVOD operation.\n");
                 else
                 {
                     SVOD *svod = reinterpret_cast<SVOD*>(device);
@@ -107,10 +108,10 @@ void SingleProgressDialog::start()
                         drive->InjectFile(parent, internalPath.toStdString(), externalPath.toStdString(), UpdateProgress,
                                 this);
                     }
-                    catch (std::string error)
+                    catch (const XboxInternals::Error &error)
                     {
                         QMessageBox::critical(this, "",
-                                "An error occurred while copy the file to your device.\n\n" + QString::fromStdString(error));
+                                "An error occurred while copy the file to your device.\n\n" + QString::fromUtf8(error.what()));
                     }
                 }
                 else if (op == OpBackup)
@@ -120,10 +121,10 @@ void SingleProgressDialog::start()
                         FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
                         drive->CreateBackup(externalPath.toStdString(), UpdateProgress, this);
                     }
-                    catch (std::string error)
+                    catch (const XboxInternals::Error &error)
                     {
                         QMessageBox::critical(this, "",
-                                "An error occurred while creating a backup for your device.\n\n" + QString::fromStdString(error));
+                                "An error occurred while creating a backup for your device.\n\n" + QString::fromUtf8(error.what()));
                     }
                 }
                 else if (op == OpRestore)
@@ -133,20 +134,20 @@ void SingleProgressDialog::start()
                         FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
                         drive->RestoreFromBackup(externalPath.toStdString(), UpdateProgress, this);
                     }
-                    catch (std::string error)
+                    catch (const XboxInternals::Error &error)
                     {
                         QMessageBox::critical(this, "",
-                                "An error occurred while restoring your device from a backup.\n\n" + QString::fromStdString(error));
+                                "An error occurred while restoring your device from a backup.\n\n" + QString::fromUtf8(error.what()));
                     }
                 }
                 break;
             }
         }
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred during the operation.\n\n" + QString::fromStdString(error));
+                "An error occurred during the operation.\n\n" + QString::fromUtf8(error.what()));
         close();
     }
     catch (const std::exception &error)

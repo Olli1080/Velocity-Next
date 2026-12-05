@@ -1,4 +1,6 @@
 #include "discextractwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_discextractwizard.h"
 
 #include <algorithm>
@@ -93,9 +95,9 @@ bool DiscExtractWizard::addDisc(const QString &path)
         else
             disc.entries = disc.iso->listEntries();
     }
-    catch (const std::string &e)
+    catch (const XboxInternals::Error &e)
     {
-        error = QString::fromStdString(e);
+        error = QString::fromUtf8(e.what());
     }
     catch (const std::exception &e)
     {
@@ -686,9 +688,9 @@ DiscExtractWizard::ExtractionResult DiscExtractWizard::runExtraction(
             if (!isos[file.discIndex]->extractFile(entry, root.toStdString(), &DiscExtractWizard::progressThunk, &ctx))
                 error = tr("could not be written");
         }
-        catch (const std::string &e)
+        catch (const XboxInternals::Error &e)
         {
-            error = QString::fromStdString(e);
+            error = QString::fromUtf8(e.what());
         }
         catch (const std::exception &e)
         {

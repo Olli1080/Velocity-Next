@@ -123,13 +123,19 @@ gtest_discover_tests(device_policy_test
 
 # Headers may not pull foreign namespaces into their includers: no
 # `using namespace std;`, no `using std::string;` (tools/check_header_usings.py).
+# Only std::exception types are thrown and caught, by const reference
+# (tools/check_exception_types.py).
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
   add_test(NAME header_usings
            COMMAND Python3::Interpreter -I
                    ${CMAKE_SOURCE_DIR}/tools/check_header_usings.py ${CMAKE_SOURCE_DIR})
-  set_tests_properties(header_usings PROPERTIES TIMEOUT 60)
+  add_test(NAME exception_types
+           COMMAND Python3::Interpreter -I
+                   ${CMAKE_SOURCE_DIR}/tools/check_exception_types.py ${CMAKE_SOURCE_DIR})
+  set_tests_properties(header_usings exception_types PROPERTIES TIMEOUT 60)
 endif()
+
 # Argument hard-fail tests for the privileged helper. These only assert that
 # malformed invocations exit before binding/waiting; they do not need root.
 # The wrapper checks both the documented exit code (2) and the diagnostic, so

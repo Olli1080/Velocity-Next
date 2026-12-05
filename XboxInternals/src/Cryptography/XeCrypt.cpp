@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Cryptography/XeCrypt.h>
 
 #include <botan/bigint.h>
@@ -7,7 +8,7 @@
 void XeCrypt::BnQw_SwapDwQwLeBe(u8 *data, u32 length)
 {
     if (length % 8 != 0)
-        throw std::string("STFS: length is not divisible by 8.\n");
+        throw XboxInternals::Error("STFS: length is not divisible by 8.\n");
 
     for (u32 i = 0; i < length / 2; i += 8)
     {

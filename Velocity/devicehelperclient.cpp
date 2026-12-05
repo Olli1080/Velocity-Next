@@ -1,5 +1,7 @@
 #include "devicehelperclient.h"
 
+#include <XboxInternals/Error.h>
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -455,10 +457,10 @@ bool HelperClient::connectToEndpoint(QString *error)
         receiveFrame(static_cast<uint16_t>(vh::MessageType::Hello), requestId);
         return true;
     }
-    catch (const std::string &exception)
+    catch (const XboxInternals::Error &exception)
     {
         if (error)
-            *error = QString::fromStdString(exception);
+            *error = QString::fromUtf8(exception.what());
         closeSocket();
         return false;
     }
@@ -491,7 +493,7 @@ void HelperClient::closeSocket()
 void HelperClient::sendFrame(uint16_t type, uint32_t requestId, const QByteArray &payload)
 {
     if (stream == kInvalidStream)
-        throw std::string("helper: not connected");
+        throw XboxInternals::Error("helper: not connected");
 
     vh::Header header;
     header.magic = vh::kMagic;
@@ -503,25 +505,25 @@ void HelperClient::sendFrame(uint16_t type, uint32_t requestId, const QByteArray
     const auto encodedHeader = vh::encode_header(header);
     if (!vh::write_full(stream, encodedHeader.data(), encodedHeader.size()) ||
         (!payload.isEmpty() && !vh::write_full(stream, payload.constData(), payload.size())))
-        throw std::string("helper: write failed");
+        throw XboxInternals::Error("helper: write failed");
 }
 
 QByteArray HelperClient::receiveFrame(uint16_t expectedType, uint32_t requestId)
 {
     uint8_t headerBytes[vh::kHeaderSize];
     if (!vh::read_full(stream, headerBytes, sizeof(headerBytes)))
-        throw std::string("helper: connection closed");
+        throw XboxInternals::Error("helper: connection closed");
 
     vh::Header header;
     if (!vh::decode_header(headerBytes, sizeof(headerBytes), header))
-        throw std::string("helper: invalid frame");
+        throw XboxInternals::Error("helper: invalid frame");
 
     std::vector<uint8_t> payload(header.payloadLength);
     if (!payload.empty() && !vh::read_full(stream, payload.data(), payload.size()))
-        throw std::string("helper: truncated frame");
+        throw XboxInternals::Error("helper: truncated frame");
 
     if (header.requestId != requestId)
-        throw std::string("helper: response request id mismatch");
+        throw XboxInternals::Error("helper: response request id mismatch");
 
     if (header.type == vh::MessageType::Error)
     {
@@ -531,15 +533,15 @@ QByteArray HelperClient::receiveFrame(uint16_t expectedType, uint32_t requestId)
         if (!vh::read_u32(payload.data(), payload.size(), offset, code) ||
             !vh::read_u32(payload.data(), payload.size(), offset, messageLength) ||
             offset + messageLength > payload.size())
-            throw std::string("helper: malformed error response");
+            throw XboxInternals::Error("helper: malformed error response");
 
         const std::string message(reinterpret_cast<const char *>(payload.data() + offset),
                                   messageLength);
-        throw std::string("helper: " + message + " (code " + std::to_string(code) + ")");
+        throw XboxInternals::Error("helper: " + message + " (code " + std::to_string(code) + ")");
     }
 
     if (static_cast<uint16_t>(header.type) != expectedType)
-        throw std::string("helper: unexpected response type");
+        throw XboxInternals::Error("helper: unexpected response type");
 
     return QByteArray(reinterpret_cast<const char *>(payload.data()),
                       static_cast<int>(payload.size()));
@@ -564,7 +566,7 @@ HelperDeviceHandle HelperClient::openDevice(const std::wstring &path, bool writa
     const QByteArray response = receiveFrame(static_cast<uint16_t>(vh::MessageType::Open), requestId);
 
     if (response.size() < 13)
-        throw std::string("helper: malformed open response");
+        throw XboxInternals::Error("helper: malformed open response");
 
     const auto *data = reinterpret_cast<const uint8_t *>(response.constData());
     size_t offset = 0;
@@ -572,7 +574,7 @@ HelperDeviceHandle HelperClient::openDevice(const std::wstring &path, bool writa
     uint64_t size = 0;
     if (!vh::read_u32(data, response.size(), offset, handle) ||
         !vh::read_u64(data, response.size(), offset, size))
-        throw std::string("helper: malformed open response");
+        throw XboxInternals::Error("helper: malformed open response");
 
     return HelperDeviceHandle{handle, size, data[offset] != 0};
 }
@@ -609,7 +611,7 @@ uint32_t HelperClient::writeAt(uint32_t handle, uint64_t offset, const QByteArra
                          static_cast<int>(payload.size())));
     const QByteArray response = receiveFrame(static_cast<uint16_t>(vh::MessageType::Write), requestId);
     if (response.size() < 4)
-        throw std::string("helper: malformed write response");
+        throw XboxInternals::Error("helper: malformed write response");
 
     const auto *bytes = reinterpret_cast<const uint8_t *>(response.constData());
     size_t responseOffset = 0;
@@ -631,7 +633,7 @@ uint64_t HelperClient::length(uint32_t handle)
                          static_cast<int>(payload.size())));
     const QByteArray response = receiveFrame(static_cast<uint16_t>(vh::MessageType::Length), requestId);
     if (response.size() < 8)
-        throw std::string("helper: malformed length response");
+        throw XboxInternals::Error("helper: malformed length response");
 
     const auto *bytes = reinterpret_cast<const uint8_t *>(response.constData());
     size_t offset = 0;
@@ -680,7 +682,7 @@ void HelperDeviceIO::SetPosition(u64 newPosition, std::ios_base::seekdir dir)
         position = newPosition;
 
     if (position > device.size)
-        throw std::string("HelperDeviceIO: seek beyond device");
+        throw XboxInternals::Error("HelperDeviceIO: seek beyond device");
 }
 
 u64 HelperDeviceIO::GetPosition()
@@ -734,7 +736,7 @@ void HelperDeviceIO::ReadBytes(u8 *outBuffer, u32 len)
                 std::min<u64>(remaining, static_cast<u64>(vh::kMaxPayload)));
         const QByteArray data = client->readAt(device.handle, offset, chunk);
         if (static_cast<uint32_t>(data.size()) != chunk)
-            throw std::string("HelperDeviceIO: short read");
+            throw XboxInternals::Error("HelperDeviceIO: short read");
 
         std::memcpy(outBuffer, data.constData(), chunk);
         outBuffer += chunk;
@@ -750,7 +752,7 @@ void HelperDeviceIO::WriteBytes(u8 *buffer, u32 len)
     cacheLength = 0;
 
     if (!device.writable)
-        throw std::string("HelperDeviceIO: device handle is read-only");
+        throw XboxInternals::Error("HelperDeviceIO: device handle is read-only");
 
     u64 remaining = len;
     u64 offset = position;
@@ -761,7 +763,7 @@ void HelperDeviceIO::WriteBytes(u8 *buffer, u32 len)
         const QByteArray data(reinterpret_cast<const char *>(buffer), static_cast<int>(chunk));
         const uint32_t written = client->writeAt(device.handle, offset, data);
         if (written != chunk)
-            throw std::string("HelperDeviceIO: short write");
+            throw XboxInternals::Error("HelperDeviceIO: short write");
 
         buffer += chunk;
         offset += chunk;

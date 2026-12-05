@@ -3,10 +3,12 @@
 
 #include <string>
 
+#include <XboxInternals/Error.h>
+
 namespace XexLzx
 {
     [[noreturn]] inline void Throw(const char *message)
     {
-        throw std::string("XEX LZX: ") + message;
+        throw XboxInternals::Error(std::string("XEX LZX: ") + message);
     }
 }

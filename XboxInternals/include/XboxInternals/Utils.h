@@ -20,9 +20,9 @@ namespace Utils
     // GUI passes QString::toStdString). These convert to and from
     // std::filesystem::path without the Windows ANSI code page, which would
     // garble or reject anything outside it; on POSIX the bytes pass unchanged.
-    // Utf8ToPath throws std::invalid_argument if the text is not UTF-8 (only
-    // on Windows; POSIX paths are bytes), PathToUtf8 std::runtime_error if a
-    // Windows name is not valid UTF-16.
+    // Both throw XboxInternals::Error: Utf8ToPath if the text is not UTF-8
+    // (only on Windows; POSIX paths are bytes), PathToUtf8 if a Windows name
+    // is not valid UTF-16.
     std::filesystem::path XBOXINTERNALS_EXPORT Utf8ToPath(std::string_view utf8);
     std::string XBOXINTERNALS_EXPORT PathToUtf8(const std::filesystem::path &path);
 

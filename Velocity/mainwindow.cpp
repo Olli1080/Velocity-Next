@@ -1,4 +1,6 @@
 #include "mainwindow.h"
+
+#include <XboxInternals/Error.h>
 #include "contentopener.h"
 
 #include <QDesktopServices>
@@ -186,10 +188,10 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
                 QtHelpers::AddSubWindow(ui->mdiArea, widget);
                 widget->show();
             }
-            catch (std::string error)
+            catch (const XboxInternals::Error &error)
             {
                 QMessageBox::critical(this, "Opening Error",
-                        "Could not open save game.\n\n" + QString::fromStdString(error));
+                        "Could not open save game.\n\n" + QString::fromUtf8(error.what()));
             }
             catch (...)
             {
@@ -278,10 +280,10 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
                     delete args;
                 }
             }
-            catch (std::string error)
+            catch (const XboxInternals::Error &error)
             {
                 QMessageBox::critical(this, "Opening Error",
-                        "Could not extract gpd.\n\n" + QString::fromStdString(error));
+                        "Could not extract gpd.\n\n" + QString::fromUtf8(error.what()));
             }
             catch (...)
             {
@@ -397,10 +399,10 @@ void MainWindow::PluginFinished()
             // cast the parent as a mdi sub window
             subWin = qobject_cast<QMdiSubWindow*>(gpd->GetDialog()->parent());
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(nullptr, "Couldn't Repalce Gpd",
-                    "The Gpd could not be replaced.\n\n" + QString::fromStdString(error));
+                    "The Gpd could not be replaced.\n\n" + QString::fromUtf8(error.what()));
             try
             {
                 if (args && !args->fromPackageViewer && args->package)
@@ -419,7 +421,7 @@ void MainWindow::PluginFinished()
         args = (Arguments*)game->Arguments;
     }
     else
-        throw "Invalid plugin finished";
+        throw XboxInternals::Error("Invalid plugin finished");
 
     // properly close the sub window if it is one
     if (subWin)
@@ -655,10 +657,10 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                 }
             }
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Error",
-                    "An error occurred while opening the file.\n\n" + QString::fromStdString(error));
+                    "An error occurred while opening the file.\n\n" + QString::fromUtf8(error.what()));
         }
     }
 }
@@ -688,10 +690,10 @@ void MainWindow::on_actionProfile_Editor_triggered()
             editor->close();
         }
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Profile Error",
-                "An error has occurred while opening the profile.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the profile.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -720,10 +722,10 @@ void MainWindow::on_actionPackage_triggered()
 
         ui->statusBar->showMessage("Stfs package loaded successfully.", 3000);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Package Error",
-                "An error has occurred while opening the package.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the package.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -745,10 +747,10 @@ void MainWindow::on_actionXDBF_File_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Gpd Error",
-                "An error has occurred while opening the Gpd.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the Gpd.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -769,10 +771,10 @@ void MainWindow::on_actionSTRB_File_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while opening the STRB package.\n\n" + QString::fromStdString(error));
+                "An error occurred while opening the STRB package.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -796,10 +798,10 @@ void MainWindow::on_actionCreate_Package_triggered()
 
         ui->statusBar->showMessage("Stfs package created successfully.", 3000);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Package Error",
-                "An error has occurred while opening the package.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the package.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -842,9 +844,9 @@ void MainWindow::on_actionGame_Adder_triggered()
     {
         package = std::make_unique<StfsPackage>(fileName.toStdString());
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        QMessageBox::critical(this, "Error", "Failed to open the package.\n\n" + QString::fromStdString(error));
+        QMessageBox::critical(this, "Error", "Failed to open the package.\n\n" + QString::fromUtf8(error.what()));
         return;
     }
 
@@ -917,10 +919,10 @@ void MainWindow::on_actionFATX_File_Path_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Package Error",
-                "An error has occurred while opening the package.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the package.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -1068,11 +1070,11 @@ void MainWindow::on_actionSVOD_System_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         ui->statusBar->showMessage("");
         QMessageBox::critical(this, "SVOD Error",
-                "An error has occurred while opening the SVOD system.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the SVOD system.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -1091,11 +1093,11 @@ void MainWindow::on_actionYTGR_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         ui->statusBar->showMessage("");
         QMessageBox::critical(this, "Ytgr Error",
-                "An error has occurred while parsing a Ytgr header.\n\n" + QString::fromStdString(error));
+                "An error has occurred while parsing a Ytgr header.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 
@@ -1116,10 +1118,10 @@ void MainWindow::on_actionXEX_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "XEX Error",
-                "An error has occurred while opening the XEX file.\n\n" + QString::fromStdString(error));
+                "An error has occurred while opening the XEX file.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &error)
     {
@@ -1144,11 +1146,11 @@ void MainWindow::on_actionXUIZ_triggered()
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         ui->statusBar->showMessage("");
         QMessageBox::critical(this, "XUIZ Error",
-                "An error occurred while opening the XUIZ package.\n\n" + QString::fromStdString(error));
+                "An error occurred while opening the XUIZ package.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (const std::exception &error)
     {

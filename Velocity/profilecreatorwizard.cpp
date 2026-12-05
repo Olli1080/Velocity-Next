@@ -1,4 +1,6 @@
 #include "profilecreatorwizard.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_profilecreatorwizard.h"
 
 #include <QRandomGenerator>
@@ -125,7 +127,7 @@ void ProfileCreatorWizard::onFinished(int status)
             if(dashGpdPath != "")
                 QFile::copy(dashGpdPath, dashGpdTempPath);
             else
-                throw std::string("FFFE07D1.gpd was not found.");
+                throw XboxInternals::Error("FFFE07D1.gpd was not found.");
         }
         else
         {
@@ -198,10 +200,10 @@ void ProfileCreatorWizard::onFinished(int status)
 
         statusBar->showMessage("Created profile successfully", 3000);
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                "An error occurred while creating the profile.\n\n" + QString::fromStdString(error));
+                "An error occurred while creating the profile.\n\n" + QString::fromUtf8(error.what()));
     }
 }
 

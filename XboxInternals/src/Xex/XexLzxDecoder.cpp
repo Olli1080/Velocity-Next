@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 
 #include "LzxBitReader.h"
@@ -340,7 +341,7 @@ void XexLzxDecoder::Impl::ReadBlockHeader(BitReader &bits)
     }
     else
     {
-        throw std::string("XEX LZX: invalid block type ") + std::to_string(blockType);
+        throw XboxInternals::Error(std::string("XEX LZX: invalid block type ") + std::to_string(blockType));
     }
 
     previousBlockType = blockType;

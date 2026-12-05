@@ -569,10 +569,6 @@ int cmdHeader(const Options &opt)
             packages.push_back(headerJson(path, header, size));
             continue;
         }
-        catch (const std::string &e)
-        {
-            error = e;
-        }
         catch (const std::exception &e)
         {
             error = e.what();

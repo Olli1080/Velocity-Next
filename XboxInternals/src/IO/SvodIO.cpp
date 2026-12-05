@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/SvodIO.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Disc/SvodLayout.h>
@@ -19,7 +20,7 @@ namespace
     {
         const u64 available = XboxInternals::SvodLayout::BytesUntilHashBlock(addressInFile);
         if (available == 0)
-            throw std::string("SvodIO: Invalid data address.\n");
+            throw XboxInternals::Error("SvodIO: Invalid data address.\n");
 
         return available;
     }
@@ -46,20 +47,20 @@ void SvodIO::SectorToAddress(u32 sector, u32 *addressInDataFile, u32 *dataFileIn
     if (!XboxInternals::SvodLayout::Map(sector, DataBlockOffset(metadata),
             IsEnhanced(metadata), addressInDataFile, dataFileIndex,
             metadata->svodVolumeDescriptor.dataBlockCount))
-        throw std::string("SvodIO: Sector outside the data volume.\n");
+        throw XboxInternals::Error("SvodIO: Sector outside the data volume.\n");
 }
 
 void SvodIO::SetPosition(u64 address, std::ios_base::seekdir dir)
 {
     if (dir != std::ios_base::beg)
-        throw std::string("SvodIO: Unsupported seek direction\n");
+        throw XboxInternals::Error("SvodIO: Unsupported seek direction\n");
 
     if (address > Length())
-        throw std::string("SvodIO: Cannot seek beyond end of file.\n");
+        throw XboxInternals::Error("SvodIO: Cannot seek beyond end of file.\n");
 
     const u64 fileSector = static_cast<u64>(fileEntry.sector) + address / 0x800;
     if (fileSector > 0xFFFFFFFFULL)
-        throw std::string("SvodIO: Sector index out of range.\n");
+        throw XboxInternals::Error("SvodIO: Sector index out of range.\n");
 
     u32 addr = 0, index = 0;
     SectorToAddress(static_cast<u32>(fileSector), &addr, &index);
@@ -81,7 +82,7 @@ u64 SvodIO::Length()
 void SvodIO::ReadBytes(u8 *outBuffer, u32 len)
 {
     if (pos + len > Length())
-        throw std::string("SvodIO: Cannot read beyond end of file.\n");
+        throw XboxInternals::Error("SvodIO: Cannot read beyond end of file.\n");
 
     while (len > 0)
     {
@@ -109,11 +110,11 @@ void SvodIO::WriteBytes(u8 *buffer, u32 len)
     // package can be rehashed afterwards; a LIVE/PIRS signature cannot be
     // recomputed, so refuse instead of leaving a package that fails Verify().
     if (metadata->magic != CON)
-        throw std::string("SVOD: Only console-signed (CON) packages can be modified; "
+        throw XboxInternals::Error("SVOD: Only console-signed (CON) packages can be modified; "
                 "a LIVE/PIRS signature cannot be recomputed after the hashes change.\n");
 
     if (pos + len > Length())
-        throw std::string("SvodIO: Cannot write beyond end of file.\n");
+        throw XboxInternals::Error("SvodIO: Cannot write beyond end of file.\n");
 
     while (len > 0)
     {
@@ -171,7 +172,7 @@ void SvodIO::OverWriteFile(std::string inPath, void (*progress)(void *, u32, u32
     // make sure that the files are the same size
     inFile.SetPosition(0, std::ios_base::end);
     if (inFile.GetPosition() != static_cast<u64>(fileEntry.size))
-        throw std::string("SVOD: Cannot overWrite file of different length.\n");
+        throw XboxInternals::Error("SVOD: Cannot overWrite file of different length.\n");
 
     std::vector<u8> buffer(0x10000);
     u32 fileLen = fileEntry.size;

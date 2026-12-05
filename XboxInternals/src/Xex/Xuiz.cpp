@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Xex/Xuiz.h>
 
 #include <memory>
@@ -53,7 +54,7 @@ void Xuiz::ExtractFile(std::string outFile, std::string xuizFilePath) const
 {
     XuizFileEntry *entry = GetFileEntry(xuizFilePath);
     if (entry == nullptr)
-        throw std::string("Xuiz: Unable to find the file to extract.");
+        throw XboxInternals::Error("Xuiz: Unable to find the file to extract.");
 
     ExtractFile(outFile, entry);
 }
@@ -74,7 +75,7 @@ void Xuiz::Parse()
 {
     io->SetPosition(0);
     if (io->ReadDword() != XUIZ_MAGIC)
-        throw std::string("XUIZ: Invalid magic.");
+        throw XboxInternals::Error("XUIZ: Invalid magic.");
 
     // all unknown
     io->ReadDword();

@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/IsoIO.h>
 #include <XboxInternals/Disc/ISO.h>
 
@@ -20,7 +21,7 @@ void IsoIO::ReadBytes(u8 *outBuffer, u32 len)
 
     // check for end of file
     if (GetPosition() + len > Length())
-        throw std::string("IsoIO: Cannot read beyond end of file.");
+        throw XboxInternals::Error("IsoIO: Cannot read beyond end of file.");
 
     isoIO->ReadBytes(outBuffer, len);
     virtualPosition += len;
@@ -32,7 +33,7 @@ void IsoIO::WriteBytes(u8 *buffer, u32 len)
 
     // check for end of file
     if (GetPosition() + len > Length())
-        throw std::string("IsoIO: Cannot write beyond end of file.");
+        throw XboxInternals::Error("IsoIO: Cannot write beyond end of file.");
 
     isoIO->WriteBytes(buffer, len);
     virtualPosition += len;
@@ -57,11 +58,11 @@ void IsoIO::SetPosition(u64 position, std::ios_base::seekdir dir)
             newVirtualPosition += Length();
             break;
         default:
-            throw std::string("IsoIO: Unsupported seek direction");
+            throw XboxInternals::Error("IsoIO: Unsupported seek direction");
     }
 
     if (newVirtualPosition > Length())
-        throw std::string("IsoIO: Cannot seek beyond end of file.");
+        throw XboxInternals::Error("IsoIO: Cannot seek beyond end of file.");
 
     virtualPosition = newVirtualPosition;
 

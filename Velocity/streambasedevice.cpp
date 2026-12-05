@@ -1,5 +1,7 @@
 #include "streambasedevice.h"
 
+#include <XboxInternals/Error.h>
+
 #include <algorithm>
 #include <exception>
 #include <string>
@@ -68,7 +70,7 @@ qint64 StreamBaseDevice::readData(char *data, qint64 maxSize)
 
         return static_cast<qint64>(done);
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
         return -1;
     }

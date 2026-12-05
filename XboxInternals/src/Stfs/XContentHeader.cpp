@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
 #include <botan/auto_rng.h>
@@ -199,7 +200,7 @@ void XContentHeader::readMetadata()
         if (magicValue != CON && magicValue != LIVE && magicValue != PIRS)
         {
             except << "XContentHeader: Content signature type 0x" << std::hex << magicValue << " is invalid.\n";
-            throw except.str();
+            throw XboxInternals::Error(except.str());
         }
         magic = static_cast<Magic>(magicValue);
 
@@ -233,7 +234,7 @@ void XContentHeader::readMetadata()
                     break;
                 default:
                     except << "XContentHeader: Invalid license type at index " << i << ".\n";
-                    throw except.str();
+                    throw XboxInternals::Error(except.str());
             }
         }
 
@@ -262,7 +263,7 @@ void XContentHeader::readMetadata()
         io->SetPosition(0x3A9);
         fileSystem = io->ReadEnum<FileSystem>(4);
         if (fileSystem != FileSystemSTFS && fileSystem != FileSystemSVOD)
-            throw std::string("XContentHeader: Invalid file system. Only STFS and SVOD are supported.\n");
+            throw XboxInternals::Error("XContentHeader: Invalid file system. Only STFS and SVOD are supported.\n");
 
         // read volume descriptor
         if (fileSystem == FileSystemSTFS)
@@ -295,7 +296,7 @@ void XContentHeader::readMetadata()
             // kernel, XAM nor the public XDK headers define a validator for the
             // content-header skeleton byte.
             if (skeletonVersion == SkeletonVersionUnknown)
-                throw std::string("XContentHeader: Invalid skeleton version.");
+                throw XboxInternals::Error("XContentHeader: Invalid skeleton version.");
         }
         else if (contentType == Video) // there may be other content types with this metadata
         {
@@ -343,7 +344,7 @@ void XContentHeader::readMetadata()
 
         installerType = io->ReadEnum<InstallerType>(4);
         if (installerType == InstallerTypeUnknown)
-            throw std::string("XContentHeader: Invalid Installer Type value.");
+            throw XboxInternals::Error("XContentHeader: Invalid Installer Type value.");
 
         switch (installerType)
         {
@@ -384,12 +385,12 @@ void XContentHeader::readMetadata()
             case None:
                 break;
             default:
-                throw std::string("XContentHeader: Invalid Installer Type value.");
+                throw XboxInternals::Error("XContentHeader: Invalid Installer Type value.");
         }
 
 #ifdef DEBUG
         if(metaDataVersion != 2)
-            throw std::string("XContentHeader: Metadata version is not 2.\n");
+            throw XboxInternals::Error("XContentHeader: Metadata version is not 2.\n");
 #endif
     }
     else
@@ -413,7 +414,7 @@ void XContentHeader::readMetadata()
 void XContentHeader::WriteCertificate()
 {
     if (magic != CON && (flags & MetadataIsPEC) == 0)
-        throw std::string("XContentHeader: Error writing certificate. Package is strong signed and therefore doesn't have a certificate.\n");
+        throw XboxInternals::Error("XContentHeader: Error writing certificate. Package is strong signed and therefore doesn't have a certificate.\n");
 
     WriteCertificateEx(&certificate, io, (flags & MetadataIsPEC) ? 0 : 4);
 }
@@ -463,7 +464,7 @@ void XContentHeader::WriteMetaData()
         {
             std::stringstream except;
             except << "XContentHeader: Content signature type 0x" << std::hex << (u32)magic << " is invalid.\n";
-            throw except.str();
+            throw XboxInternals::Error(except.str());
         }
 
         // Write the licensing data
@@ -631,7 +632,7 @@ void XContentHeader::WriteVolumeDescriptor()
 void XContentHeader::ResignHeader(std::string kvPath)
 {
     if (kvPath.empty())
-        throw std::string("XContentHeader: No keyvault was supplied.\n");
+        throw XboxInternals::Error("XContentHeader: No keyvault was supplied.\n");
 
     FileIO kvIo(kvPath);
     ResignHeader(kvIo);
@@ -653,7 +654,7 @@ u32 XContentHeader::KeyvaultOffsetShift(u64 size)
     if (size == 0x3FF0)
         return 0;
 
-    throw std::string("XContentHeader: Invalid keyvault size (expected 0x4000 or 0x3FF0 bytes).\n");
+    throw XboxInternals::Error("XContentHeader: Invalid keyvault size (expected 0x4000 or 0x3FF0 bytes).\n");
 }
 
 void XContentHeader::ResignHeader(BaseIO& kvIo)
@@ -711,7 +712,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     kvCertificate.consoleTypeFlags = static_cast<ConsoleTypeFlags>(consoleType & 0xFFFFFFFC);
 
     if (kvCertificate.ownerConsoleType != DevKit && kvCertificate.ownerConsoleType != Retail)
-        throw std::string("XContentHeader: Invalid console type in keyvault.\n");
+        throw XboxInternals::Error("XContentHeader: Invalid console type in keyvault.\n");
 
     kvIo.SetPosition(0x9B8 + adder + 0x1C);
     char tempGenDate[9] = {0};
@@ -737,7 +738,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     // before the byte swap because both sides are stored in the same order.
     if (kvCertificate.publicExponent != 0x10001 ||
             memcmp(nData, kvCertificate.publicModulus, 0x80) != 0)
-        throw std::string("XContentHeader: Keyvault private key does not match its certificate.\n");
+        throw XboxInternals::Error("XContentHeader: Keyvault private key does not match its certificate.\n");
 
     // 8 byte swap all necessary keys
     XeCrypt::BnQw_SwapDwQwLeBe(nData, 0x80);
@@ -754,7 +755,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         // A zeroed or damaged keyvault otherwise reaches Botan, which derives d
         // from p/q and signs without complaint, producing an invalid package.
         if (n.is_zero() || p * q != n)
-            throw std::string("XContentHeader: Keyvault private key is inconsistent (n != p*q).\n");
+            throw XboxInternals::Error("XContentHeader: Keyvault private key is inconsistent (n != p*q).\n");
 
         Botan::AutoSeeded_RNG rng;
         Botan::RSA_PrivateKey pkey(p, q, 0x10001, 0, n);
@@ -767,7 +768,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         io->ReadBytes(headerImage.data(), realHeaderSize);
 
         if (consoleIDLoc < headerStart || consoleIDLoc - headerStart + 5 > realHeaderSize)
-            throw std::string("XContentHeader: Console id falls outside the package header.\n");
+            throw XboxInternals::Error("XContentHeader: Console id falls outside the package header.\n");
 
         memcpy(headerImage.data() + (consoleIDLoc - headerStart), kvCertificate.ownerConsoleID, 5);
 
@@ -811,14 +812,14 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
         WriteCertificate();
         io->Flush();
     }
-    catch (const std::string&)
+    catch (const XboxInternals::Error &)
     {
         throw;
     }
     catch (const std::exception& e)
     {
         // Convert Botan exceptions to XboxInternals string exceptions
-        throw std::string("XContentHeader: Cryptographic error during resign - ") + e.what() + "\n";
+        throw XboxInternals::Error(std::string("XContentHeader: Cryptographic error during resign - ") + e.what() + "\n");
     }
 }
 

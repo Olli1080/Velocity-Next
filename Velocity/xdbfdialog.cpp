@@ -1,4 +1,6 @@
 #include "xdbfdialog.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_xdbfdialog.h"
 
 #include <vector>
@@ -139,10 +141,10 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             statusBar->showMessage("Selected entries extracted successfully", 3000);
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Error",
-                    "An error occurred while extracting.\n\n" + QString::fromStdString(error));
+                    "An error occurred while extracting.\n\n" + QString::fromUtf8(error.what()));
         }
     }
     else if (selectedItem->text() == "Replace Entry")
@@ -222,10 +224,10 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             statusBar->showMessage("Entry replaced successfully", 3000);
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Error",
-                    "An error occurred while replacing.\n\n" + QString::fromStdString(error));
+                    "An error occurred while replacing.\n\n" + QString::fromUtf8(error.what()));
         }
     }
     else if (selectedItem->text() == "Address Converter")
@@ -248,10 +250,10 @@ void XdbfDialog::showContextMenu(QPoint p)
         {
             gpd->xdbf->Clean();
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Clean Error",
-                    "An error occurred while cleaning the Gpd.\n\n" + QString::fromStdString(error));
+                    "An error occurred while cleaning the Gpd.\n\n" + QString::fromUtf8(error.what()));
             return;
         }
         catch (const std::exception &exception)

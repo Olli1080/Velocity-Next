@@ -1,5 +1,7 @@
 #include "games/GameAdderPresenter.h"
 
+#include <XboxInternals/Error.h>
+
 #include "UserPrompt.h"
 #include "games/GameCatalog.h"
 
@@ -63,10 +65,10 @@ bool GameAdderPresenter::open()
         session = std::make_unique<GameAdderSession>(profile, tempRoot);
         return true;
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         prompt.showError("File Error",
-                "The dashboard Gpd could not be extracted/opened.\n\n" + QString::fromStdString(error));
+                "The dashboard Gpd could not be extracted/opened.\n\n" + QString::fromUtf8(error.what()));
         return false;
     }
 }
@@ -210,10 +212,10 @@ void GameAdderPresenter::start()
                 prompt.showWarning("Invalid PEC File",
                         "The PEC file has an invalid block count and will be recreated.");
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             prompt.showError("PEC Error",
-                    "The avatar award container (PEC) could not be opened.\n\n" + QString::fromStdString(error));
+                    "The avatar award container (PEC) could not be opened.\n\n" + QString::fromUtf8(error.what()));
             return;
         }
     }

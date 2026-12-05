@@ -171,6 +171,19 @@
   `FileIO` since the IO stack was unified, so nothing used it any more.
   `FileIO` handles files over 4 GB and, unlike `BigFileIO`, UTF-8 paths on
   Windows.
+- Only `std::exception` types are thrown. XboxInternals and Velocity threw
+  about 350 bare `std::string`s (and one `QString`) for expected errors such
+  as a damaged file or a missing entry; these are now
+  `XboxInternals::Error`, a `std::runtime_error` exported from the library so
+  it can be caught across it. Handlers keep telling an expected error
+  (`XboxInternals::Error`, shown as is) from an unexpected one (any other
+  `std::exception`). `ProfileOpenError` derives from it and carries its
+  title, the ISO and extraction cancel signals derive from
+  `std::exception`, and `Utils::Utf8ToPath` and `PathToUtf8` throw it too.
+  Every catch takes a const reference: catching `std::exception` by value
+  sliced it, and on libstdc++ the copy's `what()` lost the message. The
+  `exception_types` test (`tools/check_exception_types.py`) fails on any
+  other throw or catch.
 - USB flash drive detection lists the drives' `Xbox360` folders as
   `std::filesystem::path` on every platform instead of `std::wstring` on
   Windows and `std::string` elsewhere, and finds their `Data0000`... files

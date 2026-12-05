@@ -1,5 +1,6 @@
 // XDBF (GPD) parsing: corrupt files, setting types and FILETIME conversion.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <XboxInternals/Gpd/Xdbf.h>
 #include <XboxInternals/Gpd/XdbfHelpers.h>
@@ -41,7 +42,7 @@ TEST(Xdbf, Corrupt)
         Xdbf xdbf(path.string());
         (void)xdbf;
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
     }
     catch (const std::exception &)

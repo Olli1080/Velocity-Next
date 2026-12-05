@@ -1,6 +1,7 @@
 // StfsPackage: Block allocation: allocating, freeing and chaining blocks, the free
 // block counters.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include "StfsPackageInternal.h"
 
@@ -11,7 +12,7 @@
 void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     u32 statusAddress = GetHashAddressOfBlock(blockNum) + 0x14;
     io->SetPosition(statusAddress);
@@ -22,7 +23,7 @@ void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
     if (topLevel == Zero)
     {
         if (blockNum >= 0xAA)
-            throw std::string("STFS: Illegal top-level block index.\n");
+            throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
         topTable.entries[blockNum].status = static_cast<u8>(status);
     }
 }
@@ -99,7 +100,7 @@ u32 StfsPackage::CountFreeBlocks()
 void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     u32 hashLoc = GetHashAddressOfBlock(blockNum) + 0x15;
     io->SetPosition(hashLoc);
@@ -108,7 +109,7 @@ void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
     if (topLevel == Zero)
     {
         if (blockNum >= 0xAA)
-            throw std::string("STFS: Illegal top-level block index.\n");
+            throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
         topTable.entries[blockNum].nextBlock = nextBlockNum;
     }
 
@@ -206,7 +207,7 @@ u32 StfsPackage::AllocateBlock()
     {
         const u32 lastBlock = metaData->stfsVolumeDescriptor.allocatedBlockCount - 1;
         if (lastBlock >= 0xAA)
-            throw std::string("STFS: Illegal top-level block index.\n");
+            throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
 
         topTable.entryCount++;
         topTable.entries[lastBlock].status = (u8)Allocated;

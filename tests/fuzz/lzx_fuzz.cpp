@@ -5,6 +5,7 @@
  * target's: return or throw std::string, never crash, overrun or loop.
  */
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
 
 #include <cstddef>
@@ -20,7 +21,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
     {
         decoder.DecodeChunk(reinterpret_cast<const u8 *>(data), size, output, sizeof(output));
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
     }
     catch (const std::exception &)

@@ -1,5 +1,7 @@
 #include "profile_package.h"
 
+#include <XboxInternals/Error.h>
+
 #include <cstdio>
 #include <fstream>
 #include <stdexcept>
@@ -54,10 +56,10 @@ TestProfilePackage::TestProfilePackage(ProfileSpec profileSpec) :
     {
         build();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         // XboxInternals throws strings, which GoogleTest cannot print
-        throw std::runtime_error("building the test profile failed: " + error);
+        throw std::runtime_error("building the test profile failed: " + std::string(error.what()));
     }
 }
 

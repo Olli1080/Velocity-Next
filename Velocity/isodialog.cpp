@@ -2,6 +2,7 @@
 #include "isosectordialog.h"
 #include "qthelpers.h"
 #include "contentopener.h"
+#include <XboxInternals/Error.h>
 #include "XboxInternals/IO/IsoIO.h"
 #include "XboxInternals/Stfs/StfsConstants.h"
 #include <QPushButton>
@@ -45,8 +46,9 @@ namespace
 {
     // Thrown from the per-file progress callback so the destructor can join a
     // running extractAll() instead of freeing `iso_` underneath it.
-    struct IsoExtractionCancelled
+    struct IsoExtractionCancelled : std::exception
     {
+        const char *what() const noexcept override { return "Extraction cancelled."; }
     };
 }
 
@@ -481,11 +483,11 @@ void IsoDialog::onExtractAll() {
         {
             return ExtractionResult{false, 0, QStringLiteral("Extraction cancelled."), fullOutDir};
         }
-        catch (const std::string& error)
+        catch (const XboxInternals::Error &error)
         {
             // Backend parsers throw std::string; do not let it escape into the
             // event loop through QFutureWatcher::result().
-            return ExtractionResult{false, 0, QString::fromStdString(error), fullOutDir};
+            return ExtractionResult{false, 0, QString::fromUtf8(error.what()), fullOutDir};
         }
         catch (const std::exception& error)
         {
@@ -557,7 +559,7 @@ void IsoDialog::openEntry(QTreeWidgetItem* item, const QString& type) {
     source.openIO = [this, entry]() -> std::unique_ptr<BaseIO> {
         std::unique_ptr<IsoIO> io = iso_->GetIO(entry);
         if (!io)
-            throw std::string("The file could not be opened in the image.");
+            throw XboxInternals::Error("The file could not be opened in the image.");
         return io;
     };
     // The image is read-only and a copy would only cost time.

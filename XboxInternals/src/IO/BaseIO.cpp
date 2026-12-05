@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/ByteOrder.h>
 #include <vector>
@@ -114,7 +115,7 @@ u64 BaseIO::ReadMultiByte(size_t size)
         case 8:
             return ReadUInt64();
         default:
-            throw std::string("BaseIO: Invalid multi-byte size.\n");
+            throw XboxInternals::Error("BaseIO: Invalid multi-byte size.\n");
     }
 }
 

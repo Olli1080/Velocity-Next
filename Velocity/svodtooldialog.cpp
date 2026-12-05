@@ -4,6 +4,7 @@
 #include <QSignalBlocker>
 #include <QDebug>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Disc/SvodLayout.h>
 
 #include <algorithm>
@@ -56,12 +57,12 @@ void SvodToolDialog::on_spinBox_valueChanged(int arg1)
         ui->lblAddress->setText("0x" + QString::number(addr, 16).toUpper());
         ui->lblFileIndex->setText(QString::number(index));
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         // Qt slots must not let exceptions escape; terminate() would crash.
         ui->lblAddress->setText("Out of range");
         ui->lblFileIndex->setText("-");
-        qWarning("SVOD sector lookup failed: %s", error.c_str());
+        qWarning("SVOD sector lookup failed: %s", error.what());
     }
     catch (const std::exception &error)
     {

@@ -1,5 +1,7 @@
 // SVOD layout and multipart packages, and the ASF probe.
 
+#include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
 #include <XboxInternals/Disc/Asf.h>
 #include <XboxInternals/Disc/Svod.h>
 #include <XboxInternals/Disc/SvodLayout.h>
@@ -292,9 +294,9 @@ TEST(Svod, MultipartRehash)
             svod.Rehash();
             ok = !before && svod.Verify();
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
-            std::fprintf(stderr, "  (SVOD multipart threw: %s)\n", error.c_str());
+            std::fprintf(stderr, "  (SVOD multipart threw: %s)\n", error.what());
         }
         catch (const std::exception &error)
         {

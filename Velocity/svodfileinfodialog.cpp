@@ -1,4 +1,6 @@
 #include "svodfileinfodialog.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_svodfileinfodialog.h"
 
 #include <QMessageBox>
@@ -109,10 +111,10 @@ void SvodFileInfoDialog::on_pushButton_3_clicked()
         svod->WriteFileEntry(entry);
         svod->Rehash();
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error", "Failed to save the entry.\n\n" +
-                QString::fromStdString(error));
+                QString::fromUtf8(error.what()));
         return;
     }
 

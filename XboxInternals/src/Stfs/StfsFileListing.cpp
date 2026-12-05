@@ -1,6 +1,7 @@
 // StfsPackage: The file listing: reading and writing it, finding, adding, renaming
 // and removing entries, folders.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/AsciiCase.h>
 
@@ -103,7 +104,7 @@ StfsFileEntry StfsPackage::GetFileEntry(std::string pathInPackage, bool checkFol
     {
         except.str(std::string());
         except << "STFS: File entry '" << pathInPackage.c_str() << "' cannot be found in the package.\n";
-        throw except.str();
+        throw XboxInternals::Error(except.str());
     }
 
     return entry;
@@ -250,7 +251,7 @@ void StfsPackage::RemoveFile(StfsFileEntry entry)
 
     // make sure the file was found in the package
     if (!found)
-        throw std::string("STFS: File could not be deleted because it doesn't exist in the package.\n");
+        throw XboxInternals::Error("STFS: File could not be deleted because it doesn't exist in the package.\n");
 
     // Free only the blocks the entry owns: a zero-block entry's start is the
     // terminator, 0x7FFFFF (older Velocity) or 0 (another file's block).
@@ -399,7 +400,7 @@ void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
     entry->nameLen = entry->name.length();
 
     if (entry->nameLen > 0x28)
-        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     // put the flags and name length into one byte
     u8 nameLengthAndFlags = entry->nameLen | (entry->flags << 6);
@@ -508,7 +509,7 @@ bool StfsPackage::SiblingExists(const StfsFileListing &parent, const std::string
 void StfsPackage::RenameFile(std::string newName, std::string pathInPackage)
 {
     if (newName.empty() || newName.length() > 0x28)
-        throw std::string("STFS: File entry name length must be 1 to 40(0x28) characters.\n");
+        throw XboxInternals::Error("STFS: File entry name length must be 1 to 40(0x28) characters.\n");
 
     StfsFileEntry entry = GetFileEntry(pathInPackage, true, NULL, false);
 
@@ -522,10 +523,10 @@ void StfsPackage::RenameFile(std::string newName, std::string pathInPackage)
         StfsFileListing *parent = NULL;
         FindDirectoryListing(parentPath, &fileListing, &parent, false);
         if (parent == NULL)
-            throw std::string("STFS: The given folder could not be found.\n");
+            throw XboxInternals::Error("STFS: The given folder could not be found.\n");
 
         if (SiblingExists(*parent, newName))
-            throw std::string("STFS: A file or folder with that name already exists.\n");
+            throw XboxInternals::Error("STFS: A file or folder with that name already exists.\n");
     }
 
     entry.name = newName;
@@ -545,7 +546,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
     StfsFileListing* folder = NULL;
     FindDirectoryListing(split, &fileListing, &folder, false);
     if (folder != NULL)
-        throw std::string("STFS: Directory already exists in the package.\n");
+        throw XboxInternals::Error("STFS: Directory already exists in the package.\n");
 
     int size = split.size();
     std::string fileName;
@@ -558,7 +559,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
         if (folder == NULL)
-            throw std::string("STFS: The given folder could not be found.\n");
+            throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
     {
@@ -567,14 +568,14 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
     }
 
     if (SiblingExists(*folder, fileName))
-        throw std::string("STFS: A file or folder with that name already exists.\n");
+        throw XboxInternals::Error("STFS: A file or folder with that name already exists.\n");
 
     // set up the entry
     StfsFileEntry entry;
     entry.name = fileName;
 
     if (fileName.length() > 0x28)
-        throw std::string("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
+        throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     entry.nameLen = fileName.length();
     entry.fileSize = 0;
@@ -602,7 +603,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
             ++newIndex;
 
         if (newIndex == 0xFFFF)
-            throw std::string("STFS: Too many folders in the package.\n");
+            throw XboxInternals::Error("STFS: Too many folders in the package.\n");
 
         entry.entryIndex = newIndex;
     }

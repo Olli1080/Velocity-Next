@@ -2,6 +2,7 @@
 
 #include "games/GameCatalog.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GameGpd.h>
 #include <XboxInternals/Utils.h>
 
@@ -27,10 +28,6 @@ namespace
         try
         {
             std::rethrow_exception(error);
-        }
-        catch (const std::string &message)
-        {
-            text = message;
         }
         catch (const std::exception &e)
         {
@@ -76,7 +73,7 @@ GameAdderSession::GameAdderSession(StfsPackage &profile, const fs::path &tempRoo
     }
     catch (...)
     {
-        throw Describe(std::current_exception());
+        throw XboxInternals::Error(Describe(std::current_exception()));
     }
 }
 
@@ -142,7 +139,7 @@ bool GameAdderSession::openPec()
     catch (...)
     {
         pec.reset();
-        throw Describe(std::current_exception());
+        throw XboxInternals::Error(Describe(std::current_exception()));
     }
 }
 
@@ -166,13 +163,13 @@ std::string GameAdderSession::add(const DownloadedGame &game)
     try
     {
         if (finished)
-            throw std::string("The games have been written already.");
+            throw XboxInternals::Error("The games have been written already.");
 
         // 1. the award into the temporary PEC first: undoing it touches nothing in the profile
         if (!game.awardGpd.empty())
         {
             if (!pec)
-                throw std::string("The avatar award container (PEC) is not open.");
+                throw XboxInternals::Error("The avatar award container (PEC) is not open.");
             if (pec->FileExists(name, false))
             {
                 pec->ExtractFile(name, awardBackup);

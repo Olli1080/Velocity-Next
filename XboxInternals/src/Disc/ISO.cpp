@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include "XboxInternals/Disc/ISO.h"
 #include "XboxInternals/IO/FileIO.h"
 #include "XboxInternals/IO/IsoIO.h"
@@ -114,7 +115,7 @@ void IsoImage::ParseISO() {
 
     gdfxHeaderAddress = 0;
     if (!tryLayout(2048, 0) && !tryLayout(2352, 16) && !tryLayout(2352, 24))
-        throw std::string("ISO: Invalid Xbox 360 ISO.");
+        throw XboxInternals::Error("ISO: Invalid Xbox 360 ISO.");
 
     info_.imageOffset = gdfxHeaderAddress;
 
@@ -123,7 +124,7 @@ void IsoImage::ParseISO() {
     GdfxReadHeader(impl_->io.get(), &gdfxHeader);
 
     if (!ValidateExtent(gdfxHeader.rootSector, gdfxHeader.rootSize))
-        throw std::string("ISO: Invalid root directory extent.");
+        throw XboxInternals::Error("ISO: Invalid root directory extent.");
 
     info_.rootDirSector = gdfxHeader.rootSector;
     info_.rootDirSize = gdfxHeader.rootSize;
@@ -303,7 +304,7 @@ GdfxFileEntry* IsoImage::GetFileEntry(std::string filePath) {
         }
         
         if (foundFileEntry == nullptr)
-            throw std::string("ISO: File not found.");
+            throw XboxInternals::Error("ISO: File not found.");
     }
 }
 
@@ -313,7 +314,7 @@ std::unique_ptr<IsoIO> IsoImage::GetIO(std::string filePath) {
 
 std::unique_ptr<IsoIO> IsoImage::GetIO(GdfxFileEntry *entry) {
     if (!entry || !ValidateExtent(entry->sector, entry->size))
-        throw std::string("ISO: File extent is outside the image.");
+        throw XboxInternals::Error("ISO: File extent is outside the image.");
 
     return std::make_unique<IsoIO>(impl_->io.get(), entry, this);
 }
@@ -372,7 +373,7 @@ std::wstring IsoImage::GetTitleName() {
                     return titleName;
                 }
             }
-            catch (const std::string &) {
+            catch (const XboxInternals::Error &) {
                 // Not every STFS-like file in the root is a readable package.
             }
             catch (const std::exception &) {
@@ -424,7 +425,7 @@ bool IsoImage::open(std::unique_ptr<BaseIO> io) {
         
         return true;
     }
-    catch (const std::string& ex) {
+    catch (const XboxInternals::Error &ex) {
         close();
         return false;
     }
@@ -476,7 +477,6 @@ std::vector<IsoEntry> IsoImage::listEntries() const {
     convertEntries(const_cast<IsoImage*>(this)->root, "");
     return legacyEntries;
 }
-
 
 bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& outputDir,
                            void(*progress)(void*, uint32_t, uint32_t), void *arg) {

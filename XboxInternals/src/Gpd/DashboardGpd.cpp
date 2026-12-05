@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/DashboardGpd.h>
 #include <sstream>
 #include <format>
@@ -104,7 +105,7 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
 {
     // ensure that the entry is a title entry
     if (entry.type != Title)
-        throw std::string("Gpd: Error reading title entry. Specified entry isn't a title.\n");
+        throw XboxInternals::Error("Gpd: Error reading title entry. Specified entry isn't a title.\n");
 
     TitleEntry toReturn;
     toReturn.entry = entry;
@@ -219,7 +220,7 @@ void DashboardGpd::DeleteTitleEntry(TitleEntry *entry)
     }
 
     if (!found)
-        throw std::string("Gpd: Error deleting title entry. Title doesn't exist.\n");
+        throw XboxInternals::Error("Gpd: Error deleting title entry. Title doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(toDelete);

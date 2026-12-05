@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Utils.h>
 #include <vector>
@@ -19,11 +20,7 @@ FileIO::FileIO(std::string path, bool truncate) :
     // be read. Only writers need the read-write handle.
     if ((!fstr || !fstr->is_open()) && !truncate)
     {
-#ifdef _WIN32
         fstr = std::make_unique<std::fstream>(nativePath, std::fstream::in | std::fstream::binary);
-#else
-        fstr = std::make_unique<std::fstream>(path.c_str(), std::fstream::in | std::fstream::binary);
-#endif
         readOnly = true;
     }
 
@@ -32,7 +29,7 @@ FileIO::FileIO(std::string path, bool truncate) :
         std::string ex("FileIO: Error opening the file. ");
         ex += strerror(errno);
         ex += "\n";
-        throw ex;
+        throw XboxInternals::Error(ex);
     }
 
     endian = BigEndian;
@@ -127,7 +124,7 @@ void FileIO::ReadBytes(u8 *outBuffer, u32 len)
         // it so the stream is usable. The caller must seek again.
         fstr->clear();
         writeNeedsSync = true;
-        throw std::string("FileIO: Error reading from file.\n");
+        throw XboxInternals::Error("FileIO: Error reading from file.\n");
     }
 
     writeNeedsSync = true;
@@ -136,7 +133,7 @@ void FileIO::ReadBytes(u8 *outBuffer, u32 len)
 void FileIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (readOnly)
-        throw std::string("FileIO: File was opened read-only.\n");
+        throw XboxInternals::Error("FileIO: File was opened read-only.\n");
 
     // Mirror ReadBytes: a read does not move the put pointer, so resync it.
     if (writeNeedsSync)
@@ -152,7 +149,7 @@ void FileIO::WriteBytes(u8 *buffer, u32 len)
         // it so the stream is usable. The caller must seek again.
         fstr->clear();
         readNeedsSync = true;
-        throw std::string("FileIO: Error writing to file.\n");
+        throw XboxInternals::Error("FileIO: Error writing to file.\n");
     }
 
     const u64 end = static_cast<u64>(fstr->tellp());

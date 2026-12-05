@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <utility>
 #include <bit>
@@ -60,7 +61,7 @@ std::wstring GpdBase::readStringEntry(XdbfEntry entry)
 {
     // ensure that the entry is a string entry
     if (entry.type != String)
-        throw std::string("Xdbf: Error reading string entry. Specified entry isn't a string.\n");
+        throw XboxInternals::Error("Xdbf: Error reading string entry. Specified entry isn't a string.\n");
 
     // seek to the entry's position
     io->SetPosition(xdbf->GetRealAddress(entry.addressSpecifier));
@@ -73,7 +74,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
 {
     // ensure the entry is a setting entry
     if (entry.type != Setting)
-        throw std::string("Xdbf: Error reading setting entry. The entry specified isn't a setting.\n");
+        throw XboxInternals::Error("Xdbf: Error reading setting entry. The entry specified isn't a setting.\n");
 
     SettingEntry toReturn;
     toReturn.entry = entry;
@@ -85,7 +86,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
     // read the setting entry type
     toReturn.type = io->ReadEnum<SettingEntryType>(1);
     if (toReturn.type == SettingEntryTypeUnknown)
-        throw std::string("Xdbf: Error reading setting entry. Invalid setting entry type.\n");
+        throw XboxInternals::Error("Xdbf: Error reading setting entry. Invalid setting entry type.\n");
 
     // skip past the nonsense
     io->SetPosition(entryAddr + 0x10);
@@ -153,7 +154,7 @@ void GpdBase::DeleteSettingEntry(SettingEntry setting)
         }
     }
     if (!found)
-        throw std::string("Gpd: Error deleting setting entry. Setting doesn't exist.\n");
+        throw XboxInternals::Error("Gpd: Error deleting setting entry. Setting doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(setting.entry);
@@ -173,7 +174,7 @@ void GpdBase::DeleteImageEntry(ImageEntry image)
         }
     }
     if (!found)
-        throw std::string("Gpd: Error deleting image entry. Image doesn't exist.\n");
+        throw XboxInternals::Error("Gpd: Error deleting image entry. Image doesn't exist.\n");
 
     // delete the entry from the file
     xdbf->DeleteEntry(image.entry);
@@ -201,7 +202,7 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
             entryLen = 0x18 + static_cast<u32>(setting->binaryData.size());
             break;
         default:
-            throw std::string("Gpd: Error creating setting entry. Invalid setting entry type.\n");
+            throw XboxInternals::Error("Gpd: Error creating setting entry. Invalid setting entry type.\n");
     }
 
     // create the xdbf entry

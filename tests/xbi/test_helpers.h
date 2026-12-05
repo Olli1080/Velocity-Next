@@ -6,6 +6,7 @@
 // belongs in the out-of-tree harness under tests/ at the work folder root.
 #pragma once
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Types.h>
 
 #include <gtest/gtest.h>
@@ -46,7 +47,7 @@ inline bool throws(Fn &&fn)
     {
         fn();
     }
-    catch (const std::string &)
+    catch (const XboxInternals::Error &)
     {
         return true;
     }

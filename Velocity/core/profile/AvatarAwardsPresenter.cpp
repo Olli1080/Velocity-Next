@@ -1,5 +1,7 @@
 #include "profile/AvatarAwardsPresenter.h"
 
+#include <XboxInternals/Error.h>
+
 #include "profile/AvatarAwards.h"
 #include "UserPrompt.h"
 
@@ -31,7 +33,7 @@ namespace
             return QString::fromStdString(XdbfHelpers::AssetGenderToString(
                     AvatarAwardGpd::GetAssetGender(&award)));
         }
-        catch (const std::string &)
+        catch (const XboxInternals::Error &)
         {
             return QStringLiteral("Unknown");     // gender bits 0: not a valid award
         }
@@ -137,9 +139,9 @@ void AvatarAwardsPresenter::changeState(UnlockState state)
     {
         SetAvatarAwardState(*titles.dashboard, *game, index, state, clock());
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("updating the avatar award", error);
+        reportError("updating the avatar award", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -168,9 +170,9 @@ void AvatarAwardsPresenter::changeUnlockTime(const QDateTime &time)
                 static_cast<unsigned int>(time.time().msec())))
             return;
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("updating the unlock time", error);
+        reportError("updating the unlock time", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -197,9 +199,9 @@ void AvatarAwardsPresenter::unlockAllInGame()
     {
         UnlockAllAvatarAwards(*titles.dashboard, *game);
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("unlocking the avatar awards", error);
+        reportError("unlocking the avatar awards", error.what());
         return;
     }
     catch (const std::exception &error)
@@ -227,10 +229,10 @@ void AvatarAwardsPresenter::unlockAllGames(const std::function<void(int done)> &
             if (game.gpd != nullptr && game.title != nullptr)
                 UnlockAllAvatarAwards(*titles.dashboard, game);
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             reportError("unlocking the avatar awards of " +
-                    QString::fromStdWString(game.title->gameName), error);
+                    QString::fromStdWString(game.title->gameName), error.what());
             break;
         }
         catch (const std::exception &error)
@@ -256,9 +258,9 @@ void AvatarAwardsPresenter::awardImageLoaded(u32 titleId, u32 imageId, const QBy
     {
         AddAwardImage(*game, imageId, std::vector<u8>(png.cbegin(), png.cend()));
     }
-    catch (const std::string &error)
+    catch (const XboxInternals::Error &error)
     {
-        reportError("adding the avatar image to your profile", error);
+        reportError("adding the avatar image to your profile", error.what());
     }
     catch (const std::exception &error)
     {

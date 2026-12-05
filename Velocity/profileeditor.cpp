@@ -1,4 +1,6 @@
 #include "profileeditor.h"
+
+#include <XboxInternals/Error.h>
 #include "ui_profileeditor.h"
 
 #include <QSignalBlocker>
@@ -194,7 +196,7 @@ void ProfileEditor::onAssetsDoneDownloading()
         ProfileEditing::AwardTitle *entry = titles->awardGame(gameRow);
         if (entry == nullptr || entry->gpd == nullptr || awardRow < 0 ||
                 static_cast<size_t>(awardRow) >= entry->gpd->avatarAwards.size())
-            throw std::string("Avatar award selection is invalid.");
+            throw XboxInternals::Error("Avatar award selection is invalid.");
 
         AvatarAwardData *award = &entry->gpd->avatarAwards.at(static_cast<size_t>(awardRow));
 
@@ -222,7 +224,7 @@ void ProfileEditor::onAssetsDoneDownloading()
         const bool hasV1 = !downloader->GetV1TempPath().isEmpty();
         const bool hasV2 = !downloader->GetV2TempPath().isEmpty();
         if (!hasV1 && !hasV2)
-            throw std::string("The avatar asset download produced no asset files.");
+            throw XboxInternals::Error("The avatar asset download produced no asset files.");
 
         newAsset.metaData->skeletonVersion =
                 (hasV1 && hasV2) ? NxeAndNatal : (hasV2 ? Natal : Nxe);
@@ -280,10 +282,10 @@ void ProfileEditor::onAssetsDoneDownloading()
         statusBar->showMessage("Asset downloaded successfully", 3000);
         QMessageBox::information(this, "Asset Downloaded", "Successfully downloaded the avatar asset.");
     }
-    catch (std::string error)
+    catch (const XboxInternals::Error &error)
     {
         QMessageBox::critical(this, "Error",
-                              "An error occurred while creating the asset package.\n\n" + QString::fromStdString(error));
+                              "An error occurred while creating the asset package.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (...)
     {

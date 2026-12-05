@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/XexAesIO.h>
 #include <XboxInternals/Xex/Xex.h>
 
@@ -29,7 +30,7 @@ XexAesIO::~XexAesIO() = default;
 void XexAesIO::ReadBytes(u8 *outBuffer, u32 readLength)
 {
     if (position + readLength > Length())
-        throw std::string("XexAesIO: Cannot read beyond end of file.\n");
+        throw XboxInternals::Error("XexAesIO: Cannot read beyond end of file.\n");
 
     u32 bytesRead = 0;
     u32 bytesLeft = readLength;

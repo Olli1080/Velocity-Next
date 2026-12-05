@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 #include <XboxInternals/Hex.h>
@@ -19,7 +20,7 @@ namespace
 std::string XdbfHelpers::EntryTypeToString(EntryType type)
 {
     if (type < 1 || type > 6)
-        throw std::string("Xdbf: Invalid entry type.\n");
+        throw XboxInternals::Error("Xdbf: Invalid entry type.\n");
 
     std::string strings[6] = { "Achievement", "Image", "Setting", "Title", "String", "Avatar Award" };
     return strings[type - 1];
@@ -28,7 +29,7 @@ std::string XdbfHelpers::EntryTypeToString(EntryType type)
 std::string XdbfHelpers::SettingEntryTypeToString(SettingEntryType type)
 {
     if (type < 0 || type > 7)
-        throw std::string("Xdbf: Invalid setting entry type.\n");
+        throw XboxInternals::Error("Xdbf: Invalid setting entry type.\n");
 
     std::string strings[8] = { "Context", "Int32", "Int64", "Double", "Unicode String", "Float", "Binary", "DataTime" };
     return strings[type];
@@ -111,7 +112,7 @@ std::string XdbfHelpers::AchievementTypeToString(AchievementFlags type)
         case Other:
             return std::string("Other");
         default:
-            throw std::string("Gpd: Invalid achievement type.\n");
+            throw XboxInternals::Error("Gpd: Invalid achievement type.\n");
     }
 }
 
@@ -527,7 +528,7 @@ std::string XdbfHelpers::RegionIDtoString(XboxLiveCountry id)
         case Zimbabwe:
             return std::string("Zimbabwe");
         default:
-            throw std::string("Gpd: Error converting region ID to string, invalid region.\n");
+            throw XboxInternals::Error("Gpd: Error converting region ID to string, invalid region.\n");
     }
 }
 

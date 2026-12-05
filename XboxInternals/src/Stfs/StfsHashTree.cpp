@@ -1,6 +1,7 @@
 // StfsPackage: Block addresses and the hash tree: reading, rebuilding and swapping
 // hash tables, rehashing.
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/ByteOrder.h>
 #include "StfsPackageInternal.h"
@@ -33,7 +34,7 @@ Level StfsPackage::CalcualateTopLevel()
     else if (metaData->stfsVolumeDescriptor.allocatedBlockCount <= 0x4AF768)
         return Two;
     else
-        throw std::string("STFS: Invalid number of allocated blocks.\n");
+        throw XboxInternals::Error("STFS: Invalid number of allocated blocks.\n");
 }
 
 u32 StfsPackage::ComputeBackingDataBlockNumber(u32 blockNum)
@@ -51,14 +52,14 @@ u32 StfsPackage::BlockToAddress(u32 blockNum)
 {
     // check for invalid block number
     if (blockNum > kBlockNumberMask)
-        throw std::string("STFS: Block number must be less than 0xFFFFFF.\n");
+        throw XboxInternals::Error("STFS: Block number must be less than 0xFFFFFF.\n");
 
     // A logical block at or past the allocated count is outside the volume. The
     // kernel rejects this on every block reference ("STFS: reference to illegal
     // block number"); the same bound applies to blocks reached through a corrupt
     // file-table chain, which would otherwise be read from outside the data area.
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     return (ComputeBackingDataBlockNumber(blockNum) << 0x0C) + firstHashTableAddress;
 }
@@ -77,7 +78,7 @@ u32 StfsPackage::ComputeLevelNBackingHashBlockNumber(u32 blockNum, Level level)
         return ComputeLevel2BackingHashBlockNumber(blockNum);
 
     default:
-        throw std::string("STFS: Invalid level.\n");
+        throw XboxInternals::Error("STFS: Invalid level.\n");
     }
 }
 
@@ -110,7 +111,7 @@ u32 StfsPackage::ComputeLevel2BackingHashBlockNumber(u32 /*blockNum*/)
 u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     u32 hashAddr = (ComputeLevel0BackingHashBlockNumber(blockNum) << 0xC) + firstHashTableAddress;
     hashAddr += (blockNum % 0xAA) * 0x18;
@@ -124,7 +125,7 @@ u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
     {
         const u32 tableIndex = blockNum / 0xAA;
         if (tableIndex >= 0xAA)
-            throw std::string("STFS: Illegal level-1 table index.\n");
+            throw XboxInternals::Error("STFS: Illegal level-1 table index.\n");
         hashAddr += ((topTable.entries[tableIndex].status & 0x40) << 6);
         break;
     }
@@ -132,7 +133,7 @@ u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
     {
         const u32 tableIndex = blockNum / 0x70E4;
         if (tableIndex >= 0xAA)
-            throw std::string("STFS: Illegal level-2 table index.\n");
+            throw XboxInternals::Error("STFS: Illegal level-2 table index.\n");
 
         u32 level1Off = ((topTable.entries[tableIndex].status & 0x40) << 6);
         u32 pos = ((ComputeLevel1BackingHashBlockNumber(blockNum) << 0xC) + firstHashTableAddress +
@@ -148,7 +149,7 @@ u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
 HashEntry StfsPackage::GetBlockHashEntry(u32 blockNum)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
-        throw std::string("STFS: Reference to illegal block number.\n");
+        throw XboxInternals::Error("STFS: Reference to illegal block number.\n");
 
     io->SetPosition(GetHashAddressOfBlock(blockNum));
 
@@ -196,7 +197,7 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
 
     // adjust the hash address
     if (lvl < 0 || lvl > topLevel)
-        throw std::string("STFS: Invalid level.\n");
+        throw XboxInternals::Error("STFS: Invalid level.\n");
     else if (lvl == topLevel)
         return topTable;
     else if (lvl + 1 == topLevel)
@@ -205,7 +206,7 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
         // geometry keeps it below both bounds; corrupt metadata must not index
         // past the fixed 0xAA-entry array.
         if (index >= 0xAA || index >= topTable.entryCount)
-            throw std::string("STFS: Hash table index out of range.\n");
+            throw XboxInternals::Error("STFS: Hash table index out of range.\n");
 
         // add the hash offset to the base address so we use the correct table
         baseHashAddress += ((topTable.entries[index].status & 0x40) << 6);
@@ -256,7 +257,7 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
 u32 StfsPackage::GetHashTableEntryCount(u32 index, Level lvl)
 {
     if (lvl < 0 || lvl > topLevel)
-        throw std::string("STFS: Invalid level.\n");
+        throw XboxInternals::Error("STFS: Invalid level.\n");
 
     if (lvl == topLevel)
         return topTable.entryCount;
@@ -286,7 +287,7 @@ void StfsPackage::Rehash()
     // Packages we created ourselves (avatar assets for a JTAG/RGH console) use
     // RebuildHashes() instead, which is allowed to invalidate that signature.
     if (metaData->magic != CON && (flags & StfsPackagePEC) == 0)
-        throw std::string("STFS: Rehash is only supported for console-signed (CON) packages.\n");
+        throw XboxInternals::Error("STFS: Rehash is only supported for console-signed (CON) packages.\n");
 
     RebuildHashes();
 }
@@ -512,7 +513,7 @@ void StfsPackage::SwapTable(u32 index, Level lvl)
     if (packageSex == StfsFemale)
         return;
     else if (index >= tablesPerLevel[lvl] || lvl > Two)
-        throw std::string("STFS: Invaid parameters for swapping table.\n");
+        throw XboxInternals::Error("STFS: Invaid parameters for swapping table.\n");
 
     // read in all the status's so that when we swap tables, the package isn't messed up
     u32 entryCount = GetHashTableEntryCount(index, lvl);
@@ -586,7 +587,7 @@ u32 StfsPackage::GetHashTableAddress(u32 index, Level lvl)
 u32 StfsPackage::GetBaseHashTableAddress(u32 index, Level lvl)
 {
     if (lvl > Two)
-        throw std::string("STFS: Invalid hash table level.\n");
+        throw XboxInternals::Error("STFS: Invalid hash table level.\n");
 
     return ((ComputeLevelNBackingHashBlockNumber(index * StfsInternal::kDataBlocksPerHashTreeLevel[lvl],
         lvl) << 0xC) + firstHashTableAddress);
@@ -595,7 +596,7 @@ u32 StfsPackage::GetBaseHashTableAddress(u32 index, Level lvl)
 u32 StfsPackage::GetTableHashAddress(u32 index, Level lvl)
 {
     if (lvl >= topTable.level || lvl < Zero)
-        throw std::string("STFS: Level is invalid. No parent hash address accessible.\n");
+        throw XboxInternals::Error("STFS: Level is invalid. No parent hash address accessible.\n");
 
     // compute base address of the hash table
     u32 baseHashAddress = GetBaseHashTableAddress(index / 0xAA, (Level)(lvl + 1));
@@ -606,7 +607,7 @@ u32 StfsPackage::GetTableHashAddress(u32 index, Level lvl)
     else
     {
         if (index >= 0xAA || index >= topTable.entryCount)
-            throw std::string("STFS: Hash table index out of range.\n");
+            throw XboxInternals::Error("STFS: Hash table index out of range.\n");
 
         baseHashAddress += ((topTable.entries[index].status & 0x40) << 6);
     }
@@ -625,7 +626,7 @@ void StfsPackage::HashBlock(u8* block, u8* outBuffer)
 void StfsPackage::BuildTableInMemory(HashTable* table, u8* outBuffer)
 {
     if (table->entryCount > 0x1000 / 0x18)
-        throw std::string("STFS: Hash table entry count exceeds buffer size.\n");
+        throw XboxInternals::Error("STFS: Hash table entry count exceeds buffer size.\n");
 
     memset(outBuffer, 0, 0x1000);
     for (u32 i = 0; i < table->entryCount; i++)

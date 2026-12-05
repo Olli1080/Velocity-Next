@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
 #include <XboxInternals/Export.h>
@@ -68,7 +69,7 @@ XBOXINTERNALS_EXPORT std::string LicenseTypeToString(LicenseType type)
         case UserPrivileges:
             return std::string("UserPrivileges");
         default:
-            throw std::string("STFS: Invalid 'License Type' value.\n");
+            throw XboxInternals::Error("STFS: Invalid 'License Type' value.\n");
     }
 }
 
@@ -197,7 +198,7 @@ void ReadCertificateEx(Certificate *cert, BaseIO *io, u32 address)
     cert->ownerConsoleType = (ConsoleType)(temp & 3);
     cert->consoleTypeFlags = (ConsoleTypeFlags)(temp & 0xFFFFFFFC);
     if (cert->ownerConsoleType != DevKit && cert->ownerConsoleType != Retail)
-        throw std::string("STFS: Invalid console type.\n");
+        throw XboxInternals::Error("STFS: Invalid console type.\n");
 
     char tempGenDate[9] = {0};
     io->ReadBytes((u8*)tempGenDate, 8);
@@ -251,7 +252,7 @@ XBOXINTERNALS_EXPORT std::string ConsoleTypeToString(ConsoleType type)
         case Retail:
             return std::string("Retail");
         default:
-            throw std::string("STFS: Invalid console type.\n");
+            throw XboxInternals::Error("STFS: Invalid console type.\n");
     }
 }
 

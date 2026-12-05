@@ -1,4 +1,6 @@
 #include "gpduploader.h"
+
+#include <XboxInternals/Error.h>
 #include <QUrlQuery>
 #include <memory>
 
@@ -52,9 +54,9 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         {
             gpd = std::make_shared<GameGpd>(gamePath.toStdString());
         }
-        catch (std::string error)
+        catch (const XboxInternals::Error &error)
         {
-            qDebug() << titleID << " Error: " << QString::fromStdString(error);
+            qDebug() << titleID << " Error: " << QString::fromUtf8(error.what());
             return;
         }
 
@@ -140,9 +142,9 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         sendRequest(gamePath, (QFile::exists(awardPath)) ? awardPath : "", titleName, titleID,
                     achievementCount, totalGamerscore, awards, mAwards, fAwards);
     }
-    catch (std::string s)
+    catch (const XboxInternals::Error &s)
     {
-        qDebug() << QString::fromStdString(s) + "\r\n" + gamePath;
+        qDebug() << QString::fromUtf8(s.what()) + "\r\n" + gamePath;
     }
     catch(...)
     {

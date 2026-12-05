@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MultiFileIO.h>
 
 #include <memory>
@@ -32,7 +33,7 @@ MultiFileIO::~MultiFileIO()
 void MultiFileIO::SetPosition(u64 position, std::ios_base::seekdir dir)
 {
     if (dir == std::ios_base::end)
-        throw std::string("MultiFileIO: Unsupported seek dir.");
+        throw XboxInternals::Error("MultiFileIO: Unsupported seek dir.");
     else if (dir == std::ios_base::cur)
         position += pos;
 
@@ -65,7 +66,7 @@ u64 MultiFileIO::Length()
 void MultiFileIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (len > lengthOfFiles - pos)
-        throw std::string("MultiFileIO: Requested Write length is too large.\n");
+        throw XboxInternals::Error("MultiFileIO: Requested Write length is too large.\n");
 
     u32 offset = 0;
 

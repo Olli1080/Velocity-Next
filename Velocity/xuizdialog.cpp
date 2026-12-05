@@ -1,6 +1,7 @@
 #include "xuizdialog.h"
 #include "ui_xuizdialog.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
 XuizDialog::XuizDialog(QStatusBar *statusBar, Xuiz *xuiz, QWidget *parent) :
@@ -69,11 +70,11 @@ void XuizDialog::showContextMenu(QPoint point)
             xuiz->ExtractFile(outPath.toStdString(), xuizFilePath.toStdString());
             statusBar->showMessage("Successfully extracted file", 5000);
         }
-        catch (const std::string &error)
+        catch (const XboxInternals::Error &error)
         {
             QMessageBox::critical(this, "Extracting Error",
                     "An error occurred while extracting a file.\n\n" +
-                    QString::fromStdString(error));
+                    QString::fromUtf8(error.what()));
         }
         catch (const std::exception &error)
         {

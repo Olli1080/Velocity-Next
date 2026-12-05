@@ -1,5 +1,7 @@
 #include "profile/AvatarAwards.h"
 
+#include <XboxInternals/Error.h>
+
 #include "profile/GpdCounters.h"
 
 namespace ProfileEditing
@@ -13,9 +15,9 @@ namespace
     AvatarAwardData &AwardAt(AwardTitle &game, size_t index)
     {
         if (game.gpd == nullptr || game.title == nullptr)
-            throw std::string("Profile: The game has no avatar award GPD loaded.\n");
+            throw XboxInternals::Error("Profile: The game has no avatar award GPD loaded.\n");
         if (index >= game.gpd->avatarAwards.size())
-            throw std::string("Profile: Avatar award index out of range.\n");
+            throw XboxInternals::Error("Profile: Avatar award index out of range.\n");
         return game.gpd->avatarAwards[index];
     }
 
@@ -89,7 +91,7 @@ bool SetAvatarAwardUnlockTime(AwardTitle &game, size_t index, time_t seconds,
 void UnlockAllAvatarAwards(DashboardGpd &dashboard, AwardTitle &game)
 {
     if (game.gpd == nullptr || game.title == nullptr)
-        throw std::string("Profile: The game has no avatar award GPD loaded.\n");
+        throw XboxInternals::Error("Profile: The game has no avatar award GPD loaded.\n");
 
     game.gpd->UnlockAllAwards();
 

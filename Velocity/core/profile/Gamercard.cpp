@@ -1,5 +1,7 @@
 #include "profile/Gamercard.h"
 
+#include <XboxInternals/Error.h>
+
 namespace ProfileEditing
 {
 
@@ -69,7 +71,7 @@ Gamercard ReadGamercard(Account &account, const DashboardGpd &dashboard)
 void WriteGamercard(Account &account, DashboardGpd &dashboard, const Gamercard &card)
 {
     if (card.bio.size() > kMaxBioLength)
-        throw std::string("Profile: The bio is longer than 499 characters.\n");
+        throw XboxInternals::Error("Profile: The bio is longer than 499 characters.\n");
 
     account.SetGamertag(card.gamertag);
     account.SetPasscodeEnabled(card.passcodeEnabled);

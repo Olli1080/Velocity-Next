@@ -9,7 +9,9 @@ one of this project's own namespaces (or classes, for the class-scope
 under SOURCE_DIRS opens it, e.g. `namespace ProfileEditing {` or
 `namespace XboxInternals::Iso {`; aliases (`namespace fs = ...`) and
 forward declarations in headers (`namespace Botan { class BlockCipher; }`)
-do not count. Alias declarations (`using Bytes = std::vector<u8>;`) are fine.
+do not count. Alias declarations (`using Bytes = std::vector<u8>;`) and
+inherited constructors (`using std::runtime_error::runtime_error;`, which
+names no member for the includers) are fine.
 Source files (.cpp) are not checked: a using there stays in that file.
 """
 
@@ -63,6 +65,8 @@ def main():
             parts = [part.strip() for part in match.group(3).split("::")]
             if not is_directive and len(parts) == 1:
                 continue    # not a qualified name
+            if not is_directive and parts[-1] == parts[-2]:
+                continue    # inherited constructors: using Base::Base;
             first = parts[0]
             if first in namespaces or (not is_directive and first in types and first not in ("std",)):
                 continue

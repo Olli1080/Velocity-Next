@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FatxIndexableMultiFileIO.h>
 
 #include <algorithm>
@@ -13,7 +14,7 @@ FatxIndexableMultiFileIO::FatxIndexableMultiFileIO(std::string fileDirectory, Fa
     loadDirectories(std::move(fileDirectory));
 
     if (files.empty()) {
-        throw std::string("MultiFileIO: Directory is empty\n");
+        throw XboxInternals::Error("MultiFileIO: Directory is empty\n");
     }
 
     currentIO = openFile(files.front());

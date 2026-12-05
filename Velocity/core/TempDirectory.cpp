@@ -1,5 +1,8 @@
 #include "TempDirectory.h"
 
+#include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
+
 #include <format>
 #include <random>
 #include <system_error>
@@ -21,7 +24,7 @@ TempDirectory::TempDirectory(const fs::path &root, const std::string &prefix)
             return;
         }
     }
-    throw std::string("Couldn't create a temporary directory in \"" + Utils::PathToUtf8(base) + "\".");
+    throw XboxInternals::Error("Couldn't create a temporary directory in \"" + Utils::PathToUtf8(base) + "\".");
 }
 
 TempDirectory::~TempDirectory()

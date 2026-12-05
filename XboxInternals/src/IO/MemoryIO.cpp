@@ -1,3 +1,4 @@
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MemoryIO.h>
 
 MemoryIO::MemoryIO(u8 *data, size_t length) :
@@ -26,11 +27,11 @@ void MemoryIO::SetPosition(u64 pos, std::ios_base::seekdir dir)
             newPos = length + pos;
             break;
         default:
-            throw std::string("MemoryIO: Unsupported seek direction\n");
+            throw XboxInternals::Error("MemoryIO: Unsupported seek direction\n");
     }
 
     if (newPos > length)
-        throw std::string("MemoryIO: Cannot seek beyond the end of the stream\n");
+        throw XboxInternals::Error("MemoryIO: Cannot seek beyond the end of the stream\n");
     this->pos = newPos;
 }
 
@@ -47,7 +48,7 @@ u64 MemoryIO::Length()
 void MemoryIO::ReadBytes(u8 *outBuffer, u32 len)
 {
     if (pos + len > length)
-        throw std::string("MemoryIO: Cannot read beyond the end of the stream\n");
+        throw XboxInternals::Error("MemoryIO: Cannot read beyond the end of the stream\n");
     memcpy(outBuffer, memory + pos, len);
     pos += len;
 }
@@ -55,7 +56,7 @@ void MemoryIO::ReadBytes(u8 *outBuffer, u32 len)
 void MemoryIO::WriteBytes(u8 *buffer, u32 len)
 {
     if (pos + len > length)
-        throw std::string("MemoryIO: Cannot write beyond the end of the stream\n");
+        throw XboxInternals::Error("MemoryIO: Cannot write beyond the end of the stream\n");
     memcpy(memory + pos, buffer, len);
     pos += len;
 }

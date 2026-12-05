@@ -4,6 +4,7 @@
 #include "profile/Gamercard.h"
 #include "profile/Regions.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Account/AccountHelpers.h>
 
 #include <exception>
@@ -34,9 +35,9 @@ namespace
         {
             std::rethrow_exception(error);
         }
-        catch (const std::string &message)
+        catch (const XboxInternals::Error &message)
         {
-            return QString::fromStdString(message);
+            return QString::fromUtf8(message.what());
         }
         catch (const std::exception &e)
         {
@@ -150,7 +151,7 @@ bool ProfilePresenter::open(StfsPackage &profile, ProfileSession::Options option
     }
     catch (const ProfileOpenError &error)
     {
-        prompt.showError(QString::fromStdString(error.title), QString::fromStdString(error.message));
+        prompt.showError(QString::fromStdString(error.title), QString::fromUtf8(error.what()));
         return false;
     }
 
