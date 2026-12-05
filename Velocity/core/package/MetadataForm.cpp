@@ -24,15 +24,15 @@ namespace
         return QString::fromStdString(HexString(bytes, length));
     }
 
-    bool IsUpdate(u32 type)
+    bool IsUpdate(InstallerType type)
     {
-        return type == SystemUpdate || type == TitleUpdate;
+        return type == InstallerType::SystemUpdate || type == InstallerType::TitleUpdate;
     }
 
-    bool IsProgressCache(u32 type)
+    bool IsProgressCache(InstallerType type)
     {
-        return type == SystemUpdateProgressCache || type == TitleUpdateProgressCache ||
-                type == TitleContentProgressCache;
+        return type == InstallerType::SystemUpdateProgressCache || type == InstallerType::TitleUpdateProgressCache ||
+                type == InstallerType::TitleContentProgressCache;
     }
 
     std::optional<u64> ParseDecimal(const QString &text, u64 maximum)
@@ -151,7 +151,7 @@ namespace
                 !c.number(form.dataFileCombinedSize, "Data File Combined Size", header.dataFileCombinedSize))
             return false;
 
-        if (header.contentType == AvatarItem)
+        if (header.contentType == ContentType::AvatarItem)
         {
             if (!c.number(form.colorizable, "Colorizable value", header.colorizable) ||
                     !c.bytes(form.guid, "GUID", header.guid, sizeof(header.guid)))
@@ -159,7 +159,7 @@ namespace
             c.set(header.subCategory, static_cast<AssetSubcategory>(form.subcategory));
             c.set(header.skeletonVersion, static_cast<SkeletonVersion>(form.skeletonVersion));
         }
-        else if (header.contentType == Video)
+        else if (header.contentType == ContentType::Video)
         {
             if (!c.bytes(form.seriesId, "Series ID", header.seriesID, sizeof(header.seriesID)) ||
                     !c.bytes(form.seasonId, "Season ID", header.seasonID, sizeof(header.seasonID)) ||
@@ -179,7 +179,7 @@ namespace
 
         if (IsUpdate(header.installerType))
         {
-            if (form.installerType != SystemUpdate && form.installerType != TitleUpdate)
+            if (!IsUpdate(static_cast<InstallerType>(form.installerType)))
                 return c.fail("Invalid Value", "The Installer Type must be a system or title update.");
             if (!c.version(form.installerBaseVersion, "installer base version", header.installerBaseVersion) ||
                     !c.version(form.installerVersion, "installer version", header.installerVersion))
@@ -213,7 +213,8 @@ namespace
 
 QList<Choice> MagicChoices()
 {
-    return Named({{"CON ", CON}, {"LIVE", LIVE}, {"PIRS", PIRS}});
+    using XboxInternals::ToUnderlying;
+    return Named({{"CON ", ToUnderlying(Magic::CON)}, {"LIVE", ToUnderlying(Magic::LIVE)}, {"PIRS", ToUnderlying(Magic::PIRS)}});
 }
 
 QList<Choice> AvatarSubcategoryChoices()
@@ -289,23 +290,27 @@ QList<Choice> AvatarSubcategoryChoices()
 QList<Choice> SkeletonVersionChoices()
 {
     // retail PIRS avatar items exist with 0
-    return Named({{"Unknown (0)", 0}, {"Nxe", Nxe}, {"Natal", Natal}, {"Both", NxeAndNatal}});
+    using XboxInternals::ToUnderlying;
+    return Named({{"Unknown (0)", 0}, {"Nxe", ToUnderlying(SkeletonVersion::Nxe)},
+            {"Natal", ToUnderlying(SkeletonVersion::Natal)}, {"Both", ToUnderlying(SkeletonVersion::NxeAndNatal)}});
 }
 
 QList<Choice> InstallerTypeChoices()
 {
-    return Named({{"System Update", SystemUpdate}, {"Title Update", TitleUpdate}});
+    using XboxInternals::ToUnderlying;
+    return Named({{"System Update", ToUnderlying(InstallerType::SystemUpdate)},
+            {"Title Update", ToUnderlying(InstallerType::TitleUpdate)}});
 }
 
 QList<Choice> ResumeStateChoices()
 {
     return Named({
-        {"File Headers Not Ready", FileHeadersNotReady},
-        {"New Folder", NewFolder},
-        {"New Folder Resume Attempt1", NewFolderResum_Attempt1},
-        {"New Folder Resume Attempt2", NewFolderResumeAttempt2},
-        {"New Folder Resume Attempt Unknown", NewFolderResumeAttemptUnknown},
-        {"New Folder Resume Attempt Specific", NewFolderResumeAttemptSpecific},
+        {"File Headers Not Ready", XboxInternals::ToUnderlying(OnlineContentResumeState::FileHeadersNotReady)},
+        {"New Folder", XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolder)},
+        {"New Folder Resume Attempt1", XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolderResumeAttempt1)},
+        {"New Folder Resume Attempt2", XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolderResumeAttempt2)},
+        {"New Folder Resume Attempt Unknown", XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolderResumeAttemptUnknown)},
+        {"New Folder Resume Attempt Specific", XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolderResumeAttemptSpecific)},
     });
 }
 
@@ -325,7 +330,7 @@ MetadataForm ReadMetadata(const XContentHeader &header, bool pec)
     if (pec)
         return form;
 
-    form.magic = header.magic;
+    form.magic = XboxInternals::ToUnderlying(header.magic);
     form.headerHash = HexBytes(header.headerHash, sizeof(header.headerHash));
     form.headerSize = Hex(header.headerSize);
     form.mediaId = Hex(header.mediaID);
@@ -342,15 +347,15 @@ MetadataForm ReadMetadata(const XContentHeader &header, bool pec)
     form.dataFileCount = QString::number(header.dataFileCount);
     form.dataFileCombinedSize = QString::number(header.dataFileCombinedSize);
 
-    if (header.contentType == AvatarItem)
+    if (header.contentType == ContentType::AvatarItem)
     {
         form.extra = MetadataExtra::AvatarItem;
-        form.subcategory = header.subCategory;
+        form.subcategory = XboxInternals::ToUnderlying(header.subCategory);
         form.colorizable = QString::number(header.colorizable);
         form.guid = HexBytes(header.guid, sizeof(header.guid));
-        form.skeletonVersion = header.skeletonVersion;
+        form.skeletonVersion = XboxInternals::ToUnderlying(header.skeletonVersion);
     }
-    else if (header.contentType == Video)
+    else if (header.contentType == ContentType::Video)
     {
         form.extra = MetadataExtra::Video;
         form.seriesId = HexBytes(header.seriesID, sizeof(header.seriesID));
@@ -367,7 +372,7 @@ MetadataForm ReadMetadata(const XContentHeader &header, bool pec)
     form.thumbnailImageSize = QString::number(header.thumbnailImageSize);
     form.titleThumbnailImageSize = QString::number(header.titleThumbnailImageSize);
 
-    form.installerType = static_cast<u32>(header.installerType);
+    form.installerType = static_cast<u32>(XboxInternals::ToUnderlying(header.installerType));
     if (IsUpdate(header.installerType))
     {
         form.installer = InstallerFields::Update;
@@ -377,7 +382,7 @@ MetadataForm ReadMetadata(const XContentHeader &header, bool pec)
     else if (IsProgressCache(header.installerType))
     {
         form.installer = InstallerFields::ProgressCache;
-        form.resumeState = header.resumeState;
+        form.resumeState = XboxInternals::ToUnderlying(header.resumeState);
         form.currentFileIndex = QString::number(header.currentFileIndex);
         form.currentFileOffset = QString::number(header.currentFileOffset);
         form.bytesProcessed = QString::number(header.bytesProcessed);

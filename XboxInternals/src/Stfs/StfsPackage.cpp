@@ -9,10 +9,19 @@
 #include <memory>
 #include <string>
 
-StfsPackage::StfsPackage(BaseIO* io, u32 flags) :
+namespace
+{
+    // The header flags a package opened with these flags reads its header with.
+    XContentFlags HeaderFlags(StfsPackageFlags flags)
+    {
+        return XboxInternals::HasFlag(flags, StfsPackageFlags::PEC) ? XContentFlags::IsPEC : XContentFlags{};
+    }
+}
+
+StfsPackage::StfsPackage(BaseIO* io, StfsPackageFlags flags) :
     io(io), flags(flags)
 {
-    if ((flags & StfsPackageDeleteIO) && io != nullptr)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::DeleteIO) && io != nullptr)
     {
         ownedIO.reset(io);
         this->io = ownedIO.get();
@@ -29,10 +38,10 @@ StfsPackage::StfsPackage(BaseIO* io, u32 flags) :
     }
 }
 
-StfsPackage::StfsPackage(std::string packagePath, u32 flags) :
+StfsPackage::StfsPackage(std::string packagePath, StfsPackageFlags flags) :
     io(nullptr), flags(flags)
 {
-    ownedIO = std::make_unique<FileIO>(packagePath, (flags & StfsPackageCreate) != 0);
+    ownedIO = std::make_unique<FileIO>(packagePath, XboxInternals::HasFlag(flags, StfsPackageFlags::Create));
     io = ownedIO.get();
     try
     {
@@ -47,18 +56,18 @@ StfsPackage::StfsPackage(std::string packagePath, u32 flags) :
 
 void StfsPackage::Init()
 {
-    if (flags & StfsPackageCreate)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::Create))
     {
-        u32 headerSize = (flags & StfsPackagePEC) ? ((flags & StfsPackageFemale) ? 0x2000 : 0x1000) : ((
-            flags & StfsPackageFemale) ? 0xB000 : 0xA000);
+        u32 headerSize = XboxInternals::HasFlag(flags, StfsPackageFlags::PEC) ? (XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 0x2000 : 0x1000) : ((
+            XboxInternals::HasFlag(flags, StfsPackageFlags::Female)) ? 0xB000 : 0xA000);
         u8 zeroBuffer[0x1000] = { 0 };
 
-        for (u32 i = 0; i < ((headerSize >> 0xC) + ((flags & StfsPackageFemale) ? 1 : 2) + 1); i++)
+        for (u32 i = 0; i < ((headerSize >> 0xC) + (XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 1 : 2) + 1); i++)
             io->Write(zeroBuffer, 0x1000);
 
         // Female packages store block separation in volume descriptor
-        io->SetPosition((flags & StfsPackagePEC) ? 0x246 : 0x37B);
-        io->Write((flags & StfsPackageFemale) >> 2);
+        io->SetPosition(XboxInternals::HasFlag(flags, StfsPackageFlags::PEC) ? 0x246 : 0x37B);
+        io->Write(static_cast<u32>(XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 1 : 0));
     }
 
     Parse();
@@ -87,34 +96,34 @@ void StfsPackage::Cleanup()
 
 void StfsPackage::Parse()
 {
-    if (flags & StfsPackageCreate)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::Create))
         metaDataOwner = std::make_unique<XContentHeader>(io,
-            (flags & StfsPackagePEC) | MetadataSkipRead | MetadataDontFreeThumbnails);
+            HeaderFlags(flags) | XContentFlags::SkipRead | XContentFlags::DontFreeThumbnails);
     else
-        metaDataOwner = std::make_unique<XContentHeader>(io, (flags & StfsPackagePEC));
+        metaDataOwner = std::make_unique<XContentHeader>(io, HeaderFlags(flags));
 
     metaData = metaDataOwner.get();
 
     // Initialize metadata with default values for new packages
-    if (flags & StfsPackageCreate)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::Create))
     {
-        metaData->magic = CON;
+        metaData->magic = Magic::CON;
         metaData->certificate.publicKeyCertificateSize = 0x1A8;
-        metaData->certificate.ownerConsoleType = Retail;
+        metaData->certificate.ownerConsoleType = ConsoleType::Retail;
         metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
 
         memset(metaData->licenseData, 0, sizeof(LicenseEntry) * 0x10);
-        metaData->licenseData[0].type = Unrestricted;
+        metaData->licenseData[0].type = LicenseType::Unrestricted;
         metaData->licenseData[0].data = 0xFFFFFFFFFFFF;
 
         u32 headerSize;
-        if (flags & StfsPackagePEC)
-            headerSize = (flags & StfsPackageFemale) ? 0x2000 : 0x1000;
+        if (XboxInternals::HasFlag(flags, StfsPackageFlags::PEC))
+            headerSize = XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 0x2000 : 0x1000;
         else
-            headerSize = (flags & StfsPackageFemale) ? 0xAD0E : 0x971A;
+            headerSize = XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 0xAD0E : 0x971A;
 
         metaData->headerSize = headerSize;
-        metaData->contentType = ContentTypeUnknown;
+        metaData->contentType = ContentType::Unknown;
         metaData->metaDataVersion = 2;
         metaData->contentSize = 0;
         metaData->mediaID = 0;
@@ -130,13 +139,13 @@ void StfsPackage::Parse()
         memset(metaData->profileID, 0, 8);
 
         metaData->stfsVolumeDescriptor.size = 0x24;
-        metaData->stfsVolumeDescriptor.blockSeparation = ((flags & StfsPackageFemale) >> 2);
+        metaData->stfsVolumeDescriptor.blockSeparation = XboxInternals::HasFlag(flags, StfsPackageFlags::Female) ? 1 : 0;
         metaData->stfsVolumeDescriptor.fileTableBlockCount = 1;
         metaData->stfsVolumeDescriptor.fileTableBlockNum = 0;
         metaData->stfsVolumeDescriptor.allocatedBlockCount = 1;
         metaData->stfsVolumeDescriptor.unallocatedBlockCount = 0;
 
-        metaData->fileSystem = FileSystemSTFS;
+        metaData->fileSystem = FileSystem::STFS;
         metaData->dataFileCount = 0;
         metaData->dataFileCombinedSize = 0;
         metaData->seasonNumber = 0;
@@ -160,12 +169,12 @@ void StfsPackage::Parse()
         io->Write(u32{0x80FFFFFF});
     }
 
-    if (metaData->fileSystem != FileSystemSTFS && (flags & StfsPackagePEC) == 0)
+    if (metaData->fileSystem != FileSystem::STFS && !XboxInternals::HasFlag(flags, StfsPackageFlags::PEC))
         throw XboxInternals::Error("STFS: Invalid file system header.\n");
 
     packageSex = static_cast<Sex>((~metaData->stfsVolumeDescriptor.blockSeparation) & 1);
 
-    if (packageSex == StfsFemale)
+    if (packageSex == Sex::Female)
     {
         blockStep[0] = 0xAB;
         blockStep[1] = 0x718F;
@@ -198,7 +207,7 @@ void StfsPackage::Parse()
 
     // load the information
     topTable.entryCount = metaData->stfsVolumeDescriptor.allocatedBlockCount /
-        StfsInternal::kDataBlocksPerHashTreeLevel[topLevel];
+        StfsInternal::kDataBlocksPerHashTreeLevel[XboxInternals::ToUnderlying(topLevel)];
     if (metaData->stfsVolumeDescriptor.allocatedBlockCount > 0x70E4 &&
         (metaData->stfsVolumeDescriptor.allocatedBlockCount % 0x70E4 != 0))
         topTable.entryCount++;
@@ -216,7 +225,7 @@ void StfsPackage::Parse()
     // Older builds wrapped the free count. The kernel trusts it at mount and
     // asserts when the hash tree cannot supply it, so rebuild it from the tree.
     // In memory only: opening must not write; the next descriptor write saves it.
-    if (!(flags & StfsPackageCreate) &&
+    if (!XboxInternals::HasFlag(flags, StfsPackageFlags::Create) &&
             metaData->stfsVolumeDescriptor.unallocatedBlockCount >
             metaData->stfsVolumeDescriptor.allocatedBlockCount)
         metaData->stfsVolumeDescriptor.unallocatedBlockCount = CountFreeBlocks();
@@ -228,13 +237,13 @@ void StfsPackage::Parse()
     fe.entryIndex = 0xFFFF;
     fileListing.folder = fe;
 
-    if (!(flags & StfsPackageDontReadFileListing))
+    if (!XboxInternals::HasFlag(flags, StfsPackageFlags::DontReadFileListing))
         ReadFileListing();
 }
 
 bool StfsPackage::IsPEC()
 {
-    return flags & StfsPackagePEC;
+    return XboxInternals::HasFlag(flags, StfsPackageFlags::PEC);
 }
 
 std::unique_ptr<StfsIO> StfsPackage::GetStfsIO(std::string pathInPackage)

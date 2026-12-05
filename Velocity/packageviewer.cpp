@@ -51,7 +51,7 @@ PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
 
     if (!package->IsPEC())
     {
-        if (package->metaData->contentType == Profile)
+        if (package->metaData->contentType == ContentType::Profile)
         {
             profileEditor = new QAction("Profile Editor", this);
             gameAdder = new QAction("Game Adder", this);
@@ -69,7 +69,7 @@ PackageViewer::PackageViewer(QStatusBar *statusBar, StfsPackage *package,
                 }
             }
         }
-        else if (package->metaData->contentType == SavedGame)
+        else if (package->metaData->contentType == ContentType::SavedGame)
         {
             for (QAction *action : gameActions)
             {

@@ -27,14 +27,14 @@ namespace
 
     void AddStringSetting(DashboardGpd &dashboard, SettingEntry &setting, u64 id, const std::wstring &value)
     {
-        setting.type = UnicodeString;
+        setting.type = SettingEntryType::UnicodeString;
         setting.str = value;
         dashboard.CreateSettingEntry(&setting, id);
     }
 
     void AddInt32Setting(DashboardGpd &dashboard, SettingEntry &setting, u64 id, u32 value)
     {
-        setting.type = Int32;
+        setting.type = SettingEntryType::Int32;
         setting.int32 = value;
         dashboard.CreateSettingEntry(&setting, id);
     }
@@ -74,9 +74,9 @@ void TestProfilePackage::build()
     // the gamercard settings the fixture's dashboard GPD lacks
     {
         DashboardGpd dashboard(Utils::PathToUtf8(gpds.dashboardPath()));
-        AddStringSetting(dashboard, dashboard.motto, GamercardMotto, spec.motto);
+        AddStringSetting(dashboard, dashboard.motto, SettingIDs::GamercardMotto, spec.motto);
         if (spec.region != 0)
-            AddInt32Setting(dashboard, dashboard.gamercardRegion, GamercardRegion, spec.region);
+            AddInt32Setting(dashboard, dashboard.gamercardRegion, SettingIDs::GamercardRegion, spec.region);
         dashboard.Close();
     }
 
@@ -103,7 +103,7 @@ void TestProfilePackage::build()
     const fs::path pecPath = gpds.root() / "PEC";
     if (hasAwards)
     {
-        StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackageCreate | StfsPackagePEC);
+        StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackageFlags::Create | StfsPackageFlags::PEC);
         pec.metaData->certificate.ownerConsoleType = spec.consoleType;
         for (size_t i = 0; i < spec.games.size(); i++)
         {
@@ -114,7 +114,7 @@ void TestProfilePackage::build()
         pec.metaData->WriteMetaData();
     }
 
-    StfsPackage profile(Utils::PathToUtf8(profilePath), StfsPackageCreate);
+    StfsPackage profile(Utils::PathToUtf8(profilePath), StfsPackageFlags::Create);
     profile.metaData->contentType = spec.contentType;
     profile.metaData->certificate.ownerConsoleType = spec.consoleType;
     profile.metaData->thumbnailImage = spec.gamerPicture;
@@ -166,7 +166,7 @@ fs::path TestProfilePackage::extractFromPec(const std::string &name)
 {
     const fs::path pecPath = extract("PEC");
     const fs::path out = gpds.root() / ("extracted" + std::to_string(extracted++));
-    StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackagePEC);
+    StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackageFlags::PEC);
     pec.ExtractFile(name, Utils::PathToUtf8(out));
     return out;
 }

@@ -27,8 +27,8 @@ class XBOXINTERNALSSHARED_EXPORT FatxDrive
 public:
     FatxDrive(std::unique_ptr<BaseIO> io, FatxDriveType type);
     FatxDrive(BaseIO *io, FatxDriveType type);
-    FatxDrive(std::string drivePath, FatxDriveType type = FatxHarddrive);
-    FatxDrive(std::wstring drivePath, FatxDriveType type = FatxHarddrive);
+    FatxDrive(std::string drivePath, FatxDriveType type = FatxDriveType::HardDrive);
+    FatxDrive(std::wstring drivePath, FatxDriveType type = FatxDriveType::HardDrive);
     ~FatxDrive();
 
     // compared by their model numbers

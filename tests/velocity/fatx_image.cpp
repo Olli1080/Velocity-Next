@@ -122,7 +122,7 @@ FatxDrive &FatxImage::drive()
     if (!open)
     {
         open = Rethrow([&] {
-            return std::make_unique<FatxDrive>(std::make_unique<FileIO>(Utils::PathToUtf8(imagePath)), FatxHarddrive);
+            return std::make_unique<FatxDrive>(std::make_unique<FileIO>(Utils::PathToUtf8(imagePath)), FatxDriveType::HardDrive);
         });
         // fills the free cluster list that allocation draws from
         for (Partition *partition : open->GetPartitions())

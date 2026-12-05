@@ -30,7 +30,7 @@ struct AchievementSpec
 
 struct AwardSpec
 {
-    AssetGender gender = Both;
+    AssetGender gender = AssetGender::Both;
     UnlockState state = UnlockState::Locked;
 };
 

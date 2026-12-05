@@ -3,13 +3,14 @@
 #include <iostream>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
+#include <XboxInternals/Flags.h>
 
-enum PasscodeKeys
+enum class PasscodeKeys
 {
-    DPAD_Up,
-    DPAD_Down,
-    DPAD_Left,
-    DPAD_Right,
+    DPadUp,
+    DPadDown,
+    DPadLeft,
+    DPadRight,
     X,
     Y,
     LT,
@@ -18,24 +19,27 @@ enum PasscodeKeys
     RB
 };
 
-enum SubscriptionTier
+enum class SubscriptionTier
 {
-    NoSubscription = 0,
+    None = 0,
     Silver = 3,
     Gold = 6,
     FamilyGold = 9
 };
 
-enum ReservedFlags
+enum class ReservedFlags : u32
 {
     PasswordProtected = 0x10000000,
     LiveEnabled = 0x20000000,
     Recovering = 0x40000000
 };
 
-enum ConsoleLanguage
+template <>
+struct EnableFlags<ReservedFlags> : std::true_type {};
+
+enum class ConsoleLanguage
 {
-    NoLanguage,
+    None,
     English,
     Japanese,
     German,
@@ -51,10 +55,10 @@ enum ConsoleLanguage
     Norwegian = 15
 };
 
-enum XboxLiveServiceProvider
+enum class XboxLiveServiceProvider : u32
 {
-    LiveDisabled = 0,
-    ServiceProviderUnknown = 1,
+    Disabled = 0,
+    Unknown = 1,
     ProductionNet = 0x50524F44,	// PROD
     PartnerNet = 0x50415254		// PART
 };
@@ -64,21 +68,15 @@ struct EnumTraits<XboxLiveServiceProvider>
 {
     static XboxLiveServiceProvider FromRaw(u64 raw)
     {
-        switch (raw)
-        {
-            case LiveDisabled:
-            case ProductionNet:
-            case PartnerNet:
-                return static_cast<XboxLiveServiceProvider>(raw);
-            default:
-                return ServiceProviderUnknown;
-        }
+        return RawOneOf(raw,
+                { XboxLiveServiceProvider::Disabled, XboxLiveServiceProvider::ProductionNet, XboxLiveServiceProvider::PartnerNet },
+                XboxLiveServiceProvider::Unknown);
     }
 };
 
 struct AccountInfo
 {
-    u32 reservedFlags;
+    ReservedFlags reservedFlags;
     u32 liveFlags;
     std::wstring gamertag;
     u64 xuid;

@@ -22,7 +22,7 @@ enum class UnlockState
     UnlockedOnline
 };
 
-UnlockState StateFromFlags(u32 flags);
+UnlockState StateFromFlags(AchievementFlags flags);
 
 // "Locked", "Unlocked Offline" or "Unlocked Online".
 const char *StateName(UnlockState state);

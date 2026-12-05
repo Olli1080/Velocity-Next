@@ -33,7 +33,7 @@ void FatxIO::SetPosition(u64 position, std::ios_base::seekdir dir)
     // Seeking never allocates: WriteBytes() grows and re-maps, ReadBytes()
     // rejects the read. A directory's size is its record count, so its writes
     // legitimately land at and past it.
-    if (pos >= entry->fileSize && !(entry->fileAttributes & FatxDirectory))
+    if (pos >= entry->fileSize && !XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         return;
 
     // A zero cluster size indicates a corrupt partition header.
@@ -79,7 +79,7 @@ u32 FatxIO::AllocateMemory(u64 byteAmount)
     if (entry->startingCluster != 0 && entry->clusterChain.empty())
         throw XboxInternals::Error("FATX: The cluster chain has not been read.\n");
 
-    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
+    const bool isDirectory = XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory);
 
     // a request for nothing still gives an empty entry its first cluster
     const bool wasZero = (byteAmount == 0);
@@ -114,7 +114,7 @@ u32 FatxIO::AllocateMemory(u64 byteAmount)
         entry->fileSize = static_cast<u32>(newSize);     // checked above
 
     // if it's a folder, then we need to 0xFF out all of the clusters allocated so that it doesn't pick up fake entries
-    if (entry->fileAttributes & FatxDirectory)
+    if (XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
     {
         std::vector<u8> ffBuff(entry->partition->clusterSize, 0xFF);
 
@@ -167,7 +167,7 @@ FatxFileEntry* FatxIO::GetFatxFileEntry()
 
 void FatxIO::ReadBytes(u8 *outBuffer, u32 len)
 {
-    if (!(entry->fileAttributes & FatxDirectory) &&
+    if (!XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory) &&
             (pos > entry->fileSize || len > entry->fileSize - pos))
         throw XboxInternals::Error("FATX: Cannot read past the end of the file.\n");
 
@@ -200,7 +200,7 @@ void FatxIO::ReadBytes(u8 *outBuffer, u32 len)
 
 void FatxIO::WriteBytes(u8 *buffer, u32 len)
 {
-    if (!(entry->fileAttributes & FatxDirectory) && pos + len > entry->fileSize)
+    if (!XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory) && pos + len > entry->fileSize)
     {
         // Grow by the gap as well: a seek past EOF no longer allocates.
         AllocateMemory(pos + len - entry->fileSize);
@@ -399,11 +399,11 @@ void FatxIO::WriteEntryToDisk(std::vector<u32> *clusterChain)
 
     device->SetPosition(entry->address);
     device->Write(nameLen);
-    device->Write(entry->fileAttributes);
+    device->Write(XboxInternals::ToUnderlying(entry->fileAttributes));
     device->Write(entry->name, FATX_ENTRY_MAX_NAME_LENGTH, false, 0xFF);
     device->Write(entry->startingCluster);
 
-    if (entry->fileAttributes & FatxDirectory)
+    if (XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         device->Write(u32{0});
     else
         device->Write(entry->fileSize);

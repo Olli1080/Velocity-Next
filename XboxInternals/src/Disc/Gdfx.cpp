@@ -5,7 +5,7 @@
 void GdfxReadHeader(BaseIO *io, GdfxHeader *header)
 {
     // make sure that the byte order is little endian
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // verify the magic
     io->ReadBytes(reinterpret_cast<u8*>(header->magic), 0x14);
@@ -22,7 +22,7 @@ void GdfxReadHeader(BaseIO *io, GdfxHeader *header)
 bool GdfxReadFileEntry(BaseIO *io, GdfxFileEntry *entry)
 {
     // everything's little endian, so let's be safe
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // check to see if we're at the end
     u32 nextBytes = io->ReadDword();
@@ -33,7 +33,7 @@ bool GdfxReadFileEntry(BaseIO *io, GdfxFileEntry *entry)
     entry->unknown = nextBytes;
     entry->sector = io->ReadDword();
     entry->size = io->ReadDword();
-    entry->attributes = io->ReadByte();
+    entry->attributes = static_cast<GdfxDirentAttributes>(io->ReadByte());
     entry->nameLen = io->ReadByte();
 
     // GDF names are opaque bytes; ReadString would truncate at an embedded NUL.
@@ -47,13 +47,13 @@ bool GdfxReadFileEntry(BaseIO *io, GdfxFileEntry *entry)
 void GdfxWriteFileEntry(BaseIO *io, GdfxFileEntry *entry)
 {
     // everything's little endian, so let's be safe
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // Write the entry
     io->Write(entry->unknown);
     io->Write(entry->sector);
     io->Write(entry->size);
-    io->Write(entry->attributes);
+    io->Write(XboxInternals::ToUnderlying(entry->attributes));
     io->Write(entry->nameLen);
     io->Write(entry->name);
 }
@@ -61,10 +61,10 @@ void GdfxWriteFileEntry(BaseIO *io, GdfxFileEntry *entry)
 int DirectoryFirstCompareGdfxEntries(const GdfxFileEntry &a, const GdfxFileEntry &b)
 {
     // Compare so directories come first
-    int a_directory = a.attributes & GdfxDirectory;
-    int b_directory = b.attributes & GdfxDirectory;
-    
-    return a_directory > b_directory;
+    const bool aDirectory = XboxInternals::HasFlag(a.attributes, GdfxDirentAttributes::Directory);
+    const bool bDirectory = XboxInternals::HasFlag(b.attributes, GdfxDirentAttributes::Directory);
+
+    return aDirectory && !bDirectory;
 }
 
 

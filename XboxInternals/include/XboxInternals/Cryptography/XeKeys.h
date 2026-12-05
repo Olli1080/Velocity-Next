@@ -8,12 +8,12 @@
 
 #include <XboxInternals/Export.h>
 
-enum XeKeysRsaKeys
+enum class XeKeysRsaKeys
 {
-    PIRSKey = 0,
-    LIVEKey = 1,
-    DeviceKey = 2,
-    UnknownKey = 3
+    PIRS = 0,
+    LIVE = 1,
+    Device = 2,
+    Unknown = 3
 };
 
 static const u8 PirsModulus1[0x100] =

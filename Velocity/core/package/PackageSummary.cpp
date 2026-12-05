@@ -18,7 +18,7 @@ PackageSummary ReadSummary(StfsPackage &package)
         return summary;
 
     const XContentHeader &header = *package.metaData;
-    summary.magic = header.magic;
+    summary.magic = XboxInternals::ToUnderlying(header.magic);
     summary.magicName = MagicToString(header.magic);
     while (!summary.magicName.empty() && summary.magicName.back() == ' ')
         summary.magicName.pop_back();     // "CON "
@@ -35,8 +35,8 @@ PackageSummary ReadSummary(StfsPackage &package)
     summary.profileId = HexString(header.profileID, sizeof(header.profileID));
     summary.deviceId = HexString(header.deviceID, sizeof(header.deviceID));
     summary.thumbnail = header.thumbnailImage;
-    summary.idsEditable = header.magic == CON;
-    summary.signedByMicrosoft = header.magic == LIVE || header.magic == PIRS;
+    summary.idsEditable = header.magic == Magic::CON;
+    summary.signedByMicrosoft = header.magic == Magic::LIVE || header.magic == Magic::PIRS;
     return summary;
 }
 

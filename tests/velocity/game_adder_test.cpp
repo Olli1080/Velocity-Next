@@ -30,7 +30,7 @@ namespace
         ProfileSpec spec;
         spec.games = {{kHad, L"Had", {{10}}, {}}};
         if (awards)
-            spec.games.push_back({kHadAwards, L"Had Awards", {{5}}, {{Male}}});
+            spec.games.push_back({kHadAwards, L"Had Awards", {{5}}, {{AssetGender::Male}}});
         return spec;
     }
 
@@ -200,7 +200,7 @@ TEST(GameAdderSession, AddsGamesToTheProfile)
     EXPECT_EQ(Played(dashboard->gamesPlayed, kNewAwards)->avatarAwardCount, 2);
     EXPECT_NE(Played(dashboard->gamesPlayed, kHad), nullptr);
     // the setting is created for the first added title
-    EXPECT_EQ(TestProfile::Setting(*dashboard, GamercardTitlesPlayed), 2);
+    EXPECT_EQ(TestProfile::Setting(*dashboard, SettingIDs::GamercardTitlesPlayed), 2);
 }
 
 TEST(GameAdderSession, ReplacesAGameTheProfileHas)
@@ -220,7 +220,7 @@ TEST(GameAdderSession, ReplacesAGameTheProfileHas)
     EXPECT_EQ(entries, 1);
     EXPECT_EQ(Played(dashboard->gamesPlayed, kHad)->gameName, L"Had Again");
     // no new title
-    EXPECT_EQ(TestProfile::Setting(*dashboard, GamercardTitlesPlayed), 0);
+    EXPECT_EQ(TestProfile::Setting(*dashboard, SettingIDs::GamercardTitlesPlayed), 0);
 }
 
 TEST(GameAdderSession, CreatesAPecForTheFirstAwards)
@@ -260,7 +260,7 @@ TEST(GameAdderSession, UndoesAFailedGameInThePec)
 
     EXPECT_FALSE(profile.contains(GpdName(kNewAwards)));
     const fs::path pecPath = profile.extract("PEC");
-    StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackagePEC);
+    StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackageFlags::PEC);
     EXPECT_FALSE(pec.FileExists(GpdName(kNewAwards)));
     EXPECT_TRUE(pec.FileExists(GpdName(kHadAwards)));
     pec.Close();

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
@@ -23,7 +24,7 @@ const u8 XEX_RETAIL_KEY[XEX_AES_BLOCK_SIZE] = { 0x20, 0xB1, 0x85, 0xA5, 0x9D, 0x
 const u8 XEX_DEVKIT_KEY[XEX_AES_BLOCK_SIZE] = { 0 };
 
 
-enum XexOptionHeaderEntryID
+enum class XexOptionHeaderEntryID : u32
 {
     ResourceInfo = 0x2FF,					// out
     BaseFileDescriptor = 0x3FF,				// out
@@ -48,19 +49,22 @@ enum XexOptionHeaderEntryID
     LANKey = 0x40404
 };
 
-enum XexModuleFlag
+enum class XexModuleFlag : u32
 {
-    ModuleTitle = 1,
-    ModuleExportsToTitle = 2,
-    ModuleSystemDebugger = 4,
-    ModuleDLL = 8,
-    ModulePatch = 16,
-    ModulePatchFull = 32,
-    ModulePatchDelta = 64,
-    ModuleUserMode = 128
+    Title = 1,
+    ExportsToTitle = 2,
+    SystemDebugger = 4,
+    DLL = 8,
+    Patch = 16,
+    PatchFull = 32,
+    PatchDelta = 64,
+    UserMode = 128
 };
 
-enum XexAllowedMediaType
+template <>
+struct EnableFlags<XexModuleFlag> : std::true_type {};
+
+enum class XexAllowedMediaType : u32
 {
     HardDisk = 1,
     DVDX2 = 2,
@@ -83,7 +87,10 @@ enum XexAllowedMediaType
     XboxPlatformPackage = 0x100000
 };
 
-enum XexImageFlag
+template <>
+struct EnableFlags<XexAllowedMediaType> : std::true_type {};
+
+enum class XexImageFlag : u32
 {
     ManufacturingType = 6,					// 0 is nothing, 2 is ManufacturingUtility, 4 is ManufacturingSupportTool, 6 is ManufacturingAwareModule
     XGD2MediaOnly = 8,
@@ -104,101 +111,107 @@ enum XexImageFlag
     RevocationCheckRequired = 0x80000000
 };
 
-enum XexRegion
+template <>
+struct EnableFlags<XexImageFlag> : std::true_type {};
+
+enum class XexRegion : u32
 {
-    XexRegionNorthAmerica = 0xFF,
-    XexRegionJapan = 0x100,
-    XexRegionChina = 0x200,
-    XexRegionRestOfAsia = 0xFC00,
-    XexRegionAustraliaNewZealand = 0x10000,
-    XexRegionRestOfEurope = 0xFE0000,
-    XexRegionRestOfWorld = 0xFF000000
+    NorthAmerica = 0xFF,
+    Japan = 0x100,
+    China = 0x200,
+    RestOfAsia = 0xFC00,
+    AustraliaNewZealand = 0x10000,
+    RestOfEurope = 0xFE0000,
+    RestOfWorld = 0xFF000000
 };
 
-enum ESRBRating
+template <>
+struct EnableFlags<XexRegion> : std::true_type {};
+
+enum class ESRBRating
 {
-    ESRB_EC = 0,
-    ESRB_E = 2,
-    ESRB_10 = 4,
-    ESRB_T = 6,
-    ESRB_M = 8,
-    ESRB_RP = 0xFF
+    EC = 0,
+    E = 2,
+    E10Plus = 4,
+    T = 6,
+    M = 8,
+    RP = 0xFF
 };
 
-enum PEGIRating
+enum class PEGIRating
 {
-    PEGI_3 = 0,
-    PEGI_7 = 4,
-    PEGI_12 = 9,
-    PEGI_16 = 0xD,
-    PEGI_18 = 0xE,
-    PEGI_Unrated = 0xFF
+    Age3 = 0,
+    Age7 = 4,
+    Age12 = 9,
+    Age16 = 0xD,
+    Age18 = 0xE,
+    Unrated = 0xFF
 };
 
-enum PEGIFIRating
+enum class PEGIFIRating
 {
-    PEGIFI_3 = 0,
-    PEGIFI_7 = 4,
-    PEGIFI_11 = 8,
-    PEGIFI_15 = 0xC,
-    PEGIFI_18 = 0xE,
-    PEGIFI_Unrated = 0xFF
+    Age3 = 0,
+    Age7 = 4,
+    Age11 = 8,
+    Age15 = 0xC,
+    Age18 = 0xE,
+    Unrated = 0xFF
 };
 
-enum PEGIPTRating
+enum class PEGIPTRating
 {
-    PEGIPT_4 = 1,
-    PEGIPT_6 = 3,
-    PEGIPT_12 = 9,
-    PEGIPT_16 = 0xD,
-    PEGIPT_18 = 0xE,
-    PEGIPT_Unrated = 0xFF
+    Age4 = 1,
+    Age6 = 3,
+    Age12 = 9,
+    Age16 = 0xD,
+    Age18 = 0xE,
+    Unrated = 0xFF
 };
 
-enum PEGIBBFCRating
+enum class PEGIBBFCRating
 {
-    PEGIBBFC_3 = 0,
-    PEGIBBFC_4 = 1,
-    PEGIBBFC_7 = 4,
-    PEGIBBFC_8 = 5,
-    PEGIBBFC_12 = 9,
-    PEGIBBFC_15 = 0xC,
-    PEGIBBFC_16 = 0xD,
-    PEGIBBFC_18 = 0xE,
-    PEGIBBF_Unrated = 0xFF
+    Age3 = 0,
+    Age4 = 1,
+    Age7 = 4,
+    Age8 = 5,
+    Age12 = 9,
+    Age15 = 0xC,
+    Age16 = 0xD,
+    Age18 = 0xE,
+    Unrated = 0xFF
 };
 
-enum OFLCAURating
+enum class OFLCAURating
 {
-    OFLCAU_G = 0,
-    OFLCAU_PG = 3,
-    OFLCAU_M = 4,
-    OFLCAU_MA15_PLUS = 6,
-    OFLCAU_UNRATED = 0xFF
+    G = 0,
+    PG = 3,
+    M = 4,
+    MA15Plus = 6,
+    Unrated = 0xFF
 };
 
-enum OFLCNZRating
+enum class OFLCNZRating
 {
-    OFLCNZ_G = 0,
-    OFLCNZ_PG = 2,
-    OFLCNZ_M = 4,
-    OFLCNZ_MA15_PLUS = 6,
-    OFLCNZ_R16 = 0x20,
-    OFLCNZ_UNRATED = 0xFF
+    G = 0,
+    PG = 2,
+    M = 4,
+    MA15Plus = 6,
+    R16 = 0x20,
+    Unrated = 0xFF
 };
 
-enum XexCompressionState
+enum class XexCompressionState : u16
 {
-    XexDecompressed = 0,
-    XexCompressed,
-    XexSupercompressed,
-    XexDeltaCompressed
+    Decompressed = 0,
+    Compressed,
+    Supercompressed,
+    DeltaCompressed
 };
 
 struct XexHeader
 {
     u32 magic;
-    u32 moduleFlags;
+    XexModuleFlag moduleFlags;
     u32 dataAddress;
     u32 reserved;
     u32 headerAddress;
@@ -252,7 +265,7 @@ struct XexSecurityInfo
     u32 imageSize;
     u8 pirsRsaSignature[0x100];
     u32 imageInfoSize;
-    u32 imageFlags;
+    XexImageFlag imageFlags;
     u32 loadAddress;
     u8 sectionHash[0x14];
     u32 importTableSize;
@@ -261,19 +274,19 @@ struct XexSecurityInfo
     u8 key[XEX_AES_BLOCK_SIZE];
     u32 exportTableSize;
     u8 headerHash[0x14];
-    u32 regions;
-    u32 allowedMediaTypes;
+    XexRegion regions;
+    XexAllowedMediaType allowedMediaTypes;
 };
 
-enum XexSectionType
+enum class XexSectionType : u32
 {
-    XexSectionUnknown = 0,
-    XexSectionCode = 1,
-    XexSectionData = 2,
-    XexSectionReadOnlyData = 3
+    Unknown = 0,
+    Code = 1,
+    Data = 2,
+    ReadOnlyData = 3
 };
 
-enum XexEncryptionState
+enum class XexEncryptionState
 {
     RetailEncrypted,
     DevKitEncrypted,

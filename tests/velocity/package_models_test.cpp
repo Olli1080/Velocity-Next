@@ -125,7 +125,7 @@ TEST(PackageSummary, ReadsTheHeader)
 
     const PackageSummary summary = ReadSummary(package);
     EXPECT_FALSE(summary.pec);
-    EXPECT_EQ(summary.magic, static_cast<u32>(CON));
+    EXPECT_EQ(summary.magic, static_cast<u32>(Magic::CON));
     EXPECT_EQ(summary.magicName, "CON");
     EXPECT_EQ(summary.displayName, L"A Save");
     EXPECT_EQ(summary.contentType, "Saved Game");
@@ -140,7 +140,7 @@ TEST(PackageSummary, ReadsTheHeader)
 TEST(PackageSummary, LivePackagesAreSignedByMicrosoft)
 {
     PackageContents contents;
-    contents.magic = LIVE;
+    contents.magic = Magic::LIVE;
     TestPackage test(contents);
     const PackageSummary summary = ReadSummary(test.package());
     EXPECT_EQ(summary.magicName, "LIVE");

@@ -60,7 +60,7 @@ namespace
     {
         TestProfile profile{ { { kTitleId, L"Award Game",
             { { 10, UnlockState::Locked } },
-            { { Male, UnlockState::Locked }, { Female, UnlockState::UnlockedOffline } } } } };
+            { { AssetGender::Male, UnlockState::Locked }, { AssetGender::Female, UnlockState::UnlockedOffline } } } } };
         FakeAwardsView view;
         FakePrompt prompt;
         AvatarAwardsPresenter presenter{ profile.titles(), view, prompt, [] { return kNow; } };

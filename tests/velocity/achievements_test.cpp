@@ -41,8 +41,8 @@ namespace
         const GameTitle &game = profile.game(0);
         return { game.title->achievementsUnlocked, game.title->achievementsUnlockedOnline,
                  game.title->gamerscoreUnlocked,
-                 TestProfile::Setting(*game.gpd, GamercardTitleAchievementsEarned),
-                 TestProfile::Setting(*game.gpd, GamercardTitleCredEarned),
+                 TestProfile::Setting(*game.gpd, SettingIDs::GamercardTitleAchievementsEarned),
+                 TestProfile::Setting(*game.gpd, SettingIDs::GamercardTitleCredEarned),
                  profile.dashboard().achievementsUnlocked.int32,
                  profile.dashboard().gamerscoreUnlocked.int32 };
     }
@@ -78,7 +78,7 @@ TEST(Achievements, UnlockOfflineUpdatesEveryCounter)
     EXPECT_EQ(totals.profileAchievements, 3u);
     EXPECT_EQ(totals.profileGamerscore, 60u);
     EXPECT_EQ(StateFromFlags(profile.game(0).gpd->achievements[0].flags), UnlockState::UnlockedOffline);
-    EXPECT_NE(profile.game(0).title->flags & SyncAchievement, 0u);
+    EXPECT_TRUE(XboxInternals::HasFlag(profile.game(0).title->flags, TitleEntryFlags::SyncAchievement));
 }
 
 TEST(Achievements, UnlockOnlineSetsTheTimes)
@@ -215,7 +215,7 @@ TEST(Achievements, AddAchievementWritesItAndTheTotals)
     AchievementEntry entry{};
     entry.structSize = 0x1C;
     entry.gamerscore = 25;
-    entry.flags = Other;
+    entry.flags = AchievementFlags::Other;
     entry.name = L"New";
     entry.lockedDescription = L"Do something";
     entry.unlockedDescription = L"Did something";

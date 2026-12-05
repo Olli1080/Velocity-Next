@@ -198,7 +198,7 @@ QString ExtractionWorker::copyFatxFile(FatxExtractJob &job, qsizetype index)
                              QString::number(job.files.size()));
 
     FatxFileEntry *entry = &job.files.at(static_cast<size_t>(index));     // 0 <= index < size
-    if (entry->fileAttributes & FatxDirectory)
+    if (XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         return QString();
 
     emit windowTitleUpdate("Copying " + QString::fromStdString(entry->name));

@@ -78,7 +78,7 @@ std::vector<std::unique_ptr<FatxDrive>> FatxDriveDetection::GetAllFatxDrives(
                 device->SetPosition(HddOffsets::Data);
                 if (device->ReadDword() == FATX_MAGIC)
                 {
-                    drives.push_back(std::make_unique<FatxDrive>(std::move(device), FatxHarddrive));
+                    drives.push_back(std::make_unique<FatxDrive>(std::move(device), FatxDriveType::HardDrive));
                 }
             }
         }
@@ -121,7 +121,7 @@ std::vector<std::unique_ptr<FatxDrive>> FatxDriveDetection::GetAllFatxDrives(
                 // make sure the data files are loaded in the right order
                 std::sort(dataFiles.begin(), dataFiles.end());
                 drives.push_back(std::make_unique<FatxDrive>(
-                        std::make_unique<MultiFileIO>(dataFiles), FatxFlashDrive));
+                        std::make_unique<MultiFileIO>(dataFiles), FatxDriveType::FlashDrive));
             }
         }
         catch (...)

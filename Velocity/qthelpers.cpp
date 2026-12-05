@@ -98,7 +98,7 @@ bool QtHelpers::VerifyHexString(QString str)
 std::string QtHelpers::GetKVPath(ConsoleType type, QWidget *parent)
 {
     std::string kvName = ExecutingDirectory().toStdString() + "KV_";
-    if (type == Retail)
+    if (type == ConsoleType::Retail)
         kvName += "R.bin";
     else
         kvName += "D.bin";

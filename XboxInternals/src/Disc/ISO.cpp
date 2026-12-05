@@ -193,7 +193,7 @@ void IsoImage::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector
         current.unknown = marker;
         current.sector = impl_->io->ReadDword();
         current.size = impl_->io->ReadDword();
-        current.attributes = impl_->io->ReadByte();
+        current.attributes = static_cast<GdfxDirentAttributes>(impl_->io->ReadByte());
         current.nameLen = impl_->io->ReadByte();
 
         // The 14-byte header and the name must stay inside one 2048-byte
@@ -220,7 +220,7 @@ void IsoImage::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector
         if (stride == 0)
             break;
 
-        if ((current.attributes & GdfxDirectory) && current.size != 0 &&
+        if (XboxInternals::HasFlag(current.attributes, GdfxDirentAttributes::Directory) && current.size != 0 &&
             ValidateExtent(current.sector, current.size)) {
             ReadFileListing(&current.files, current.sector, current.size,
                             path + current.name + "/", depth + 1, visited);
@@ -228,7 +228,7 @@ void IsoImage::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector
 
         current.filePath = path;
         current.magic = 0;
-        if (!(current.attributes & GdfxDirectory) && current.size >= 4 &&
+        if (!XboxInternals::HasFlag(current.attributes, GdfxDirentAttributes::Directory) && current.size >= 4 &&
             ValidateExtent(current.sector, current.size))
             current.magic = GetFileMagic(&current);
 
@@ -346,7 +346,7 @@ u32 IsoImage::GetFileMagic(GdfxFileEntry *entry) {
     u64 fileAddress = SectorToAddress(entry->sector);
     impl_->io->SetPosition(fileAddress);
     
-    impl_->io->SetEndian(BigEndian);
+    impl_->io->SetEndian(EndianType::Big);
     u32 magic = impl_->io->ReadDword();
     
     impl_->io->SetEndian(savedEndian);
@@ -394,7 +394,7 @@ u32 IsoImage::GetTotalCopyIterations(const std::vector<GdfxFileEntry> *entryList
     for (size_t i = 0; i < entryList->size(); i++) {
         const GdfxFileEntry &entry = entryList->at(i);
         
-        if (entry.attributes & GdfxDirectory) {
+        if (XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory)) {
             totalCopyIterations += GetTotalCopyIterations(&entry.files);
         }
         else {
@@ -462,7 +462,7 @@ std::vector<IsoEntry> IsoImage::listEntries() const {
             IsoEntry legacy{};
             legacy.name = gdfx.name;
             legacy.path = parentPath.empty() ? gdfx.name : parentPath + "/" + gdfx.name;
-            legacy.type = (gdfx.attributes & GdfxDirectory) ? IsoEntryType::Directory : IsoEntryType::File;
+            legacy.type = XboxInternals::HasFlag(gdfx.attributes, GdfxDirentAttributes::Directory) ? IsoEntryType::Directory : IsoEntryType::File;
             legacy.size = gdfx.size;
             legacy.startSector = gdfx.sector;
             legacy.offset = const_cast<IsoImage*>(this)->SectorToAddress(gdfx.sector);
@@ -482,7 +482,7 @@ std::vector<IsoEntry> IsoImage::listEntries() const {
 bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& outputDir,
                            void(*progress)(void*, uint32_t, uint32_t), void *arg) {
     if (!impl_->io) return false;
-    if (entry.attributes & GdfxDirectory) return false;
+    if (XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory)) return false;
     
     std::string fullPathStr = entry.filePath;
     if (!fullPathStr.empty() && !entry.name.empty()) {
@@ -561,7 +561,7 @@ bool IsoImage::extractFile(const IsoEntry& entry, const std::string& outputDir,
     gdfxEntry.sector = entry.startSector;
     // GDFX stores file sizes in 32 bits.
     gdfxEntry.size = XboxInternals::Narrow<u32>(entry.size, "ISO: The file size");
-    gdfxEntry.attributes = static_cast<u8>((entry.type == IsoEntryType::Directory) ? GdfxDirectory : GdfxNormal);
+    gdfxEntry.attributes = (entry.type == IsoEntryType::Directory) ? GdfxDirentAttributes::Directory : GdfxDirentAttributes::Normal;
     
     return extractFile(gdfxEntry, outputDir, progress, arg);
 }
@@ -576,7 +576,7 @@ bool IsoImage::extractAll(const std::string& outputDir,
     std::function<void(const std::vector<GdfxFileEntry>&)> countFiles;
     countFiles = [&](const std::vector<GdfxFileEntry>& entries) {
         for (const auto& entry : entries) {
-            if (!(entry.attributes & GdfxDirectory)) {
+            if (!XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory)) {
                 totalFiles++;
             }
             if (!entry.files.empty()) {
@@ -591,7 +591,7 @@ bool IsoImage::extractAll(const std::string& outputDir,
     std::function<bool(const std::vector<GdfxFileEntry>&)> extractEntries;
     extractEntries = [&](const std::vector<GdfxFileEntry>& entries) -> bool {
         for (const auto& entry : entries) {
-            if (!(entry.attributes & GdfxDirectory)) {
+            if (!XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory)) {
                 if (extractFile(entry, outputDir, nullptr, nullptr)) {
                     completedFiles++;
                     if (progress) {
@@ -618,7 +618,7 @@ void IsoImage::ExtractAllHelper(std::string outDirectory, std::vector<GdfxFileEn
     for (size_t i = 0; i < entryList->size(); i++) {
         GdfxFileEntry &entry = entryList->at(i);
         
-        if (entry.attributes & GdfxDirectory) {
+        if (XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory)) {
             std::string dirPath = outDirectory + "/" + entry.filePath + entry.name;
             fs::create_directories(Utils::Utf8ToPath(dirPath));
             ExtractAllHelper(outDirectory, &entry.files, progress, arg, curProgress, totalProgress);

@@ -147,7 +147,7 @@ const ContentLabel *ContentLabels::dataFile(FatxDrive &drive, FatxFileEntry &fil
         StfsPackage stfs(&io);
 
         label.name = stfs.metaData->displayName;
-        if (stfs.metaData->installerType == TitleUpdate)
+        if (stfs.metaData->installerType == InstallerType::TitleUpdate)
             label.name += L" (TU" + std::to_wstring(stfs.metaData->installerVersion.build) + L")";
         label.thumbnail = stfs.metaData->thumbnailImage;
 

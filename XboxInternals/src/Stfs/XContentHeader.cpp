@@ -12,13 +12,13 @@
 #include <iostream>
 #include <sstream>
 
-XContentHeader::XContentHeader(BaseIO *io, u32 flags) : installerType(InstallerType::None),
+XContentHeader::XContentHeader(BaseIO *io, XContentFlags flags) : installerType(InstallerType::None),
     flags(flags)
 {
     // set the io
     this->io = io;
 
-    if ((flags & MetadataSkipRead) == 0)
+    if (!XboxInternals::HasFlag(flags, XContentFlags::SkipRead))
         readMetadata();
 }
 
@@ -135,7 +135,7 @@ static const u8 kLiveDevkitModulus[0x100] =
 
 bool XContentHeader::VerifyPackageSignature()
 {
-    if (magic != PIRS && magic != LIVE)
+    if (magic != Magic::PIRS && magic != Magic::LIVE)
         return false;
 
     u8 message[0x118];
@@ -162,8 +162,8 @@ bool XContentHeader::VerifyPackageSignature()
         { 3, kLiveDevkitModulus },
     };
 
-    const Candidate *candidates = (magic == PIRS) ? pirs : live;
-    const size_t count = (magic == PIRS) ? (sizeof(pirs) / sizeof(pirs[0]))
+    const Candidate *candidates = (magic == Magic::PIRS) ? pirs : live;
+    const size_t count = (magic == Magic::PIRS) ? (sizeof(pirs) / sizeof(pirs[0]))
                                         : (sizeof(live) / sizeof(live[0]));
 
     for (size_t i = 0; i < count; ++i)
@@ -190,21 +190,21 @@ void XContentHeader::readMetadata()
 
     io->SetPosition(0);
 
-    if ((flags & MetadataIsPEC) == 0)
+    if (!XboxInternals::HasFlag(flags, XContentFlags::IsPEC))
     {
-        // Read as an integer first: casting an arbitrary u32 to Magic creates
-        // an out-of-range enum value, which is UB before it is even compared.
+        // Magic's underlying type is u32, so any value read is a valid Magic.
         const u32 magicValue = io->ReadDword();
-        if (magicValue != CON && magicValue != LIVE && magicValue != PIRS)
+        const auto read = static_cast<Magic>(magicValue);
+        if (read != Magic::CON && read != Magic::LIVE && read != Magic::PIRS)
         {
             except << "XContentHeader: Content signature type 0x" << std::hex << magicValue << " is invalid.\n";
             throw XboxInternals::Error(except.str());
         }
-        magic = static_cast<Magic>(magicValue);
+        magic = read;
 
-        if (magic == CON)
+        if (magic == Magic::CON)
             ReadCertificateEx(&certificate, io, 4);
-        else if (magic == LIVE || magic == PIRS)
+        else if (magic == Magic::LIVE || magic == Magic::PIRS)
             io->ReadBytes(packageSignature, 0x100);
 
         io->SetPosition(0x22C);
@@ -220,15 +220,15 @@ void XContentHeader::readMetadata()
 
             switch (licenseData[i].type)
             {
-                case Unused:
-                case Unrestricted:
-                case ConsoleProfileLicense:
-                case WindowsProfileLicense:
-                case ConsoleLicense:
-                case MediaFlags:
-                case KeyVaultPrivileges:
-                case HyperVisorFlags:
-                case UserPrivileges:
+                case LicenseType::Unused:
+                case LicenseType::Unrestricted:
+                case LicenseType::ConsoleProfileLicense:
+                case LicenseType::WindowsProfileLicense:
+                case LicenseType::ConsoleLicense:
+                case LicenseType::MediaFlags:
+                case LicenseType::KeyVaultPrivileges:
+                case LicenseType::HyperVisorFlags:
+                case LicenseType::UserPrivileges:
                     break;
                 default:
                     except << "XContentHeader: Invalid license type at index " << i << ".\n";
@@ -260,13 +260,13 @@ void XContentHeader::readMetadata()
         // read the file system type
         io->SetPosition(0x3A9);
         fileSystem = io->ReadEnum<FileSystem>(4);
-        if (fileSystem != FileSystemSTFS && fileSystem != FileSystemSVOD)
+        if (fileSystem != FileSystem::STFS && fileSystem != FileSystem::SVOD)
             throw XboxInternals::Error("XContentHeader: Invalid file system. Only STFS and SVOD are supported.\n");
 
         // read volume descriptor
-        if (fileSystem == FileSystemSTFS)
+        if (fileSystem == FileSystem::STFS)
             ReadStfsVolumeDescriptorEx(&stfsVolumeDescriptor, io, 0x379);
-        else if (fileSystem == FileSystemSVOD)
+        else if (fileSystem == FileSystem::SVOD)
             ReadSvodVolumeDescriptorEx(&svodVolumeDescriptor, io);
 
         // These follow the 0x24-byte volume descriptor (0x379..0x39D). Seek
@@ -276,7 +276,7 @@ void XContentHeader::readMetadata()
         dataFileCombinedSize = io->ReadUInt64();
 
         // read the avatar metadata if needed
-        if (contentType == AvatarItem)
+        if (contentType == ContentType::AvatarItem)
         {
             io->SetPosition(0x3D9);
             io->SwapEndian();
@@ -293,10 +293,10 @@ void XContentHeader::readMetadata()
             // (legacy/unknown). This range is corpus-derived: neither the
             // kernel, XAM nor the public XDK headers define a validator for the
             // content-header skeleton byte.
-            if (skeletonVersion == SkeletonVersionUnknown)
+            if (skeletonVersion == SkeletonVersion::Unknown)
                 throw XboxInternals::Error("XContentHeader: Invalid skeleton version.");
         }
-        else if (contentType == Video) // there may be other content types with this metadata
+        else if (contentType == ContentType::Video) // there may be other content types with this metadata
         {
             io->SetPosition(0x3D9);
 
@@ -341,13 +341,13 @@ void XContentHeader::readMetadata()
             return;
 
         installerType = io->ReadEnum<InstallerType>(4);
-        if (installerType == InstallerTypeUnknown)
+        if (installerType == InstallerType::Unknown)
             throw XboxInternals::Error("XContentHeader: Invalid Installer Type value.");
 
         switch (installerType)
         {
-            case SystemUpdate:
-            case TitleUpdate:
+            case InstallerType::SystemUpdate:
+            case InstallerType::TitleUpdate:
             {
                 u32 tempbv = io->ReadDword();
                 installerBaseVersion.major = static_cast<u16>(tempbv >> 28);     // top 4 bits
@@ -363,9 +363,9 @@ void XContentHeader::readMetadata()
 
                 break;
             }
-            case SystemUpdateProgressCache:
-            case TitleUpdateProgressCache:
-            case TitleContentProgressCache:
+            case InstallerType::SystemUpdateProgressCache:
+            case InstallerType::TitleUpdateProgressCache:
+            case InstallerType::TitleContentProgressCache:
             {
                 resumeState = io->ReadEnum<OnlineContentResumeState>(4);
                 currentFileIndex = io->ReadDword();
@@ -380,7 +380,7 @@ void XContentHeader::readMetadata()
                 io->ReadBytes(cabResumeData, 0x15D0);
                 break;
             }
-            case None:
+            case InstallerType::None:
                 break;
             default:
                 throw XboxInternals::Error("XContentHeader: Invalid Installer Type value.");
@@ -411,15 +411,15 @@ void XContentHeader::readMetadata()
 
 void XContentHeader::WriteCertificate()
 {
-    if (magic != CON && (flags & MetadataIsPEC) == 0)
+    if (magic != Magic::CON && !XboxInternals::HasFlag(flags, XContentFlags::IsPEC))
         throw XboxInternals::Error("XContentHeader: Error writing certificate. Package is strong signed and therefore doesn't have a certificate.\n");
 
-    WriteCertificateEx(&certificate, io, (flags & MetadataIsPEC) ? 0 : 4);
+    WriteCertificateEx(&certificate, io, XboxInternals::HasFlag(flags, XContentFlags::IsPEC) ? 0 : 4);
 }
 
 void XContentHeader::FixHeaderHash()
 {
-    u32 headerStart = ((flags & MetadataIsPEC) ? 0x23C : 0x344);
+    u32 headerStart = (XboxInternals::HasFlag(flags, XContentFlags::IsPEC) ? 0x23C : 0x344);
 
     // calculate header size / first hash table address
     u32 calculated = ((headerSize + 0xFFF) & 0xFFFFF000);
@@ -439,7 +439,7 @@ void XContentHeader::FixHeaderHash()
     sha1->final(headerHash);
 
     // Write the new hash to the file
-    io->SetPosition(((flags & MetadataIsPEC) ? 0x228 : 0x32C));
+    io->SetPosition((XboxInternals::HasFlag(flags, XContentFlags::IsPEC) ? 0x228 : 0x32C));
     io->Write(headerHash, 0x14);
     io->Flush();
 }
@@ -449,14 +449,14 @@ void XContentHeader::WriteMetaData()
     // seek to the beginning of the file
     io->SetPosition(0);
 
-    if ((flags & MetadataIsPEC) == 0)
+    if (!XboxInternals::HasFlag(flags, XContentFlags::IsPEC))
     {
 
         io->Write(static_cast<u32>(magic));
 
-        if (magic == CON)
+        if (magic == Magic::CON)
             WriteCertificate();
-        else if (magic == PIRS || magic == LIVE)
+        else if (magic == Magic::PIRS || magic == Magic::LIVE)
             io->Write(packageSignature, 0x100);
         else
         {
@@ -499,7 +499,7 @@ void XContentHeader::WriteMetaData()
         io->Write(dataFileCombinedSize);
 
         // Write the avatar asset metadata if needed
-        if (contentType == AvatarItem)
+        if (contentType == ContentType::AvatarItem)
         {
             io->SetPosition(0x3D9);
             io->SwapEndian();
@@ -512,7 +512,7 @@ void XContentHeader::WriteMetaData()
             io->Write(guid, 0x10);
             io->Write(static_cast<u8>(skeletonVersion));
         }
-        else if (contentType == Video)
+        else if (contentType == ContentType::Video)
         {
             io->SetPosition(0x3D9);
 
@@ -560,8 +560,8 @@ void XContentHeader::WriteMetaData()
         switch (installerType)
         {
             default: break;
-            case SystemUpdate:
-            case TitleUpdate:
+            case InstallerType::SystemUpdate:
+            case InstallerType::TitleUpdate:
             {
                 u32 tempbv = 0;
                 tempbv |= (installerBaseVersion.major & 0xF) << 28;
@@ -580,9 +580,9 @@ void XContentHeader::WriteMetaData()
                 break;
             }
 
-            case SystemUpdateProgressCache:
-            case TitleUpdateProgressCache:
-            case TitleContentProgressCache:
+            case InstallerType::SystemUpdateProgressCache:
+            case InstallerType::TitleUpdateProgressCache:
+            case InstallerType::TitleContentProgressCache:
             {
                 io->Write(static_cast<u32>(resumeState));
                 io->Write(currentFileIndex);
@@ -597,7 +597,7 @@ void XContentHeader::WriteMetaData()
                 break;
             }
 
-            case None:
+            case InstallerType::None:
                 break;
         }
     }
@@ -621,9 +621,9 @@ void XContentHeader::WriteMetaData()
 
 void XContentHeader::WriteVolumeDescriptor()
 {
-    if (fileSystem == FileSystemSTFS)
-        WriteStfsVolumeDescriptorEx(&stfsVolumeDescriptor, io, (flags & MetadataIsPEC) ? 0x244 : 0x379);
-    else if (fileSystem == FileSystemSVOD)
+    if (fileSystem == FileSystem::STFS)
+        WriteStfsVolumeDescriptorEx(&stfsVolumeDescriptor, io, XboxInternals::HasFlag(flags, XContentFlags::IsPEC) ? 0x244 : 0x379);
+    else if (fileSystem == FileSystem::SVOD)
         WriteSvodVolumeDescriptorEx(&svodVolumeDescriptor, io);
 }
 
@@ -666,7 +666,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     u32 headerStart, size, hashLoc, toSignLoc, consoleIDLoc;
 
     // set the headerStart
-    if (flags & MetadataIsPEC)
+    if (XboxInternals::HasFlag(flags, XContentFlags::IsPEC))
     {
         headerStart = 0x23C;
         hashLoc = 0x228;
@@ -709,7 +709,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     kvCertificate.ownerConsoleType = static_cast<ConsoleType>(consoleType & 3);
     kvCertificate.consoleTypeFlags = static_cast<ConsoleTypeFlags>(consoleType & 0xFFFFFFFC);
 
-    if (kvCertificate.ownerConsoleType != DevKit && kvCertificate.ownerConsoleType != Retail)
+    if (kvCertificate.ownerConsoleType != ConsoleType::DevKit && kvCertificate.ownerConsoleType != ConsoleType::Retail)
         throw XboxInternals::Error("XContentHeader: Invalid console type in keyvault.\n");
 
     kvIo.SetPosition(0x9B8 + adder + 0x1C);

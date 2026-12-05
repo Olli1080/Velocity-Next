@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 
 #include <XboxInternals/Fatx/FatxHelpers.h>
@@ -38,10 +39,24 @@ inline constexpr u16 FAT_CLUSTER16_LAST = 0xffff;
 class FatxDrive;
 struct Partition;
 
-enum FatxDriveType
+enum class FatxDirentAttributes : u8
 {
-    FatxFlashDrive,
-    FatxHarddrive
+    ReadOnly = 0x01,
+    Hidden = 0x02,
+    System = 0x04,
+    Directory = 0x10,
+    Archive = 0x20,
+    Device = 0x40,
+    Normal = 0x80
+};
+
+template <>
+struct EnableFlags<FatxDirentAttributes> : std::true_type {};
+
+enum class FatxDriveType
+{
+    FlashDrive,
+    HardDrive
 };
 
 struct SecurityInfo
@@ -120,7 +135,7 @@ struct FatxFileEntry
     Partition *partition = nullptr;
 
     u8 nameLen = 0;
-    u8 fileAttributes = 0;
+    FatxDirentAttributes fileAttributes{};
 
     std::string name;
     u32 startingCluster = 0;
@@ -134,7 +149,7 @@ struct FatxFileEntry
     bool readDirectories = false;
     i64 address = 0;
     u32 magic = 0;
-    FileSystem fileSystem = FileSystemSTFS;
+    FileSystem fileSystem = FileSystem::STFS;
     // std::deque, not std::vector: callers (and the GUI tree) hold raw
     // FatxFileEntry* for children. push_back on a deque never invalidates
     // references to existing elements, while a vector reallocation freed every
@@ -272,17 +287,6 @@ struct PartitionInfo
     {
         return clusterStartingAddress + static_cast<u64>(clusterSize) * (cluster - 1);
     }
-};
-
-enum FatxDirentAttributes
-{
-    FatxReadOnly = 0x01,
-    FatxHidden = 0x02,
-    FatxSystem = 0x04,
-    FatxDirectory = 0x10,
-    FatxArchive = 0x20,
-    FatxDevice = 0x40,
-    FatxNormal = 0x80
 };
 
 struct HddSizes

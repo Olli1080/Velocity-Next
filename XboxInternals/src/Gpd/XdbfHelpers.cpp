@@ -9,20 +9,20 @@ using std::stringstream;
 
 std::string XdbfHelpers::EntryTypeToString(EntryType type)
 {
-    if (type < 1 || type > 6)
+    if (type < EntryType::Achievement || type > EntryType::AvatarAward)
         throw XboxInternals::Error("Xdbf: Invalid entry type.\n");
 
     std::string strings[6] = { "Achievement", "Image", "Setting", "Title", "String", "Avatar Award" };
-    return strings[type - 1];
+    return strings[XboxInternals::ToUnderlying(type) - 1];
 }
 
 std::string XdbfHelpers::SettingEntryTypeToString(SettingEntryType type)
 {
-    if (type < 0 || type > 7)
+    if (type > SettingEntryType::TimeStamp)
         throw XboxInternals::Error("Xdbf: Invalid setting entry type.\n");
 
     std::string strings[8] = { "Context", "Int32", "Int64", "Double", "Unicode String", "Float", "Binary", "DataTime" };
-    return strings[type];
+    return strings[XboxInternals::ToUnderlying(type)];
 }
 
 bool XdbfHelpers::CompareEntries(XdbfEntry a, XdbfEntry b)
@@ -35,9 +35,9 @@ bool XdbfHelpers::CompareEntries(XdbfEntry a, XdbfEntry b)
 
 std::string XdbfHelpers::GetAchievementState(AchievementEntry *entry)
 {
-    if (entry->flags & UnlockedOnline)
+    if (XboxInternals::HasFlag(entry->flags, AchievementFlags::UnlockedOnline))
         return "Unlocked Online";
-    else if (entry->flags & Unlocked)
+    else if (XboxInternals::HasFlag(entry->flags, AchievementFlags::Unlocked))
         return "Unlocked Offline";
     else
         return "Locked";
@@ -47,19 +47,19 @@ std::string XdbfHelpers::AchievementTypeToString(AchievementFlags type)
 {
     switch (type)
     {
-        case Completion:
+        case AchievementFlags::Completion:
             return std::string("Completion");
-        case Leveling:
+        case AchievementFlags::Leveling:
             return std::string("Leveling");
-        case Unlock:
+        case AchievementFlags::Unlock:
             return std::string("Unlock");
-        case Event:
+        case AchievementFlags::Event:
             return std::string("Event");
-        case Tournament:
+        case AchievementFlags::Tournament:
             return std::string("Tournament");
-        case Checkpoint:
+        case AchievementFlags::Checkpoint:
             return std::string("Checkpoint");
-        case Other:
+        case AchievementFlags::Other:
             return std::string("Other");
         default:
             throw XboxInternals::Error("Gpd: Invalid achievement type.\n");
@@ -107,175 +107,175 @@ std::string XdbfHelpers::IDtoString(u64 id)
 {
     switch (id)
     {
-        case WebConnectionSpeed:
+        case SettingIDs::WebConnectionSpeed:
             return std::string("Web Connection Speed");
-        case WebEmailFormat:
+        case SettingIDs::WebEmailFormat:
             return std::string("Web Email Format");
-        case WebFavoriteGame:
+        case SettingIDs::WebFavoriteGame:
             return std::string("Web Favorite Game");
-        case WebFavoriteGame1:
+        case SettingIDs::WebFavoriteGame1:
             return std::string("Web Favorite Game1");
-        case WebFavoriteGame2:
+        case SettingIDs::WebFavoriteGame2:
             return std::string("Web Favorite Game 2");
-        case WebFavoriteGame3:
+        case SettingIDs::WebFavoriteGame3:
             return std::string("Web Favorite Game 3");
-        case WebFavoriteGame4:
+        case SettingIDs::WebFavoriteGame4:
             return std::string("Web Favorite Game 4");
-        case WebFavoriteGame5:
+        case SettingIDs::WebFavoriteGame5:
             return std::string("Web Favorite Game 5");
-        case WebFavoriteGenre:
+        case SettingIDs::WebFavoriteGenre:
             return std::string("Web Favorite Genre");
-        case WebFlags:
+        case SettingIDs::WebFlags:
             return std::string("Web Flags");
-        case WebFlash:
+        case SettingIDs::WebFlash:
             return std::string("Web Flash");
-        case WebPlatformsOwned:
+        case SettingIDs::WebPlatformsOwned:
             return std::string("Web Platforms Owned");
-        case WebSpam:
+        case SettingIDs::WebSpam:
             return std::string("Web Spam");
-        case WebVideoPreference:
+        case SettingIDs::WebVideoPreference:
             return std::string("Web Video Preference");
-        case CruxBgLargePublic:
+        case SettingIDs::CruxBgLargePublic:
             return std::string("Crux Bg Large Public");
-        case CruxBgSmallPublic:
+        case SettingIDs::CruxBgSmallPublic:
             return std::string("Crux Bg Small Public");
-        case CruxBio:
+        case SettingIDs::CruxBio:
             return std::string("Crux Bio");
-        case CruxBkgdImage:
+        case SettingIDs::CruxBkgdImage:
             return std::string("Crux Bkgd Image");
-        case CruxLastChangeTime:
+        case SettingIDs::CruxLastChangeTime:
             return std::string("Crux Last Change Time");
-        case CruxMediaMotto:
+        case SettingIDs::CruxMediaMotto:
             return std::string("Crux Media Motto");
-        case CruxMediaPicture:
+        case SettingIDs::CruxMediaPicture:
             return std::string("Crux Media Picture");
-        case CruxMediaStyle1:
+        case SettingIDs::CruxMediaStyle1:
             return std::string("Crux Media Style 1");
-        case CruxMediaStyle2:
+        case SettingIDs::CruxMediaStyle2:
             return std::string("Crux Media Style 2");
-        case CruxMediaStyle3:
+        case SettingIDs::CruxMediaStyle3:
             return std::string("Crux Media Style 3");
-        case CruxOfflineId:
+        case SettingIDs::CruxOfflineId:
             return std::string("Crux Offline Id");
-        case CruxTopAlbum1:
+        case SettingIDs::CruxTopAlbum1:
             return std::string("Crux Top Album 1");
-        case CruxTopAlbum2:
+        case SettingIDs::CruxTopAlbum2:
             return std::string("Crux Top Album 2");
-        case CruxTopAlbum3:
+        case SettingIDs::CruxTopAlbum3:
             return std::string("Crux Top Album 3");
-        case CruxTopAlbum4:
+        case SettingIDs::CruxTopAlbum4:
             return std::string("Crux Top Album 4");
-        case CruxTopAlbum5:
+        case SettingIDs::CruxTopAlbum5:
             return std::string("Crux Top Album 5");
-        case CruxTopMediaid1:
+        case SettingIDs::CruxTopMediaid1:
             return std::string("Crux Top Mediaid 1");
-        case CruxTopMediaid2:
+        case SettingIDs::CruxTopMediaid2:
             return std::string("Crux Top Mediaid 2");
-        case CruxTopMediaid3:
+        case SettingIDs::CruxTopMediaid3:
             return std::string("Crux Top Mediaid 3");
-        case CruxTopMusic:
+        case SettingIDs::CruxTopMusic:
             return std::string("Crux Top Music");
-        case FriendsappShowBuddies:
+        case SettingIDs::FriendsappShowBuddies:
             return std::string("Friendsapp Show Buddies");
-        case GamerActionAutoAim:
+        case SettingIDs::GamerActionAutoAim:
             return std::string("Gamer Action Auto Aim");
-        case GamerActionAutoCenter:
+        case SettingIDs::GamerActionAutoCenter:
             return std::string("Gamer Action Auto Center");
-        case GamerActionMovementControl:
+        case SettingIDs::GamerActionMovementControl:
             return std::string("Gamer Action Movement Control");
-        case GamerControlSensitivity:
+        case SettingIDs::GamerControlSensitivity:
             return std::string("Gamer Control Sensitivity");
-        case GamerDifficulty:
+        case SettingIDs::GamerDifficulty:
             return std::string("Gamer Difficulty");
-        case GamerPreferredColorFirst:
+        case SettingIDs::GamerPreferredColorFirst:
             return std::string("Gamer Preferred Color First");
-        case GamerPreferredColorSecond:
+        case SettingIDs::GamerPreferredColorSecond:
             return std::string("Gamer Preferred Color Second");
-        case GamerPresenceUserState:
+        case SettingIDs::GamerPresenceUserState:
             return std::string("Gamer Presence User State");
-        case GamerRaceAcceleratorControl:
+        case SettingIDs::GamerRaceAcceleratorControl:
             return std::string("Gamer Race Accelerator Control");
-        case GamerRaceBrakeControl:
+        case SettingIDs::GamerRaceBrakeControl:
             return std::string("Gamer Race Brake Control");
-        case GamerRaceCameraLocation:
+        case SettingIDs::GamerRaceCameraLocation:
             return std::string("Gamer Race Camera Location");
-        case GamerRaceTransmission:
+        case SettingIDs::GamerRaceTransmission:
             return std::string("Gamer Race Transmission");
-        case GamerTier:
+        case SettingIDs::GamerTier:
             return std::string("Gamer Tier");
-        case GamerType:
+        case SettingIDs::GamerType:
             return std::string("Gamer Type");
-        case YearsOnLive:
+        case SettingIDs::YearsOnLive:
             return std::string("Years On LIVE");
-        case GamerYaxisInversion:
+        case SettingIDs::GamerYaxisInversion:
             return std::string("Gamer Yaxis Inversion");
-        case GamercardAchievementsEarned:
+        case SettingIDs::GamercardAchievementsEarned:
             return std::string("Gamercard Achievements Earned");
-        case GamercardAvatarInfo1:
+        case SettingIDs::GamercardAvatarInfo1:
             return std::string("Gamercard Avatar Info 1");
-        case GamercardAvatarInfo2:
+        case SettingIDs::GamercardAvatarInfo2:
             return std::string("Gamercard Avatar Info 2");
-        case GamercardCred:
+        case SettingIDs::GamercardCred:
             return std::string("Gamercard Cred");
-        case GamercardHasVision:
+        case SettingIDs::GamercardHasVision:
             return std::string("Gamercard Has Vision");
-        case GamercardMotto:
+        case SettingIDs::GamercardMotto:
             return std::string("Gamercard Motto");
-        case GamercardPartyInfo:
+        case SettingIDs::GamercardPartyInfo:
             return std::string("Gamercard Party Info");
-        case GamercardPersonalPicture:
+        case SettingIDs::GamercardPersonalPicture:
             return std::string("Gamercard Personal Picture");
-        case GamercardPictureKey:
+        case SettingIDs::GamercardPictureKey:
             return std::string("Gamercard Picture Key");
-        case GamercardRegion:
+        case SettingIDs::GamercardRegion:
             return std::string("Gamercard Region");
-        case GamercardRep:
+        case SettingIDs::GamercardRep:
             return std::string("Gamercard Rep");
-        case GamercardServiceTypeFlags:
+        case SettingIDs::GamercardServiceTypeFlags:
             return std::string("Gamercard Service Type Flags");
-        case GamercardTitleAchievementsEarned:
+        case SettingIDs::GamercardTitleAchievementsEarned:
             return std::string("Gamercard Title Achievements Earned");
-        case GamercardTitleCredEarned:
+        case SettingIDs::GamercardTitleCredEarned:
             return std::string("Gamercard Title Cred Earned");
-        case GamercardTitlesPlayed:
+        case SettingIDs::GamercardTitlesPlayed:
             return std::string("Gamercard Titles Played");
-        case GamercardUserBio:
+        case SettingIDs::GamercardUserBio:
             return std::string("Gamercard User Bio");
-        case GamercardUserLocation:
+        case SettingIDs::GamercardUserLocation:
             return std::string("Gamercard User Location");
-        case GamercardUserName:
+        case SettingIDs::GamercardUserName:
             return std::string("Gamercard User Name");
-        case GamercardUserUrl:
+        case SettingIDs::GamercardUserUrl:
             return std::string("Gamercard User Url");
-        case GamercardZone:
+        case SettingIDs::GamercardZone:
             return std::string("Gamercard Zone");
-        case MessengerAutoSignin:
+        case SettingIDs::MessengerAutoSignin:
             return std::string("Messenger Auto Signin");
-        case MessengerSignupState:
+        case SettingIDs::MessengerSignupState:
             return std::string("Messenger Signup State");
-        case OptionControllerVibration:
+        case SettingIDs::OptionControllerVibration:
             return std::string("Option Controller Vibration");
-        case OptionVoiceMuted:
+        case SettingIDs::OptionVoiceMuted:
             return std::string("Option Voice Muted");
-        case OptionVoiceThruSpeakers:
+        case SettingIDs::OptionVoiceThruSpeakers:
             return std::string("Option Voice Thru Speakers");
-        case OptionVoiceVolume:
+        case SettingIDs::OptionVoiceVolume:
             return std::string("Option Voice Volume");
-        case Permissions:
+        case SettingIDs::Permissions:
             return std::string("Permissions");
-        case SaveWindowsLivePassword:
+        case SettingIDs::SaveWindowsLivePassword:
             return std::string("Save Windows Live Password");
-        case TitleSpecific1:
+        case SettingIDs::TitleSpecific1:
             return std::string("Title Specific 1");
-        case TitleSpecific2:
+        case SettingIDs::TitleSpecific2:
             return std::string("Title Specific 2");
-        case TitleSpecific3:
+        case SettingIDs::TitleSpecific3:
             return std::string("Title Specific 3");
-        case LastOnLIVE:
+        case SettingIDs::LastOnLIVE:
             return std::string("Last On LIVE");
-        case TitleInformation:
+        case SettingIDs::TitleInformation:
             return std::string("Title Information");
-        case AvatarImage:
+        case SettingIDs::AvatarImage:
             return std::string("Avatar Image");
         default:
             return "0x" + Hex::LowerNumber(id);
@@ -286,223 +286,223 @@ std::string XdbfHelpers::RegionIDtoString(XboxLiveCountry id)
 {
     switch (id)
     {
-        case Albania:
+        case XboxLiveCountry::Albania:
             return std::string("Albania");
-        case Algeria:
+        case XboxLiveCountry::Algeria:
             return std::string("Algeria");
-        case Argentina:
+        case XboxLiveCountry::Argentina:
             return std::string("Argentina");
-        case Armenia:
+        case XboxLiveCountry::Armenia:
             return std::string("Armenia");
-        case Australia:
+        case XboxLiveCountry::Australia:
             return std::string("Australia");
-        case Austria:
+        case XboxLiveCountry::Austria:
             return std::string("Austria");
-        case Azerbaijan:
+        case XboxLiveCountry::Azerbaijan:
             return std::string("Azerbaijan");
-        case Bahrain:
+        case XboxLiveCountry::Bahrain:
             return std::string("Bahrain");
-        case Belarus:
+        case XboxLiveCountry::Belarus:
             return std::string("Belarus");
-        case Belgium:
+        case XboxLiveCountry::Belgium:
             return std::string("Belgium");
-        case Belize:
+        case XboxLiveCountry::Belize:
             return std::string("Belize");
-        case Bolivia:
+        case XboxLiveCountry::Bolivia:
             return std::string("Bolivia");
-        case Brazil:
+        case XboxLiveCountry::Brazil:
             return std::string("Brazil");
-        case BruneiDarussalam:
+        case XboxLiveCountry::BruneiDarussalam:
             return std::string("Brunei Darussalam");
-        case Bulgaria:
+        case XboxLiveCountry::Bulgaria:
             return std::string("Bulgaria");
-        case Canada:
+        case XboxLiveCountry::Canada:
             return std::string("Canada");
-        case Chile:
+        case XboxLiveCountry::Chile:
             return std::string("Chile");
-        case China:
+        case XboxLiveCountry::China:
             return std::string("China");
-        case Colombia:
+        case XboxLiveCountry::Colombia:
             return std::string("Colombia");
-        case CostaRica:
+        case XboxLiveCountry::CostaRica:
             return std::string("CostaRica");
-        case Croatia:
+        case XboxLiveCountry::Croatia:
             return std::string("Croatia");
-        case CzechRepublic:
+        case XboxLiveCountry::CzechRepublic:
             return std::string("Czech Republic");
-        case Denmark:
+        case XboxLiveCountry::Denmark:
             return std::string("Denmark");
-        case DominicanRepublic:
+        case XboxLiveCountry::DominicanRepublic:
             return std::string("Dominican Republic");
-        case Ecuador:
+        case XboxLiveCountry::Ecuador:
             return std::string("Ecuador");
-        case Egypt:
+        case XboxLiveCountry::Egypt:
             return std::string("Egypt");
-        case ElSalvador:
+        case XboxLiveCountry::ElSalvador:
             return std::string("ElSalvador");
-        case Estonia:
+        case XboxLiveCountry::Estonia:
             return std::string("Estonia");
-        case FaroeIslands:
+        case XboxLiveCountry::FaroeIslands:
             return std::string("Faroe Islands");
-        case Finland:
+        case XboxLiveCountry::Finland:
             return std::string("Finland");
-        case France:
+        case XboxLiveCountry::France:
             return std::string("France");
-        case Georgia:
+        case XboxLiveCountry::Georgia:
             return std::string("Georgia");
-        case Germany:
+        case XboxLiveCountry::Germany:
             return std::string("Germany");
-        case Greece:
+        case XboxLiveCountry::Greece:
             return std::string("Greece");
-        case Guatemala:
+        case XboxLiveCountry::Guatemala:
             return std::string("Guatemala");
-        case Honduras:
+        case XboxLiveCountry::Honduras:
             return std::string("Honduras");
-        case HongKong:
+        case XboxLiveCountry::HongKong:
             return std::string("HongKong");
-        case Hungary:
+        case XboxLiveCountry::Hungary:
             return std::string("Hungary");
-        case Iceland:
+        case XboxLiveCountry::Iceland:
             return std::string("Iceland");
-        case India:
+        case XboxLiveCountry::India:
             return std::string("India");
-        case Indonesia:
+        case XboxLiveCountry::Indonesia:
             return std::string("Indonesia");
-        case Iran:
+        case XboxLiveCountry::Iran:
             return std::string("Iran");
-        case Iraq:
+        case XboxLiveCountry::Iraq:
             return std::string("Iraq");
-        case Ireland:
+        case XboxLiveCountry::Ireland:
             return std::string("Ireland");
-        case Israel:
+        case XboxLiveCountry::Israel:
             return std::string("Israel");
-        case Italy:
+        case XboxLiveCountry::Italy:
             return std::string("Italy");
-        case Jamaica:
+        case XboxLiveCountry::Jamaica:
             return std::string("Jamaica");
-        case Japan:
+        case XboxLiveCountry::Japan:
             return std::string("Japan");
-        case Jordan:
+        case XboxLiveCountry::Jordan:
             return std::string("Jordan");
-        case Kazakhstan:
+        case XboxLiveCountry::Kazakhstan:
             return std::string("Kazakhstan");
-        case Kenya:
+        case XboxLiveCountry::Kenya:
             return std::string("Kenya");
-        case Korea:
+        case XboxLiveCountry::Korea:
             return std::string("Korea");
-        case Kuwait:
+        case XboxLiveCountry::Kuwait:
             return std::string("Kuwait");
-        case Kyrgyzstan:
+        case XboxLiveCountry::Kyrgyzstan:
             return std::string("Kyrgyzstan");
-        case Latvia:
+        case XboxLiveCountry::Latvia:
             return std::string("Latvia");
-        case Lebanon:
+        case XboxLiveCountry::Lebanon:
             return std::string("Lebanon");
-        case LibyanArabJamahiriya:
+        case XboxLiveCountry::LibyanArabJamahiriya:
             return std::string("Libyan Arab Jamahiriya");
-        case Liechtenstein:
+        case XboxLiveCountry::Liechtenstein:
             return std::string("Liechtenstein");
-        case Lithuania:
+        case XboxLiveCountry::Lithuania:
             return std::string("Lithuania");
-        case Luxembourg:
+        case XboxLiveCountry::Luxembourg:
             return std::string("Luxembourg");
-        case Macao:
+        case XboxLiveCountry::Macao:
             return std::string("Macao");
-        case Macedonia:
+        case XboxLiveCountry::Macedonia:
             return std::string("Macedonia");
-        case Malaysia:
+        case XboxLiveCountry::Malaysia:
             return std::string("Malaysia");
-        case Maldives:
+        case XboxLiveCountry::Maldives:
             return std::string("Maldives");
-        case Mexico:
+        case XboxLiveCountry::Mexico:
             return std::string("Mexico");
-        case Monaco:
+        case XboxLiveCountry::Monaco:
             return std::string("Monaco");
-        case Mongolia:
+        case XboxLiveCountry::Mongolia:
             return std::string("Mongolia");
-        case Morocco:
+        case XboxLiveCountry::Morocco:
             return std::string("Morocco");
-        case Netherlands:
+        case XboxLiveCountry::Netherlands:
             return std::string("Netherlands");
-        case NewZealand:
+        case XboxLiveCountry::NewZealand:
             return std::string("New Zealand");
-        case Nicaragua:
+        case XboxLiveCountry::Nicaragua:
             return std::string("Nicaragua");
-        case Norway:
+        case XboxLiveCountry::Norway:
             return std::string("Norway");
-        case Oman:
+        case XboxLiveCountry::Oman:
             return std::string("Oman");
-        case Pakistan:
+        case XboxLiveCountry::Pakistan:
             return std::string("Pakistan");
-        case Panama:
+        case XboxLiveCountry::Panama:
             return std::string("Panama");
-        case Paraguay:
+        case XboxLiveCountry::Paraguay:
             return std::string("Paraguay");
-        case Peru:
+        case XboxLiveCountry::Peru:
             return std::string("Peru");
-        case Philippines:
+        case XboxLiveCountry::Philippines:
             return std::string("Philippines");
-        case Poland:
+        case XboxLiveCountry::Poland:
             return std::string("Poland");
-        case Portugal:
+        case XboxLiveCountry::Portugal:
             return std::string("Portugal");
-        case PuertoRico:
+        case XboxLiveCountry::PuertoRico:
             return std::string("Puerto Rico");
-        case Qatar:
+        case XboxLiveCountry::Qatar:
             return std::string("Qatar");
-        case Romania:
+        case XboxLiveCountry::Romania:
             return std::string("Romania");
-        case RussianFederation:
+        case XboxLiveCountry::RussianFederation:
             return std::string("Russian Federation");
-        case SaudiArabia:
+        case XboxLiveCountry::SaudiArabia:
             return std::string("SaudiArabia");
-        case Singapore:
+        case XboxLiveCountry::Singapore:
             return std::string("Singapore");
-        case Slovakia:
+        case XboxLiveCountry::Slovakia:
             return std::string("Slovakia");
-        case Slovenia:
+        case XboxLiveCountry::Slovenia:
             return std::string("Slovenia");
-        case SouthAfrica:
+        case XboxLiveCountry::SouthAfrica:
             return std::string("SouthAfrica");
-        case Spain:
+        case XboxLiveCountry::Spain:
             return std::string("Spain");
-        case Sweden:
+        case XboxLiveCountry::Sweden:
             return std::string("Sweden");
-        case Switzerland:
+        case XboxLiveCountry::Switzerland:
             return std::string("Switzerland");
-        case SyrianArabRepublic:
+        case XboxLiveCountry::SyrianArabRepublic:
             return std::string("Syrian Arab Republic");
-        case Taiwan:
+        case XboxLiveCountry::Taiwan:
             return std::string("Taiwan");
-        case Thailand:
+        case XboxLiveCountry::Thailand:
             return std::string("Thailand");
-        case TrinidadAndTobago:
+        case XboxLiveCountry::TrinidadAndTobago:
             return std::string("Trinidad And Tobago");
-        case Tunisia:
+        case XboxLiveCountry::Tunisia:
             return std::string("Tunisia");
-        case Turkey:
+        case XboxLiveCountry::Turkey:
             return std::string("Turkey");
-        case Ukraine:
+        case XboxLiveCountry::Ukraine:
             return std::string("Ukraine");
-        case UnitedArabEmirates:
+        case XboxLiveCountry::UnitedArabEmirates:
             return std::string("United Arab Emirates");
-        case UnitedKingdom:
+        case XboxLiveCountry::UnitedKingdom:
             return std::string("United Kingdom");
-        case UnitedStates:
+        case XboxLiveCountry::UnitedStates:
             return std::string("United States");
-        case UnknownCountry:
+        case XboxLiveCountry::Unknown:
             return std::string("Unknown");
-        case Uruguay:
+        case XboxLiveCountry::Uruguay:
             return std::string("Uruguay");
-        case Uzbekistan:
+        case XboxLiveCountry::Uzbekistan:
             return std::string("Uzbekistan");
-        case Venezuela:
+        case XboxLiveCountry::Venezuela:
             return std::string("Venezuela");
-        case Vietnam:
+        case XboxLiveCountry::Vietnam:
             return std::string("Vietnam");
-        case Yemen:
+        case XboxLiveCountry::Yemen:
             return std::string("Yemen");
-        case Zimbabwe:
+        case XboxLiveCountry::Zimbabwe:
             return std::string("Zimbabwe");
         default:
             throw XboxInternals::Error("Gpd: Error converting region ID to string, invalid region.\n");

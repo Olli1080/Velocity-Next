@@ -27,20 +27,20 @@ CertificateDialog::CertificateDialog(QStatusBar *statusBar, Certificate *cert, Q
     cmbxConsoleType->addItem("Devkit");
     cmbxConsoleType->addItem("Retail");
     ui->tableWidget->setCellWidget(3, 0, cmbxConsoleType);
-    cmbxConsoleType->setCurrentIndex(cert->ownerConsoleType - 1);
+    cmbxConsoleType->setCurrentIndex(XboxInternals::ToUnderlying(cert->ownerConsoleType) - 1);
 
     // set up the console type flags
     cmbxTestKit = new QComboBox(this);
     cmbxTestKit->addItem("No");
     cmbxTestKit->addItem("Yes");
     ui->tableWidget->setCellWidget(4, 0, cmbxTestKit);
-    cmbxTestKit->setCurrentIndex((cert->consoleTypeFlags & TestKit) >> 30);
+    cmbxTestKit->setCurrentIndex(XboxInternals::HasFlag(cert->consoleTypeFlags, ConsoleTypeFlags::TestKit) ? 1 : 0);
 
     cmbxRecoveryGenerated = new QComboBox(this);
     cmbxRecoveryGenerated->addItem("No");
     cmbxRecoveryGenerated->addItem("Yes");
     ui->tableWidget->setCellWidget(5, 0, cmbxRecoveryGenerated);
-    cmbxRecoveryGenerated->setCurrentIndex((cert->consoleTypeFlags & RecoveryGenerated) >> 31);
+    cmbxRecoveryGenerated->setCurrentIndex(XboxInternals::HasFlag(cert->consoleTypeFlags, ConsoleTypeFlags::RecoveryGenerated) ? 1 : 0);
 
     // set the date of generation
     ui->tableWidget->setItem(6, 0, new QTableWidgetItem(QString::fromStdString(cert->dateGeneration)));
@@ -109,8 +109,8 @@ void CertificateDialog::on_pushButton_clicked()
     cert->publicKeyCertificateSize = *certificateSize;
     QtHelpers::ParseHexStringBuffer(ui->tableWidget->item(1, 0)->text(), cert->ownerConsoleID, 5);
     cert->ownerConsolePartNumber = ui->tableWidget->item(2, 0)->text().toStdString();
-    cert->consoleTypeFlags = static_cast<ConsoleTypeFlags>((cmbxTestKit->currentIndex() << 30) |
-            (cmbxRecoveryGenerated->currentIndex() << 31));
+    cert->consoleTypeFlags = (cmbxTestKit->currentIndex() == 1 ? ConsoleTypeFlags::TestKit : ConsoleTypeFlags{}) |
+            (cmbxRecoveryGenerated->currentIndex() == 1 ? ConsoleTypeFlags::RecoveryGenerated : ConsoleTypeFlags{});
     cert->ownerConsoleType = static_cast<ConsoleType>(cmbxConsoleType->currentIndex() + 1);
     cert->dateGeneration = ui->tableWidget->item(6, 0)->text().toStdString();
     cert->publicExponent = *publicExponent;

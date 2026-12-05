@@ -112,7 +112,7 @@ std::vector<std::unique_ptr<FatxDrive>> FatxDeviceNotifier::loadDrivesThroughHel
         try
         {
             auto device = std::make_unique<HelperDeviceIO>(client, client->openDevice(path, true));
-            auto drive = std::make_unique<FatxDrive>(std::move(device), FatxHarddrive);
+            auto drive = std::make_unique<FatxDrive>(std::move(device), FatxDriveType::HardDrive);
 
             if (!drive->GetPartitions().empty())
                 drives.push_back(std::move(drive));

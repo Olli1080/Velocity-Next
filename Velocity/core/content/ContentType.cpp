@@ -46,10 +46,10 @@ ContentType FromMagic(u32 magic, FileSystem fileSystem)
 {
     switch (magic)
     {
-        case CON:
-        case LIVE:
-        case PIRS:
-            return fileSystem == FileSystemSVOD ? ContentType::Svod : ContentType::Stfs;
+        case XboxInternals::ToUnderlying(Magic::CON):
+        case XboxInternals::ToUnderlying(Magic::LIVE):
+        case XboxInternals::ToUnderlying(Magic::PIRS):
+            return fileSystem == FileSystem::SVOD ? ContentType::Svod : ContentType::Stfs;
         case 0x58444246:    // XDBF
             return ContentType::Xdbf;
         case 0x53545242:    // STRB

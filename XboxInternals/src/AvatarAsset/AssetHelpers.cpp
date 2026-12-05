@@ -5,137 +5,137 @@ std::string AssetHelpers::AssetSubcategoryToString(AssetSubcategory category)
 {
     switch (category)
     {
-        case CarryableCarryable:
+        case AssetSubcategory::CarryableCarryable:
             return std::string("Carryable, Carryable");
-        case CostumeCasualSuit:
+        case AssetSubcategory::CostumeCasualSuit:
             return std::string("Costume, Casual Suit");
-        case CostumeCostume:
+        case AssetSubcategory::CostumeCostume:
             return std::string("Costume, Costume");
-        case CostumeFormalSuit:
+        case AssetSubcategory::CostumeFormalSuit:
             return std::string("Costume, Formal Suit");
-        case CostumeLast:
+        case AssetSubcategory::CostumeLast:
             return std::string("Costume, Last");
-        case CostumeLongDress:
+        case AssetSubcategory::CostumeLongDress:
             return std::string("Costume, Long Dress");
-        case CostumeShortDress:
+        case AssetSubcategory::CostumeShortDress:
             return std::string("Costume, Short Dress");
-        case EarringsDanglers:
+        case AssetSubcategory::EarringsDanglers:
             return std::string("Earrings, Danglers");
-        case EarringsLargehoops:
+        case AssetSubcategory::EarringsLargehoops:
             return std::string("Earrings, Largehoops");
-        case EarringsSingleDangler:
+        case AssetSubcategory::EarringsSingleDangler:
             return std::string("Earrings, Single Dangler");
-        case EarringsSingleLargeHoop:
+        case AssetSubcategory::EarringsSingleLargeHoop:
             return std::string("Earrings, Single Large Hoop");
-        case EarringsSingleSmallHoop:
+        case AssetSubcategory::EarringsSingleSmallHoop:
             return std::string("Earrings, Single Small Hoop");
-        case EarringsSingleStud:
+        case AssetSubcategory::EarringsSingleStud:
             return std::string("Earrings, Single Stud");
-        case EarringsSmallHoops:
+        case AssetSubcategory::EarringsSmallHoops:
             return std::string("Earrings, Small Hoops");
-        case EarringsStuds:
+        case AssetSubcategory::EarringsStuds:
             return std::string("Earrings, Studs");
-        case GlassesCostume:
+        case AssetSubcategory::GlassesCostume:
             return std::string("Glasses, Costume");
-        case GlassesGlasses:
+        case AssetSubcategory::GlassesGlasses:
             return std::string("Glasses, Glasses");
-        case GlassesSunglasses:
+        case AssetSubcategory::GlassesSunglasses:
             return std::string("Glasses, Sunglasses");
-        case GlovesFingerless:
+        case AssetSubcategory::GlovesFingerless:
             return std::string("Gloves, Fingerless");
-        case GlovesFullFingered:
+        case AssetSubcategory::GlovesFullFingered:
             return std::string("Gloves, Full Fingered");
-        case HatBaseballCap:
+        case AssetSubcategory::HatBaseballCap:
             return std::string("Hat, Baseball Cap");
-        case HatBeanie:
+        case AssetSubcategory::HatBeanie:
             return std::string("Hat, Beanie");
-        case HatBearskin:
+        case AssetSubcategory::HatBearskin:
             return std::string("Hat, Bearskin");
-        case HatBrimmed:
+        case AssetSubcategory::HatBrimmed:
             return std::string("Hat, Brimmed");
-        case HatCostume:
+        case AssetSubcategory::HatCostume:
             return std::string("Hat, Costume");
-        case HatFez:
+        case AssetSubcategory::HatFez:
             return std::string("Hat, Fez");
-        case HatFlatCap:
+        case AssetSubcategory::HatFlatCap:
             return std::string("Hat, Flat Cap");
-        case HatHeadwrap:
+        case AssetSubcategory::HatHeadwrap:
             return std::string("Hat, Headwrap");
-        case HatHelmet:
+        case AssetSubcategory::HatHelmet:
             return std::string("Hat, Helmet");
-        case HatPeakCap:
+        case AssetSubcategory::HatPeakCap:
             return std::string("Hat, Peak Cap");
-        case RingLast:
+        case AssetSubcategory::RingLast:
             return std::string("Ring, Last");
-        case RingLeft:
+        case AssetSubcategory::RingLeft:
             return std::string("Ring, Left");
-        case RingRight:
+        case AssetSubcategory::RingRight:
             return std::string("Ring, Right");
-        case ShirtCoat:
+        case AssetSubcategory::ShirtCoat:
             return std::string("Shirt, Coat");
-        case ShirtHoodie:
+        case AssetSubcategory::ShirtHoodie:
             return std::string("Shirt, Hoodie");
-        case ShirtJacket:
+        case AssetSubcategory::ShirtJacket:
             return std::string("Shirt, Jacket");
-        case ShirtLongSleeveShirt:
+        case AssetSubcategory::ShirtLongSleeveShirt:
             return std::string("Shirt, Long Sleeve Shirt");
-        case ShirtLongSleeveTee:
+        case AssetSubcategory::ShirtLongSleeveTee:
             return std::string("Shirt, Long Sleeve Tee");
-        case ShirtPolo:
+        case AssetSubcategory::ShirtPolo:
             return std::string("Shirt, Polo");
-        case ShirtShortSleeveShirt:
+        case AssetSubcategory::ShirtShortSleeveShirt:
             return std::string("Shirt, Short Sleeve Shirt");
-        case ShirtSportsTee:
+        case AssetSubcategory::ShirtSportsTee:
             return std::string("Shirt, Sports Tee");
-        case ShirtSweater:
+        case AssetSubcategory::ShirtSweater:
             return std::string("Shirt, Sweater");
-        case ShirtTee:
+        case AssetSubcategory::ShirtTee:
             return std::string("Shirt, Tee");
-        case ShirtVest:
+        case AssetSubcategory::ShirtVest:
             return std::string("Shirt, Vest");
-        case ShoesCostume:
+        case AssetSubcategory::ShoesCostume:
             return std::string("Shoes, Costume");
-        case ShoesFormal:
+        case AssetSubcategory::ShoesFormal:
             return std::string("Shoes, Formal");
-        case ShoesHeels:
+        case AssetSubcategory::ShoesHeels:
             return std::string("Shoes, Heels");
-        case ShoesHighBoots:
+        case AssetSubcategory::ShoesHighBoots:
             return std::string("Shoes, High Boots");
-        case ShoesPumps:
+        case AssetSubcategory::ShoesPumps:
             return std::string("Shoes, Pumps");
-        case ShoesSandals:
+        case AssetSubcategory::ShoesSandals:
             return std::string("Shoes, Sandals");
-        case ShoesShortBoots:
+        case AssetSubcategory::ShoesShortBoots:
             return std::string("Shoes, Short Boots");
-        case ShoesTrainers:
+        case AssetSubcategory::ShoesTrainers:
             return std::string("Shoes, Trainers");
-        case TrousersCargo:
+        case AssetSubcategory::TrousersCargo:
             return std::string("Trousers, Cargo");
-        case TrousersHotpants:
+        case AssetSubcategory::TrousersHotpants:
             return std::string("Trousers, Hotpants");
-        case TrousersJeans:
+        case AssetSubcategory::TrousersJeans:
             return std::string("Trousers, Jeans");
-        case TrousersKilt:
+        case AssetSubcategory::TrousersKilt:
             return std::string("Trousers, Kilt");
-        case TrousersLeggings:
+        case AssetSubcategory::TrousersLeggings:
             return std::string("Trousers, Leggings");
-        case TrousersLongShorts:
+        case AssetSubcategory::TrousersLongShorts:
             return std::string("Trousers, Long Shorts");
-        case TrousersLongSkirt:
+        case AssetSubcategory::TrousersLongSkirt:
             return std::string("Trousers, Long Skirt");
-        case TrousersShorts:
+        case AssetSubcategory::TrousersShorts:
             return std::string("Trousers, Shorts");
-        case TrousersShortSkirt:
+        case AssetSubcategory::TrousersShortSkirt:
             return std::string("Trousers, Short Skirt");
-        case TrousersTrousers:
+        case AssetSubcategory::TrousersTrousers:
             return std::string("Trousers, Trousers");
-        case WristwearBands:
+        case AssetSubcategory::WristwearBands:
             return std::string("Wristwear, Bands");
-        case WristwearBracelet:
+        case AssetSubcategory::WristwearBracelet:
             return std::string("Wristwear, Bracelet");
-        case WristwearSweatbands:
+        case AssetSubcategory::WristwearSweatbands:
             return std::string("Wristwear, Sweatbands");
-        case WristwearWatch:
+        case AssetSubcategory::WristwearWatch:
             return std::string("Wristwear, Watch");
         default:
             throw XboxInternals::Error("Asset: Error converting 'AssetSubcategory' to string, invalid value.\n");
@@ -146,11 +146,11 @@ std::string AssetHelpers::AssetGenderToString(AssetGender gender)
 {
     switch (gender)
     {
-        case Male:
+        case AssetGender::Male:
             return std::string("Male");
-        case Female:
+        case AssetGender::Female:
             return std::string("Female");
-        case Both:
+        case AssetGender::Both:
             return std::string("Both");
         default:
             throw XboxInternals::Error("Asset: Error converting 'AssetGender' to string, invalid value.");
@@ -161,9 +161,9 @@ std::string AssetHelpers::SkeletonVersionToString(SkeletonVersion version)
 {
     switch (version)
     {
-        case Nxe:
+        case SkeletonVersion::Nxe:
             return std::string("Nxe");
-        case Natal:
+        case SkeletonVersion::Natal:
             return std::string("Natal");
         default:
             throw XboxInternals::Error("Asset: Invalid 'Skeleton Version' value.\n");
@@ -174,25 +174,25 @@ std::string AssetHelpers::BlockIDToString(STRRBBlockId id)
 {
     switch (id)
     {
-        case STRBAnimation:
+        case STRRBBlockId::Animation:
             return std::string("Animation");
-        case STRBAssetMetadata:
+        case STRRBBlockId::AssetMetadata:
             return std::string("Asset Metadata");
-        case STRBAssetMetadataVersioned:
+        case STRRBBlockId::AssetMetadataVersioned:
             return std::string("Asset Metadata Versioned");
-        case STRBCustomColorTable:
+        case STRRBBlockId::CustomColorTable:
             return std::string("Custom Color Table");
-        case STRBEof:
+        case STRRBBlockId::Eof:
             return std::string("Eof");
-        case STRBInvalid:
+        case STRRBBlockId::Invalid:
             return std::string("Invalid");
-        case STRBModel:
+        case STRRBBlockId::Model:
             return std::string("Model");
-        case STRBShapeOverrides:
+        case STRRBBlockId::ShapeOverrides:
             return std::string("Shape Overrides");
-        case STRBSkeleton:
+        case STRRBBlockId::Skeleton:
             return std::string("Skeleton");
-        case STRBTexture:
+        case STRRBBlockId::Texture:
             return std::string("Texture");
         default:
             throw XboxInternals::Error("STRB: Invalid 'STRBBlockId' value.\n");
@@ -203,15 +203,15 @@ std::string AssetHelpers::BinaryAssetTypeToString(BinaryAssetType type)
 {
     switch (type)
     {
-        case Component:
+        case BinaryAssetType::Component:
             return std::string("Component");
-        case Texture:
+        case BinaryAssetType::Texture:
             return std::string("Texture");
-        case ShapeOverride:
+        case BinaryAssetType::ShapeOverride:
             return std::string("ShapeOverride");
-        case Animation:
+        case BinaryAssetType::Animation:
             return std::string("Animation");
-        case ShapeOverridePost:
+        case BinaryAssetType::ShapeOverridePost:
             return std::string("ShapeOverridePost");
         default:
             throw XboxInternals::Error("Asset: Invalid 'BinaryAssetType' value.\n");

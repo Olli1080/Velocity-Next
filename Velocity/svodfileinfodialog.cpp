@@ -26,13 +26,13 @@ SvodFileInfoDialog::SvodFileInfoDialog(SVOD *svod, GdfxFileEntry *entry, QString
     ui->lblTypeOfFile->setText(getFileType(QString::fromStdString(entry->name)));
 
     // load flags
-    ui->chArchive->setChecked(entry->attributes & GdfxArchive);
-    ui->chDevice->setChecked(entry->attributes & GdfxDevice);
-    ui->chDirectory->setChecked(entry->attributes & GdfxDirectory);
-    ui->chHidden->setChecked(entry->attributes & GdfxHidden);
-    ui->chNormal->setChecked(entry->attributes & GdfxNormal);
-    ui->chReadOnly->setChecked(entry->attributes & GdfxReadOnly);
-    ui->chSystem->setChecked(entry->attributes & GdfxSystem);
+    ui->chArchive->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Archive));
+    ui->chDevice->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Device));
+    ui->chDirectory->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Directory));
+    ui->chHidden->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Hidden));
+    ui->chNormal->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Normal));
+    ui->chReadOnly->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::ReadOnly));
+    ui->chSystem->setChecked(XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::System));
 
     setWindowTitle(QString::fromStdString(entry->name) + " Properties");
 }
@@ -97,14 +97,15 @@ void SvodFileInfoDialog::on_pushButton_3_clicked()
 {
     entry->name = ui->txtName->text().toStdString();
     // bit 3 has no check box and is cleared, as before
-    entry->attributes = static_cast<u8>(
-            (ui->chReadOnly->isChecked() ? 0x01 : 0) |
-            (ui->chHidden->isChecked() ? 0x02 : 0) |
-            (ui->chSystem->isChecked() ? 0x04 : 0) |
-            (ui->chDirectory->isChecked() ? 0x10 : 0) |
-            (ui->chArchive->isChecked() ? 0x20 : 0) |
-            (ui->chDevice->isChecked() ? 0x40 : 0) |
-            (ui->chNormal->isChecked() ? 0x80 : 0));
+    using Attribute = GdfxDirentAttributes;
+    const auto attribute = [](bool on, Attribute flag) { return on ? flag : Attribute{}; };
+    entry->attributes = attribute(ui->chReadOnly->isChecked(), Attribute::ReadOnly) |
+            attribute(ui->chHidden->isChecked(), Attribute::Hidden) |
+            attribute(ui->chSystem->isChecked(), Attribute::System) |
+            attribute(ui->chDirectory->isChecked(), Attribute::Directory) |
+            attribute(ui->chArchive->isChecked(), Attribute::Archive) |
+            attribute(ui->chDevice->isChecked(), Attribute::Device) |
+            attribute(ui->chNormal->isChecked(), Attribute::Normal);
 
     try
     {

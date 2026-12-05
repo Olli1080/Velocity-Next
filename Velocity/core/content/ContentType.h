@@ -34,7 +34,7 @@ enum class ContentType
 
 // magic is the first four bytes of the file, read big-endian. fileSystem
 // tells STFS and SVOD packages apart; they share the header magic.
-ContentType Detect(u32 magic, const QString &fileName, FileSystem fileSystem = FileSystemSTFS);
+ContentType Detect(u32 magic, const QString &fileName, FileSystem fileSystem = FileSystem::STFS);
 
 bool IsVideoFileName(const QString &fileName);
 

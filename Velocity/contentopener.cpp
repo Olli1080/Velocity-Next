@@ -170,7 +170,7 @@ void ShowStatus(const Context &context, const QString &message)
 
 void OpenPackage(Type type, Source &source, const Context &context)
 {
-    const u32 flags = type == Type::Pec ? StfsPackagePEC : 0;
+    const StfsPackageFlags flags = type == Type::Pec ? StfsPackageFlags::PEC : StfsPackageFlags{};
 
     if (!source.localPath.isEmpty())
     {
@@ -196,7 +196,7 @@ void OpenPackage(Type type, Source &source, const Context &context)
     if (source.openInPlace)
     {
         auto package = std::make_unique<StfsPackage>(source.openIO().release(),
-                flags | StfsPackageDeleteIO);
+                flags | StfsPackageFlags::DeleteIO);
         Present(new PackageViewer(context.statusBar, package.release(), context.gpdActions,
                 context.gameActions, context.parent), context);
         return;

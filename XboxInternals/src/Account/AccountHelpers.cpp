@@ -13,13 +13,13 @@ std::string AccountHelpers::SubscriptionTierToString(SubscriptionTier tier)
 {
     switch (tier)
     {
-        case NoSubscription:
+        case SubscriptionTier::None:
             return std::string("No Subscription");
-        case Silver:
+        case SubscriptionTier::Silver:
             return std::string("Silver");
-        case Gold:
+        case SubscriptionTier::Gold:
             return std::string("Gold");
-        case FamilyGold:
+        case SubscriptionTier::FamilyGold:
             return std::string("Family Gold");
         default:
             throw XboxInternals::Error("Account: Invalid 'Subscription Tier' value.\n");
@@ -30,11 +30,11 @@ std::string AccountHelpers::XboxLiveServiceProviderToString(XboxLiveServiceProvi
 {
     switch (provider)
     {
-        case LiveDisabled:
+        case XboxLiveServiceProvider::Disabled:
             return std::string("Live Disabled");
-        case ProductionNet:
+        case XboxLiveServiceProvider::ProductionNet:
             return std::string("ProductionNet");
-        case PartnerNet:
+        case XboxLiveServiceProvider::PartnerNet:
             return std::string("PartnerNet");
         default:
             // a four-character code, stored big-endian
@@ -49,33 +49,33 @@ std::string AccountHelpers::ConsoleLanguageToString(ConsoleLanguage language)
 {
     switch (language)
     {
-        case NoLanguage:
+        case ConsoleLanguage::None:
             return std::string("No Language");
-        case English:
+        case ConsoleLanguage::English:
             return std::string("English");
-        case Japanese:
+        case ConsoleLanguage::Japanese:
             return std::string("Japanese");
-        case German:
+        case ConsoleLanguage::German:
             return std::string("German");
-        case French:
+        case ConsoleLanguage::French:
             return std::string("French");
-        case Spanish:
+        case ConsoleLanguage::Spanish:
             return std::string("Spanish");
-        case Italian:
+        case ConsoleLanguage::Italian:
             return std::string("Italian");
-        case Korean:
+        case ConsoleLanguage::Korean:
             return std::string("Korean");
-        case TChinese:
+        case ConsoleLanguage::TChinese:
             return std::string("TChinese");
-        case Portuguese:
+        case ConsoleLanguage::Portuguese:
             return std::string("Portuguese");
-        case SChinese:
+        case ConsoleLanguage::SChinese:
             return std::string("SChinese");
-        case Polish:
+        case ConsoleLanguage::Polish:
             return std::string("Polish");
-        case Russian:
+        case ConsoleLanguage::Russian:
             return std::string("Russian");
-        case Norwegian:
+        case ConsoleLanguage::Norwegian:
             return std::string("Norwegian");
         default:
             return std::string("Unknown Language");

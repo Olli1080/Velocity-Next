@@ -135,7 +135,7 @@ TEST(PackagePresenter, ShowsTheHeaderAndTree)
 TEST(PackagePresenter, LivePackagesAreRehashedOnlyIfConfirmed)
 {
     PackageContents contents = Contents();
-    contents.magic = LIVE;
+    contents.magic = Magic::LIVE;
     Fixture f(contents);
     EXPECT_EQ(f.view.header.magic, "0x4C495645 (LIVE)");
     EXPECT_FALSE(f.view.header.idsEditable);
@@ -158,7 +158,7 @@ TEST(PackagePresenter, LivePackagesAreRehashedOnlyIfConfirmed)
 
     // still a LIVE package with its files
     f.test.reopen();
-    EXPECT_EQ(f.test.package().metaData->magic, LIVE);
+    EXPECT_EQ(f.test.package().metaData->magic, Magic::LIVE);
     EXPECT_TRUE(f.test.package().FileExists("Saves\\save.dat"));
 }
 
@@ -179,7 +179,7 @@ TEST(PackagePresenter, ConPackagesNeedAKeyVault)
 
     // none chosen
     EXPECT_FALSE(f.presenter.rehash("E000000000000000", QString(38, '0') + "CC"));
-    EXPECT_EQ(f.view.keyVaultAskedFor, QList<ConsoleType>({Retail}));
+    EXPECT_EQ(f.view.keyVaultAskedFor, QList<ConsoleType>({ConsoleType::Retail}));
     ASSERT_EQ(f.prompt.warnings.size(), 1);
     EXPECT_TRUE(f.prompt.warnings[0].startsWith("No KeyVault: "));
     EXPECT_EQ(f.prompt.statuses, QStringList({"Rehashed, not resigned"}));

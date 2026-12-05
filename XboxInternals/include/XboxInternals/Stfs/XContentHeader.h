@@ -1,5 +1,6 @@
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
 
@@ -15,30 +16,33 @@
 
 #include <XboxInternals/Export.h>
 
-enum XContentFlags
+enum class XContentFlags : u32
 {
-    MetadataIsPEC = 1,
-    MetadataSkipRead = 2,
-    MetadataDontFreeThumbnails = 4
+    IsPEC = 1,
+    SkipRead = 2,
+    DontFreeThumbnails = 4
 };
 
-enum OnlineContentResumeState
+template <>
+struct EnableFlags<XContentFlags> : std::true_type {};
+
+enum class OnlineContentResumeState : u32
 {
-    ResumeStateUnknown = 0,
+    Unknown = 0,
     FileHeadersNotReady = 0x46494C48,
     NewFolder = 0x666F6C64,
-    NewFolderResum_Attempt1 = 0x666F6C31,
+    NewFolderResumeAttempt1 = 0x666F6C31,
     NewFolderResumeAttempt2 = 0x666F6C32,
     NewFolderResumeAttemptUnknown = 0x666F6C3F,
     NewFolderResumeAttemptSpecific = 0x666F6C40
 };
 
-enum FileSystem
+enum class FileSystem
 {
-    FileSystemSTFS = 0,
-    FileSystemSVOD,
-    FileSystemFATX,
-    FileSystemUnknown
+    STFS = 0,
+    SVOD,
+    FATX,
+    Unknown
 };
 
 template <>
@@ -46,7 +50,7 @@ struct EnumTraits<FileSystem>
 {
     static FileSystem FromRaw(u64 raw)
     {
-        return raw <= FileSystemFATX ? static_cast<FileSystem>(raw) : FileSystemUnknown;
+        return RawInRange(raw, FileSystem::STFS, FileSystem::FATX) ? static_cast<FileSystem>(raw) : FileSystem::Unknown;
     }
 };
 
@@ -55,18 +59,9 @@ struct EnumTraits<OnlineContentResumeState>
 {
     static OnlineContentResumeState FromRaw(u64 raw)
     {
-        switch (raw)
-        {
-            case FileHeadersNotReady:
-            case NewFolder:
-            case NewFolderResum_Attempt1:
-            case NewFolderResumeAttempt2:
-            case NewFolderResumeAttemptUnknown:
-            case NewFolderResumeAttemptSpecific:
-                return static_cast<OnlineContentResumeState>(raw);
-            default:
-                return ResumeStateUnknown;
-        }
+        return RawOneOf(raw,
+                { OnlineContentResumeState::FileHeadersNotReady, OnlineContentResumeState::NewFolder, OnlineContentResumeState::NewFolderResumeAttempt1, OnlineContentResumeState::NewFolderResumeAttempt2, OnlineContentResumeState::NewFolderResumeAttemptUnknown, OnlineContentResumeState::NewFolderResumeAttemptSpecific },
+                OnlineContentResumeState::Unknown);
     }
 };
 
@@ -74,7 +69,7 @@ class XBOXINTERNALS_EXPORT XContentHeader
 {
 public:
     // Description: read in all of the metadata for the package
-    XContentHeader(BaseIO *io, u32 flags = 0);
+    XContentHeader(BaseIO *io, XContentFlags flags = {});
 
     // Byte shift applied to the legacy keyvault offsets for a decrypted
     // keyvault of the given size (0x4000 -> 0x10, 0x3FF0 -> 0). Throws for
@@ -110,7 +105,7 @@ public:
 
     // Every field starts out zero: a package that is being created
     // (MetadataSkipRead) writes them before anything reads them.
-    Magic magic = Unknown;
+    Magic magic = Magic::Unknown;
 
     // only console signed
     Certificate certificate{};
@@ -187,7 +182,7 @@ public:
 
 private:
     BaseIO *io;
-    u32 flags;
+    XContentFlags flags;
 
     void readMetadata();
 };

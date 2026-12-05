@@ -17,7 +17,7 @@ struct StfsFileEntry
     u32 entryIndex = 0;
     std::string name;
     u8 nameLen = 0;
-    u8 flags = 0;
+    FileEntryFlags flags{};
     u32 blocksForFile = 0;
     u32 startingBlockNum = 0;
     u16 pathIndicator = 0;
@@ -59,10 +59,10 @@ public:
         using IXContentHeader::metaData;
 
     // Description: initialize a stfs package from an already opened io
-    StfsPackage(BaseIO *io, u32 flags = 0);
+    StfsPackage(BaseIO *io, StfsPackageFlags flags = {});
 
     // Description: initialize a stfs package
-    StfsPackage(std::string packgePath, u32 flags = 0);
+    StfsPackage(std::string packgePath, StfsPackageFlags flags = {});
 
     // Description: get the file listing of the package, forceUpdate reads from the package regardless
     StfsFileListing GetFileListing(bool forceUpdate = false);
@@ -192,7 +192,7 @@ private:
     HashTable cached;
     u32 tablesPerLevel[3];
 
-    u32 flags;
+    StfsPackageFlags flags;
 
     // Description: read the file listing from the file
     void ReadFileListing();

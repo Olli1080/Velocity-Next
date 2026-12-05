@@ -1,5 +1,6 @@
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
 #include <XboxInternals/FileTime.h>
@@ -11,7 +12,7 @@
 #include <XboxInternals/Export.h>
 
 // Description: different types of entries in an Xdbf file
-enum EntryType
+enum class EntryType : u16
 {
     Undefined,
     Achievement,
@@ -20,7 +21,7 @@ enum EntryType
     Title,
     String,
     AvatarAward,
-    EntryTypeUnknown = 0xFF
+    Unknown = 0xFF
 };
 
 struct XdbfHeader
@@ -79,7 +80,7 @@ struct XdbfEntryGroup
 
 // The values are the type byte stored in a setting entry, so they must stay
 // 0 to 7; the sentinel goes last, or it would shift them.
-enum SettingEntryType
+enum class SettingEntryType : u8
 {
     Context = 0,
     Int32,
@@ -89,7 +90,7 @@ enum SettingEntryType
     Float,
     Binary,
     TimeStamp,
-    SettingEntryTypeUnknown = 0xFF
+    Unknown = 0xFF
 };
 
 template <>
@@ -97,7 +98,7 @@ struct EnumTraits<EntryType>
 {
     static EntryType FromRaw(u64 raw)
     {
-        return raw <= AvatarAward ? static_cast<EntryType>(raw) : EntryTypeUnknown;
+        return RawInRange(raw, EntryType::Undefined, EntryType::AvatarAward) ? static_cast<EntryType>(raw) : EntryType::Unknown;
     }
 };
 
@@ -106,13 +107,13 @@ struct EnumTraits<SettingEntryType>
 {
     static SettingEntryType FromRaw(u64 raw)
     {
-        return raw <= TimeStamp ? static_cast<SettingEntryType>(raw) : SettingEntryTypeUnknown;
+        return RawInRange(raw, SettingEntryType::Context, SettingEntryType::TimeStamp) ? static_cast<SettingEntryType>(raw) : SettingEntryType::Unknown;
     }
 };
 
 struct SettingEntry
 {
-    SettingEntryType type = Context;
+    SettingEntryType type = SettingEntryType::Context;
     XdbfEntry entry{};
     unsigned int int32 = 0;
     i64 int64 = 0;
@@ -140,7 +141,7 @@ struct ImageEntry
     u32 initialLength = 0;
 };
 
-enum AchievementFlags
+enum class AchievementFlags : u32
 {
     Completion = 1,             //The player has completed a game.
     Leveling = 2,               //The player has increased their level.
@@ -151,8 +152,12 @@ enum AchievementFlags
     Other = 7,                  //Other achievement type.
     Secret = 8,                 //Achievment details not shown before unlocked.
     UnlockedOnline = 0x10000,   //Indicates the achievement was achieved online.
-    Unlocked = 0x20000          //Indicates the achievement was achieved.
+    Unlocked = 0x20000,         //Indicates the achievement was achieved.
+    UnlockedMarker = 0x100000   //The dashboard sets this alongside Unlocked.
 };
+
+template <>
+struct EnableFlags<AchievementFlags> : std::true_type {};
 
 struct AchievementEntry
 {
@@ -163,20 +168,23 @@ struct AchievementEntry
     u32 achievementID;
     u32 imageID;
     u32 gamerscore;
-    u32 flags;
+    AchievementFlags flags{};
     std::optional<FileTimePoint> unlockTime;     // none: locked or unlocked offline
     std::wstring name;
     std::wstring lockedDescription;
     std::wstring unlockedDescription;
 };
 
-enum TitleEntryFlags
+enum class TitleEntryFlags : u32
 {
     SyncAchievement = 1,
     DownloadAchievementImage = 2,
     DownloadAvatarAward = 0x10,
     SyncAvatarAward = 0x20
 };
+
+template <>
+struct EnableFlags<TitleEntryFlags> : std::true_type {};
 
 struct TitleEntry
 {
@@ -195,12 +203,12 @@ struct TitleEntry
     u8 maleAvatarAwardCount;
     u8 femaleAvatarAwardsEarned;
     u8 femaleAvatarAwardCount;
-    u32 flags;
+    TitleEntryFlags flags{};
     std::optional<FileTimePoint> lastPlayed;     // none: never played
     std::wstring gameName;
 };
 
-enum XboxLiveCountry
+enum class XboxLiveCountry : u8
 {
     Albania = 2,
     Algeria = 0x1b,
@@ -304,7 +312,7 @@ enum XboxLiveCountry
     UnitedArabEmirates = 1,
     UnitedKingdom = 0x23,
     UnitedStates = 0x67,
-    UnknownCountry = 0,
+    Unknown = 0,
     Uruguay = 0x68,
     Uzbekistan = 0x69,
     Venezuela = 0x6a,
@@ -313,105 +321,107 @@ enum XboxLiveCountry
     Zimbabwe = 110
 };
 
-enum GeneralDifficulty
+enum class GeneralDifficulty : u32
 {
     Medium = 0,
     Easy,
     Hard
 };
 
-enum SettingIDs
+// The ids of the setting and image entries the dashboard knows; they are
+// compared with XdbfEntry::id, so they are plain ids rather than an enum.
+namespace SettingIDs
 {
-    WebConnectionSpeed = 0x1004200b,
-    WebEmailFormat = 0x10042000,
-    WebFavoriteGame = 0x10042004,
-    WebFavoriteGame1 = 0x10042005,
-    WebFavoriteGame2 = 0x10042006,
-    WebFavoriteGame3 = 0x10042007,
-    WebFavoriteGame4 = 0x10042008,
-    WebFavoriteGame5 = 0x10042009,
-    WebFavoriteGenre = 0x10042003,
-    WebFlags = 0x10042001,
-    WebFlash = 0x1004200c,
-    WebPlatformsOwned = 0x1004200a,
-    WebSpam = 0x10042002,
-    WebVideoPreference = 0x1004200d,
-    CruxBgLargePublic = 0x406403fe,
-    CruxBgSmallPublic = 0x406403fd,
-    CruxBio = 0x43e803fa,
-    CruxBkgdImage = 0x100403f3,
-    CruxLastChangeTime = 0x700803f4,
-    CruxMediaMotto = 0x410003f6,
-    CruxMediaPicture = 0x406403e8,
-    CruxMediaStyle1 = 0x100403ea,
-    CruxMediaStyle2 = 0x100403eb,
-    CruxMediaStyle3 = 0x100403ec,
-    CruxOfflineId = 0x603403f2,
-    CruxTopAlbum1 = 0x100403ed,
-    CruxTopAlbum2 = 0x100403ee,
-    CruxTopAlbum3 = 0x100403ef,
-    CruxTopAlbum4 = 0x100403f0,
-    CruxTopAlbum5 = 0x100403f1,
-    CruxTopMediaid1 = 0x601003f7,
-    CruxTopMediaid2 = 0x601003f8,
-    CruxTopMediaid3 = 0x601003f9,
-    CruxTopMusic = 0x60a803f5,
-    FriendsappShowBuddies = 0x1004003e,
-    GamerActionAutoAim = 0x10040022,
-    GamerActionAutoCenter = 0x10040023,
-    GamerActionMovementControl = 0x10040024,
-    GamerControlSensitivity = 0x10040018,
-    GamerDifficulty = 0x10040015,
-    GamerPreferredColorFirst = 0x1004001d,
-    GamerPreferredColorSecond = 0x1004001e,
-    GamerPresenceUserState = 0x10040007,
-    GamerRaceAcceleratorControl = 0x10040029,
-    GamerRaceBrakeControl = 0x10040028,
-    GamerRaceCameraLocation = 0x10040027,
-    GamerRaceTransmission = 0x10040026,
-    GamerTier = 0x1004003a,
-    GamerType = 0x10040001,
-    GamerYaxisInversion = 0x10040002,
-    GamercardAchievementsEarned = 0x10040013,
-    GamercardAvatarInfo1 = 0x63e80044,
-    GamercardAvatarInfo2 = 0x63e80045,
-    GamercardCred = 0x10040006,
-    GamercardHasVision = 0x10040008,
-    GamercardMotto = 0x402c0011,
-    GamercardPartyInfo = 0x60800046,
-    GamercardPersonalPicture = 0x40640010,
-    GamercardPictureKey = 0x4064000f,
-    GamercardRegion = 0x10040005,
-    GamercardRep = 0x5004000b,
-    GamercardServiceTypeFlags = 0x1004003f,
-    GamercardTitleAchievementsEarned = 0x10040039,
-    GamercardTitleCredEarned = 0x10040038,
-    GamercardTitlesPlayed = 0x10040012,
-    GamercardUserBio = 0x43e80043,
-    GamercardUserLocation = 0x40520041,
-    GamercardUserName = 0x41040040,
-    GamercardUserUrl = 0x41900042,
-    GamercardZone = 0x10040004,
-    MessengerAutoSignin = 0x1004003c,
-    MessengerSignupState = 0x1004003b,
-    OptionControllerVibration = 0x10040003,
-    OptionVoiceMuted = 0x1004000c,
-    OptionVoiceThruSpeakers = 0x1004000d,
-    OptionVoiceVolume = 0x1004000e,
-    Permissions = 0x10040000,
-    SaveWindowsLivePassword = 0x1004003d,
-    TitleSpecific1 = 0x63e83fff,
-    TitleSpecific2 = 0x63e83ffe,
-    TitleSpecific3 = 0x63e83ffd,
-    LastOnLIVE = 0x7008004F,
-    YearsOnLive = 0x10040047,
-    TitleInformation = 0x8000,
-    AvatarImage = 0x8007
-};
+    inline constexpr u64 WebConnectionSpeed = 0x1004200b;
+    inline constexpr u64 WebEmailFormat = 0x10042000;
+    inline constexpr u64 WebFavoriteGame = 0x10042004;
+    inline constexpr u64 WebFavoriteGame1 = 0x10042005;
+    inline constexpr u64 WebFavoriteGame2 = 0x10042006;
+    inline constexpr u64 WebFavoriteGame3 = 0x10042007;
+    inline constexpr u64 WebFavoriteGame4 = 0x10042008;
+    inline constexpr u64 WebFavoriteGame5 = 0x10042009;
+    inline constexpr u64 WebFavoriteGenre = 0x10042003;
+    inline constexpr u64 WebFlags = 0x10042001;
+    inline constexpr u64 WebFlash = 0x1004200c;
+    inline constexpr u64 WebPlatformsOwned = 0x1004200a;
+    inline constexpr u64 WebSpam = 0x10042002;
+    inline constexpr u64 WebVideoPreference = 0x1004200d;
+    inline constexpr u64 CruxBgLargePublic = 0x406403fe;
+    inline constexpr u64 CruxBgSmallPublic = 0x406403fd;
+    inline constexpr u64 CruxBio = 0x43e803fa;
+    inline constexpr u64 CruxBkgdImage = 0x100403f3;
+    inline constexpr u64 CruxLastChangeTime = 0x700803f4;
+    inline constexpr u64 CruxMediaMotto = 0x410003f6;
+    inline constexpr u64 CruxMediaPicture = 0x406403e8;
+    inline constexpr u64 CruxMediaStyle1 = 0x100403ea;
+    inline constexpr u64 CruxMediaStyle2 = 0x100403eb;
+    inline constexpr u64 CruxMediaStyle3 = 0x100403ec;
+    inline constexpr u64 CruxOfflineId = 0x603403f2;
+    inline constexpr u64 CruxTopAlbum1 = 0x100403ed;
+    inline constexpr u64 CruxTopAlbum2 = 0x100403ee;
+    inline constexpr u64 CruxTopAlbum3 = 0x100403ef;
+    inline constexpr u64 CruxTopAlbum4 = 0x100403f0;
+    inline constexpr u64 CruxTopAlbum5 = 0x100403f1;
+    inline constexpr u64 CruxTopMediaid1 = 0x601003f7;
+    inline constexpr u64 CruxTopMediaid2 = 0x601003f8;
+    inline constexpr u64 CruxTopMediaid3 = 0x601003f9;
+    inline constexpr u64 CruxTopMusic = 0x60a803f5;
+    inline constexpr u64 FriendsappShowBuddies = 0x1004003e;
+    inline constexpr u64 GamerActionAutoAim = 0x10040022;
+    inline constexpr u64 GamerActionAutoCenter = 0x10040023;
+    inline constexpr u64 GamerActionMovementControl = 0x10040024;
+    inline constexpr u64 GamerControlSensitivity = 0x10040018;
+    inline constexpr u64 GamerDifficulty = 0x10040015;
+    inline constexpr u64 GamerPreferredColorFirst = 0x1004001d;
+    inline constexpr u64 GamerPreferredColorSecond = 0x1004001e;
+    inline constexpr u64 GamerPresenceUserState = 0x10040007;
+    inline constexpr u64 GamerRaceAcceleratorControl = 0x10040029;
+    inline constexpr u64 GamerRaceBrakeControl = 0x10040028;
+    inline constexpr u64 GamerRaceCameraLocation = 0x10040027;
+    inline constexpr u64 GamerRaceTransmission = 0x10040026;
+    inline constexpr u64 GamerTier = 0x1004003a;
+    inline constexpr u64 GamerType = 0x10040001;
+    inline constexpr u64 GamerYaxisInversion = 0x10040002;
+    inline constexpr u64 GamercardAchievementsEarned = 0x10040013;
+    inline constexpr u64 GamercardAvatarInfo1 = 0x63e80044;
+    inline constexpr u64 GamercardAvatarInfo2 = 0x63e80045;
+    inline constexpr u64 GamercardCred = 0x10040006;
+    inline constexpr u64 GamercardHasVision = 0x10040008;
+    inline constexpr u64 GamercardMotto = 0x402c0011;
+    inline constexpr u64 GamercardPartyInfo = 0x60800046;
+    inline constexpr u64 GamercardPersonalPicture = 0x40640010;
+    inline constexpr u64 GamercardPictureKey = 0x4064000f;
+    inline constexpr u64 GamercardRegion = 0x10040005;
+    inline constexpr u64 GamercardRep = 0x5004000b;
+    inline constexpr u64 GamercardServiceTypeFlags = 0x1004003f;
+    inline constexpr u64 GamercardTitleAchievementsEarned = 0x10040039;
+    inline constexpr u64 GamercardTitleCredEarned = 0x10040038;
+    inline constexpr u64 GamercardTitlesPlayed = 0x10040012;
+    inline constexpr u64 GamercardUserBio = 0x43e80043;
+    inline constexpr u64 GamercardUserLocation = 0x40520041;
+    inline constexpr u64 GamercardUserName = 0x41040040;
+    inline constexpr u64 GamercardUserUrl = 0x41900042;
+    inline constexpr u64 GamercardZone = 0x10040004;
+    inline constexpr u64 MessengerAutoSignin = 0x1004003c;
+    inline constexpr u64 MessengerSignupState = 0x1004003b;
+    inline constexpr u64 OptionControllerVibration = 0x10040003;
+    inline constexpr u64 OptionVoiceMuted = 0x1004000c;
+    inline constexpr u64 OptionVoiceThruSpeakers = 0x1004000d;
+    inline constexpr u64 OptionVoiceVolume = 0x1004000e;
+    inline constexpr u64 Permissions = 0x10040000;
+    inline constexpr u64 SaveWindowsLivePassword = 0x1004003d;
+    inline constexpr u64 TitleSpecific1 = 0x63e83fff;
+    inline constexpr u64 TitleSpecific2 = 0x63e83ffe;
+    inline constexpr u64 TitleSpecific3 = 0x63e83ffd;
+    inline constexpr u64 LastOnLIVE = 0x7008004F;
+    inline constexpr u64 YearsOnLive = 0x10040047;
+    inline constexpr u64 TitleInformation = 0x8000;
+    inline constexpr u64 AvatarImage = 0x8007;
+}
 
-enum Gamerzone
+enum class Gamerzone : u32
 {
-    NoGamerzone = 0,
+    None = 0,
     Recreational,
     Pro,
     Family,
@@ -428,7 +438,7 @@ struct AvatarAwardData
     u64 awardFlags;
     u32 titleID;
     u32 imageID;
-    u32 flags;
+    AchievementFlags flags{};
     std::optional<FileTimePoint> unlockTime;     // none: locked or unlocked offline
     AssetSubcategory subcategory;
     u32 colorizable;
@@ -437,7 +447,7 @@ struct AvatarAwardData
     std::wstring lockedDescription;
 };
 
-enum AvatarComponentMasks
+enum class AvatarComponentMasks : u32
 {
     Body = 2,
     Carryable = 0x1000,
@@ -453,5 +463,8 @@ enum AvatarComponentMasks
     Trousers = 0x10,
     Wristwear = 0x200
 };
+
+template <>
+struct EnableFlags<AvatarComponentMasks> : std::true_type {};
 
 

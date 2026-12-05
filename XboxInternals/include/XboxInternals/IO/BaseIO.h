@@ -6,10 +6,10 @@
 
 #include <XboxInternals/Export.h>
 
-enum EndianType
+enum class EndianType
 {
-    BigEndian,
-    LittleEndian,
+    Big,
+    Little,
     Default
 };
 
@@ -48,7 +48,7 @@ public:
     i16 ReadInt16();
     u16 ReadWord();
     // 24-bit fields (STFS block numbers, SVOD offsets); always 0..0xFFFFFF
-    u32 ReadInt24(EndianType et = Default);
+    u32 ReadInt24(EndianType et = EndianType::Default);
     i32 ReadInt32();
     u32 ReadDword();
     i64 ReadInt64();
@@ -77,7 +77,7 @@ public:
     void Write(u32 dw);
     void Write(u64 qw);
     // Writes the low 24 bits of value (3 bytes)
-    void WriteInt24(u32 value, EndianType et = Default);
+    void WriteInt24(u32 value, EndianType et = EndianType::Default);
     void Write(std::string s, int forceLen = -1, bool nullTerminating = true, u8 nullTerminator = 0);
     void Write(std::wstring ws, bool nullTerminating = true);
     void Write(u8 *buffer, u32 len);

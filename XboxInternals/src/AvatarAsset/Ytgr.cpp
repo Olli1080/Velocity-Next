@@ -28,7 +28,7 @@ void Ytgr::Parse()
         throw XboxInternals::Error("Ytgr: Invalid magic.");
 
     // read the version
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
     u32 tempV = io->ReadDword();
     XSignerMinimumVersion.major = static_cast<u16>(tempV >> 28);     // top 4 bits
     XSignerMinimumVersion.minor = static_cast<u16>((tempV >> 24) & 0xF);
@@ -54,8 +54,8 @@ void Ytgr::Parse()
     u8 message[0x30];
     io->SetPosition(0);
     io->ReadBytes(message, 0x30);
-    valid = XeKeys::VerifyRSASignature(LIVEKey, message, 0x30, rsaSignature) ||
-            XeKeys::VerifyRSASignature(UnknownKey, message, 0x30, rsaSignature);
+    valid = XeKeys::VerifyRSASignature(XeKeysRsaKeys::LIVE, message, 0x30, rsaSignature) ||
+            XeKeys::VerifyRSASignature(XeKeysRsaKeys::Unknown, message, 0x30, rsaSignature);
 
     // verify the hash
     u8 block[0x1000];

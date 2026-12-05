@@ -12,7 +12,7 @@ namespace
 {
     bool IsFolder(const StfsFileEntry &entry)
     {
-        return (entry.flags & 2) != 0;
+        return XboxInternals::HasFlag(entry.flags, FileEntryFlags::Folder);
     }
 
     PackageItem Item(const StfsFileEntry &entry, const std::string &parent)

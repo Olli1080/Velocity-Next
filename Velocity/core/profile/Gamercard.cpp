@@ -9,7 +9,7 @@ namespace
 {
     void Ensure(DashboardGpd &dashboard, SettingEntry &setting, SettingEntryType type, u64 id)
     {
-        if (setting.entry.type != 0)
+        if (setting.entry.type != EntryType::Undefined)
             return;
 
         setting.type = type;
@@ -35,16 +35,16 @@ namespace
 
 void EnsureGamercardSettings(DashboardGpd &dashboard)
 {
-    Ensure(dashboard, dashboard.gamerName, UnicodeString, GamercardUserName);
-    Ensure(dashboard, dashboard.gamerscoreUnlocked, Int32, GamercardCred);
-    Ensure(dashboard, dashboard.achievementsUnlocked, Int32, GamercardAchievementsEarned);
-    Ensure(dashboard, dashboard.motto, UnicodeString, GamercardMotto);
-    Ensure(dashboard, dashboard.gamerLocation, UnicodeString, GamercardUserLocation);
-    Ensure(dashboard, dashboard.gamerzone, Int32, GamercardZone);
-    Ensure(dashboard, dashboard.gamercardRegion, Int32, GamercardRegion);
-    Ensure(dashboard, dashboard.yearsOnLive, Int32, YearsOnLive);
-    Ensure(dashboard, dashboard.reputation, Float, GamercardRep);
-    Ensure(dashboard, dashboard.gamerBio, UnicodeString, GamercardUserBio);
+    Ensure(dashboard, dashboard.gamerName, SettingEntryType::UnicodeString, SettingIDs::GamercardUserName);
+    Ensure(dashboard, dashboard.gamerscoreUnlocked, SettingEntryType::Int32, SettingIDs::GamercardCred);
+    Ensure(dashboard, dashboard.achievementsUnlocked, SettingEntryType::Int32, SettingIDs::GamercardAchievementsEarned);
+    Ensure(dashboard, dashboard.motto, SettingEntryType::UnicodeString, SettingIDs::GamercardMotto);
+    Ensure(dashboard, dashboard.gamerLocation, SettingEntryType::UnicodeString, SettingIDs::GamercardUserLocation);
+    Ensure(dashboard, dashboard.gamerzone, SettingEntryType::Int32, SettingIDs::GamercardZone);
+    Ensure(dashboard, dashboard.gamercardRegion, SettingEntryType::Int32, SettingIDs::GamercardRegion);
+    Ensure(dashboard, dashboard.yearsOnLive, SettingEntryType::Int32, SettingIDs::YearsOnLive);
+    Ensure(dashboard, dashboard.reputation, SettingEntryType::Float, SettingIDs::GamercardRep);
+    Ensure(dashboard, dashboard.gamerBio, SettingEntryType::UnicodeString, SettingIDs::GamercardUserBio);
 }
 
 Gamercard ReadGamercard(Account &account, const DashboardGpd &dashboard)
@@ -79,7 +79,7 @@ void WriteGamercard(Account &account, DashboardGpd &dashboard, const Gamercard &
     account.SetRecovering(card.recovering);
     std::array<u8, 4> passcode = card.passcode;
     account.SetPasscode(passcode.data());
-    if (card.serviceProvider == ProductionNet || card.serviceProvider == PartnerNet)
+    if (card.serviceProvider == XboxLiveServiceProvider::ProductionNet || card.serviceProvider == XboxLiveServiceProvider::PartnerNet)
         account.SetOnlineServiceProvider(card.serviceProvider);
 
     EnsureGamercardSettings(dashboard);

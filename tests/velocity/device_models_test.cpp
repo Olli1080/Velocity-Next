@@ -40,9 +40,9 @@ namespace
         fs::remove(path);
         {
             // the installer fields only fit in the larger header
-            StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate | (spec.titleUpdate ? StfsPackageFemale : 0));
+            StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create | (spec.titleUpdate ? StfsPackageFlags::Female : StfsPackageFlags{}));
             XContentHeader &header = *package.metaData;
-            header.contentType = spec.titleUpdate ? Installer : SavedGame;
+            header.contentType = spec.titleUpdate ? ContentType::Installer : ContentType::SavedGame;
             header.titleID = spec.titleId;
             header.titleName = spec.titleName;
             header.displayName = spec.displayName;
@@ -50,7 +50,7 @@ namespace
             header.thumbnailImageSize = static_cast<u32>(spec.thumbnail.size());
             if (spec.titleUpdate)
             {
-                header.installerType = TitleUpdate;
+                header.installerType = InstallerType::TitleUpdate;
                 header.installerVersion = {};
                 header.installerVersion.build = spec.build;
             }

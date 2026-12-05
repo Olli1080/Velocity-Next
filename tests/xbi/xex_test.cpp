@@ -182,7 +182,7 @@ TEST(Xex, Type1Tables)
         {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            CHECK(xex.GetCompressionState() == XexCompressed,
+            CHECK(xex.GetCompressionState() == XexCompressionState::Compressed,
                   "XEX type-1 table parses");
         }
         catch (...)

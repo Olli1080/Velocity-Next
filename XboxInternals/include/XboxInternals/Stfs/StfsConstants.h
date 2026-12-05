@@ -1,43 +1,50 @@
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/EnumTraits.h>
 
-enum StfsPackageFlags
+enum class StfsPackageFlags : u32
 {
-    StfsPackagePEC = 1,
-    StfsPackageCreate = 2,
-    StfsPackageFemale = 4,    // only used when creating a packge
-    StfsPackageDeleteIO = 8,
-    StfsPackageDontReadFileListing = 16
+    PEC = 1,
+    Create = 2,
+    Female = 4,    // only used when creating a packge
+    DeleteIO = 8,
+    DontReadFileListing = 16
 };
 
-enum Sex
+template <>
+struct EnableFlags<StfsPackageFlags> : std::true_type {};
+
+enum class Sex
 {
-    StfsFemale = 0,
-    StfsMale
+    Female = 0,
+    Male
 };
 
-enum Level
+enum class Level
 {
     Zero,
     One,
     Two
 };
 
-enum ConsoleType
+enum class ConsoleType
 {
     DevKit = 1,
     Retail = 2
 };
 
-enum ConsoleTypeFlags
+enum class ConsoleTypeFlags : u32
 {
     TestKit = 0x40000000,
     RecoveryGenerated = 0x80000000
 };
 
-enum Magic
+template <>
+struct EnableFlags<ConsoleTypeFlags> : std::true_type {};
+
+enum class Magic : u32
 {
     Unknown = 0,
     CON = 0x434F4E20,
@@ -45,15 +52,18 @@ enum Magic
     PIRS = 0x50495253
 };
 
-enum FileEntryFlags
+enum class FileEntryFlags : u8
 {
     ConsecutiveBlocks = 1,
     Folder = 2
 };
 
-enum InstallerType
+template <>
+struct EnableFlags<FileEntryFlags> : std::true_type {};
+
+enum class InstallerType
 {
-    InstallerTypeUnknown = -1,
+    Unknown = -1,
     None = 0,
     SystemUpdate = 0x53555044,
     TitleUpdate = 0x54555044,
@@ -62,9 +72,9 @@ enum InstallerType
     TitleContentProgressCache = 0x50245443
 };
 
-enum ContentType
+enum class ContentType : u32
 {
-    ContentTypeUnknown = 0,
+    Unknown = 0,
     ArcadeGame = 0xD0000,
     AvatarAssetPack = 0x8000,
     AvatarItem = 0x9000,
@@ -104,7 +114,7 @@ struct EnumTraits<ContentType>
 {
     static ContentType FromRaw(u64 raw)
     {
-        return raw <= CommunityGame ? static_cast<ContentType>(raw) : ContentTypeUnknown;
+        return raw <= XboxInternals::ToUnderlying(ContentType::CommunityGame) ? static_cast<ContentType>(raw) : ContentType::Unknown;
     }
 };
 
@@ -113,22 +123,13 @@ struct EnumTraits<InstallerType>
 {
     static InstallerType FromRaw(u64 raw)
     {
-        switch (raw)
-        {
-            case None:
-            case SystemUpdate:
-            case TitleUpdate:
-            case SystemUpdateProgressCache:
-            case TitleUpdateProgressCache:
-            case TitleContentProgressCache:
-                return static_cast<InstallerType>(raw);
-            default:
-                return InstallerTypeUnknown;
-        }
+        return RawOneOf(raw,
+                { InstallerType::None, InstallerType::SystemUpdate, InstallerType::TitleUpdate, InstallerType::SystemUpdateProgressCache, InstallerType::TitleUpdateProgressCache, InstallerType::TitleContentProgressCache },
+                InstallerType::Unknown);
     }
 };
 
-enum BlockStatusLevelZero
+enum class BlockStatusLevelZero : u8
 {
     Unallocated = 0,
     PreviouslyAllocated = 0x40,
@@ -137,11 +138,14 @@ enum BlockStatusLevelZero
 };
 
 // this is from eaton
-enum SVODFeatures
+enum class SVODFeatures : u8
 {
     EnhancedGDFLayout = 0x40,
-    houldBeZeroForDownLevelClients = 0x80
+    ShouldBeZeroForDownLevelClients = 0x80
 };
+
+template <>
+struct EnableFlags<SVODFeatures> : std::true_type {};
 
 struct Version
 {

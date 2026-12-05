@@ -82,13 +82,13 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
                 AssetGender g = AvatarAwardGpd::GetAssetGender(&award);
 
                 // lock all awards
-                award.flags &= 0xF;
+                award.flags = static_cast<AchievementFlags>(XboxInternals::ToUnderlying(award.flags) & 0xF);
                 agpd.WriteAvatarAward(&award);
 
                 // caluclate male/female award counts
-                if (g == Male)
+                if (g == AssetGender::Male)
                     mAwards++;
-                else if (g == Female)
+                else if (g == AssetGender::Female)
                     fAwards++;
                 else
                 {
@@ -112,7 +112,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         size_t hitTitleImage = 0;
         for (size_t x = 0; x < iterateCount; x++)
         {
-            if (gpd->images.at(hitTitleImage).entry.id != TitleInformation)
+            if (gpd->images.at(hitTitleImage).entry.id != SettingIDs::TitleInformation)
                 gpd->DeleteImageEntry(gpd->images.at(hitTitleImage));
             else
                 hitTitleImage++;
@@ -122,7 +122,7 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         for (u32 x = 0; x < gpd->achievements.size(); x++)
         {
             AchievementEntry chiev = gpd->achievements.at(x);
-            chiev.flags &= 0xF;
+            chiev.flags = static_cast<AchievementFlags>(XboxInternals::ToUnderlying(chiev.flags) & 0xF);
             gpd->WriteAchievementEntry(&chiev);
         }
 

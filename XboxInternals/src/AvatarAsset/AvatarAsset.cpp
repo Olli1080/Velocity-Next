@@ -7,7 +7,7 @@
 
 AvatarAsset::AvatarAsset(std::string assetPath)
 {
-    metadata.gender = GenderUnknown;
+    metadata.gender = AssetGender::Unknown;
     customColors.count = 0;
     animation.frameCount = 0;
 
@@ -19,7 +19,7 @@ AvatarAsset::AvatarAsset(std::string assetPath)
 
 AvatarAsset::AvatarAsset(FileIO *io) : io(io)
 {
-    metadata.gender = GenderUnknown;
+    metadata.gender = AssetGender::Unknown;
     customColors.count = 0;
 
     readHeader();
@@ -88,13 +88,13 @@ void AvatarAsset::readBlocks()
         block.fieldSize = static_cast<int>(fieldSize);
         prevDataLen = static_cast<u32>(dataLength);
 
-        if (block.id == STRBAssetMetadata)
+        if (block.id == STRRBBlockId::AssetMetadata)
             parseMetadataLegacyV1(curBlockAddress + header.blockHeaderSize);
-        else if (block.id == STRBAssetMetadataVersioned)
+        else if (block.id == STRRBBlockId::AssetMetadataVersioned)
             parseMetadata(curBlockAddress + header.blockHeaderSize);
-        else if (block.id == STRBCustomColorTable)
+        else if (block.id == STRRBBlockId::CustomColorTable)
             parseColorTable(curBlockAddress + header.blockHeaderSize);
-        else if (block.id == STRBAnimation)
+        else if (block.id == STRRBBlockId::Animation)
             readAnimationInfo(curBlockAddress + header.blockHeaderSize);
 
         // check the values read in
@@ -115,7 +115,7 @@ void AvatarAsset::parseMetadataLegacyV1(u32 pos)
 
     // preserve the endian
     EndianType byteOrder = io->GetEndian();
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // read in the metadata
     metadata.metadataVersion = 1;
@@ -123,7 +123,7 @@ void AvatarAsset::parseMetadataLegacyV1(u32 pos)
     metadata.type = io->ReadEnum<BinaryAssetType>(4);
     metadata.assetTypeDetails = io->ReadDword();
     metadata.category = io->ReadEnum<AssetSubcategory>(4);
-    metadata.skeletonVersion = Nxe;
+    metadata.skeletonVersion = SkeletonVersion::Nxe;
 
     // set the endian back
     io->SetEndian(byteOrder);
@@ -142,7 +142,7 @@ void AvatarAsset::parseMetadata(u32 pos)
         case 2:
             // preserve the endian
             EndianType byteOrder = io->GetEndian();
-            io->SetEndian(LittleEndian);
+            io->SetEndian(EndianType::Little);
 
             // read in the metadata
             metadata.gender = io->ReadEnum<AssetGender>(1);
@@ -164,7 +164,7 @@ void AvatarAsset::parseColorTable(u32 pos)
 
     // preserve the endian
     EndianType byteOrder = io->GetEndian();
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // read the entry count
     customColors.count = io->ReadDword();
@@ -217,7 +217,7 @@ void AvatarAsset::readAnimationInfo(u32 pos)
 
     // preserve the endian
     EndianType byteOrder = io->GetEndian();
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     // read the frame count
     animation.frameCount = io->ReadDword();
@@ -262,7 +262,7 @@ struct Animation AvatarAsset::GetAnimation()
 AssetMetadata AvatarAsset::GetAssetMetadata()
 {
     // if the metadata doesn't exist then we need to throw an error
-    if (metadata.gender == 0)
+    if (metadata.gender == AssetGender::Unknown)
         throw XboxInternals::Error("Asset: No metadata available for asset.\n");
 
     return metadata;

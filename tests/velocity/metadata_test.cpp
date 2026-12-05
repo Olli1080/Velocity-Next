@@ -48,7 +48,7 @@ TEST(MetadataForm, ReadsTheHeader)
     Fixture f;
     const MetadataForm &form = f.view.form;
     EXPECT_FALSE(form.pec);
-    EXPECT_EQ(form.magic, static_cast<u32>(CON));
+    EXPECT_EQ(form.magic, static_cast<u32>(Magic::CON));
     EXPECT_EQ(form.titleId, "0x4D5307E6");
     EXPECT_EQ(form.displayName, "A Save");
     EXPECT_EQ(form.profileId, QString(16, '0'));
@@ -63,7 +63,7 @@ TEST(MetadataForm, SavesTheFields)
 {
     Fixture f;
     MetadataForm form = f.view.form;
-    form.magic = LIVE;
+    form.magic = XboxInternals::ToUnderlying(Magic::LIVE);
     form.titleId = "584111f7";
     form.version = "7";
     form.platform = "2";
@@ -76,7 +76,7 @@ TEST(MetadataForm, SavesTheFields)
 
     f.test.reopen();
     const XContentHeader &header = *f.test.package().metaData;
-    EXPECT_EQ(header.magic, LIVE);
+    EXPECT_EQ(header.magic, Magic::LIVE);
     EXPECT_EQ(header.titleID, 0x584111F7u);
     EXPECT_EQ(header.version, 7u);
     EXPECT_EQ(header.platform, 2);
@@ -126,10 +126,10 @@ TEST(MetadataForm, ChecksEachKindOfField)
 TEST(MetadataForm, AvatarItemsKeepUnknownValues)
 {
     PackageContents contents;
-    contents.contentType = AvatarItem;
+    contents.contentType = ContentType::AvatarItem;
     Fixture f(contents);
     f.header().subCategory = static_cast<AssetSubcategory>(0x7777);
-    f.header().skeletonVersion = SkeletonVersionUnknown;
+    f.header().skeletonVersion = SkeletonVersion::Unknown;
     f.header().colorizable = 1;
 
     const MetadataForm form = ReadMetadata(f.header(), false);
@@ -150,14 +150,14 @@ TEST(MetadataForm, AvatarItemsKeepUnknownValues)
     EXPECT_EQ(problem->message, "The GUID must be 32 hexadecimal digits.");
 
     EXPECT_FALSE(ApplyMetadata(form, f.header()));
-    EXPECT_EQ(f.header().subCategory, 0x7777);
-    EXPECT_EQ(f.header().skeletonVersion, SkeletonVersionUnknown);
+    EXPECT_EQ(f.header().subCategory, static_cast<AssetSubcategory>(0x7777));
+    EXPECT_EQ(f.header().skeletonVersion, SkeletonVersion::Unknown);
 }
 
 TEST(MetadataForm, VideosNeedFullIds)
 {
     PackageContents contents;
-    contents.contentType = Video;
+    contents.contentType = ContentType::Video;
     Fixture f(contents);
     MetadataForm form = f.view.form;
     EXPECT_EQ(form.extra, MetadataExtra::Video);
@@ -181,8 +181,8 @@ TEST(MetadataForm, VideosNeedFullIds)
 TEST(MetadataForm, ProgressCachesKeepTheChosenTime)
 {
     Fixture f;
-    f.header().installerType = TitleContentProgressCache;
-    f.header().resumeState = NewFolder;
+    f.header().installerType = InstallerType::TitleContentProgressCache;
+    f.header().resumeState = OnlineContentResumeState::NewFolder;
     f.header().lastModified = FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1000 } });
 
     MetadataForm form = ReadMetadata(f.header(), false);
@@ -192,32 +192,32 @@ TEST(MetadataForm, ProgressCachesKeepTheChosenTime)
 
     // it used to store the current time instead
     form.lastModified = QDateTime::fromSecsSinceEpoch(1600000000);
-    form.resumeState = NewFolderResumeAttempt2;
+    form.resumeState = XboxInternals::ToUnderlying(OnlineContentResumeState::NewFolderResumeAttempt2);
     form.bytesProcessed = "4096";
     EXPECT_FALSE(ApplyMetadata(form, f.header()));
     EXPECT_EQ(f.header().lastModified, FileTimePoint(std::chrono::sys_seconds{ std::chrono::seconds{ 1600000000 } }));
-    EXPECT_EQ(f.header().resumeState, NewFolderResumeAttempt2);
+    EXPECT_EQ(f.header().resumeState, OnlineContentResumeState::NewFolderResumeAttempt2);
     EXPECT_EQ(f.header().bytesProcessed, 4096u);
 }
 
 TEST(MetadataForm, UpdatesHaveVersions)
 {
     Fixture f;
-    f.header().installerType = TitleUpdate;
+    f.header().installerType = InstallerType::TitleUpdate;
     f.header().installerVersion = {2, 0, 17559, 0};
 
     MetadataForm form = ReadMetadata(f.header(), false);
     EXPECT_EQ(form.installer, InstallerFields::Update);
     EXPECT_EQ(form.installerVersion, "2.0.17559.0");
 
-    form.installerType = SystemUpdate;
+    form.installerType = static_cast<u32>(XboxInternals::ToUnderlying(InstallerType::SystemUpdate));
     form.installerBaseVersion = "16.0.0.0";
     ASSERT_TRUE(ApplyMetadata(form, f.header()));
     EXPECT_TRUE(ApplyMetadata(form, f.header())->message.startsWith("Invalid value for the installer base version."));
 
     form.installerBaseVersion = "1.2.3.4";
     EXPECT_FALSE(ApplyMetadata(form, f.header()));
-    EXPECT_EQ(f.header().installerType, SystemUpdate);
+    EXPECT_EQ(f.header().installerType, InstallerType::SystemUpdate);
     EXPECT_EQ(f.header().installerBaseVersion.build, 3);
 }
 

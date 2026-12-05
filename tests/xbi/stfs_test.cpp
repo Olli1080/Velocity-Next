@@ -226,7 +226,7 @@ TEST(Stfs, BlockChainTerminator)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "data.bin");
         package.InjectData(data.data(), 0, "empty.bin");
 
@@ -365,7 +365,7 @@ TEST(Stfs, UnalignedIo)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "big.bin");
 
         std::vector<u8> neighbour(0x1000, 0xC7);
@@ -457,7 +457,7 @@ TEST(Stfs, CountersAndResize)
     try
     {
         // Appending grows the total; it never consumes a free block.
-        StfsPackage package(Utils::PathToUtf8(growPath), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(growPath), StfsPackageFlags::Create);
         std::vector<u8> first(0x1000, 0x11);
         package.InjectData(first.data(), static_cast<u32>(first.size()), "grow.bin");
 
@@ -506,7 +506,7 @@ TEST(Stfs, CountersAndResize)
     completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(shrinkPath), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(shrinkPath), StfsPackageFlags::Create);
         std::vector<u8> a(0x2000, 0x5A);
         std::vector<u8> filler(0x1000, 0xC3);
         package.InjectData(a.data(), static_cast<u32>(a.size()), "a.bin");
@@ -566,7 +566,7 @@ TEST(Stfs, CorruptChain)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         std::vector<u8> data(0x1000, 0x99);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "ok.bin");
 
@@ -621,7 +621,7 @@ TEST(Stfs, CachedListing)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         std::vector<u8> seed(1, 0x11);
         std::vector<u8> tail(0x1000, 0x22);
         package.InjectData(seed.data(), 1, "a.bin");
@@ -642,14 +642,14 @@ TEST(Stfs, CachedListing)
 
         StfsFileEntry file = package.GetFileEntry("a.bin");
         CHECK(file.fileSize == 0x2001, "StfsIO growth survives a table rewrite");
-        CHECK((file.flags & Folder) == 0, "the grown file is still a file");
+        CHECK(!XboxInternals::HasFlag(file.flags, FileEntryFlags::Folder), "the grown file is still a file");
         CHECK(file.blocksForFile == 3, "the grown file reports its new block count");
 
         StfsFileListing listing = package.GetFileListing();
         bool folderStillFolder = false;
         for (const StfsFileListing &folder : listing.folderEntries)
             if (folder.folder.name == "dir")
-                folderStillFolder = (folder.folder.flags & Folder) != 0;
+                folderStillFolder = XboxInternals::HasFlag(folder.folder.flags, FileEntryFlags::Folder);
         CHECK(folderStillFolder, "the folder entry is still a folder");
 
         std::unique_ptr<StfsIO> readBack(package.GetStfsIO("a.bin"));
@@ -687,7 +687,7 @@ TEST(Stfs, ReplaceFreesBlocks)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         std::vector<u8> big(0x3000, 0x11);
         std::vector<u8> filler(0x1000, 0x22);
         package.InjectData(big.data(), static_cast<u32>(big.size()), "a.bin");
@@ -762,7 +762,7 @@ TEST(Stfs, ZeroBlockResize)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         std::vector<u8> data(0x2000, 0x66);
         package.InjectData(data.data(), static_cast<u32>(data.size()), "a.bin");
 
@@ -835,7 +835,7 @@ TEST(Stfs, CounterRepair)
     try
     {
         {
-            StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+            StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
             std::vector<u8> data(0x1000, 0x42);
             package.InjectData(data.data(), static_cast<u32>(data.size()), "a.bin");
             package.metaData->stfsVolumeDescriptor.unallocatedBlockCount = 0xFFFFFFFF;
@@ -890,7 +890,7 @@ TEST(Stfs, NameCollisions)
     bool completed = false;
     try
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         std::vector<u8> a(0x1000, 0x11);
         std::vector<u8> b(0x2000, 0x22);
         package.InjectData(a.data(), static_cast<u32>(a.size()), "a.bin");
@@ -946,11 +946,11 @@ TEST(Stfs, InstallerDataRoundTrip)
 
     {
         // only the larger header has room for the installer data
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate | StfsPackageFemale);
-        package.metaData->contentType = Installer;
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create | StfsPackageFlags::Female);
+        package.metaData->contentType = ContentType::Installer;
         package.metaData->titleThumbnailImage = std::vector<u8>(0x20, 0xAB);
         package.metaData->titleThumbnailImageSize = 0x20;
-        package.metaData->installerType = TitleUpdate;
+        package.metaData->installerType = InstallerType::TitleUpdate;
         package.metaData->installerBaseVersion = {2, 0, 1234, 0};
         package.metaData->installerVersion = {2, 0, 5678, 1};
         package.metaData->WriteMetaData();
@@ -958,7 +958,7 @@ TEST(Stfs, InstallerDataRoundTrip)
 
     {
         StfsPackage package(Utils::PathToUtf8(path));
-        EXPECT_EQ(package.metaData->installerType, TitleUpdate);
+        EXPECT_EQ(package.metaData->installerType, InstallerType::TitleUpdate);
         EXPECT_EQ(package.metaData->installerBaseVersion.build, 1234);
         EXPECT_EQ(package.metaData->installerVersion.build, 5678);
         EXPECT_EQ(package.metaData->installerVersion.revision, 1);
@@ -979,7 +979,7 @@ TEST(Stfs, FileTableSpanningBlocks)
 
     const std::vector<u8> data(0x1800, 0x5A);
     {
-        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
         for (int i = 0; i < 70; i++)
             package.CreateFolder("d" + std::to_string(i));
         package.InjectData(const_cast<u8*>(data.data()), static_cast<u32>(data.size()),

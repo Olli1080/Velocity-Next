@@ -11,10 +11,10 @@
 // 0xFFFFFF ends a hash-entry chain and marks an empty file's start block.
 inline constexpr u32 kBlockChainTerminator = 0xFFFFFF;
 inline constexpr u32 kBlockNumberMask = 0xFFFFFF;
-enum LicenseType
+enum class LicenseType
 {
     Unused = 0x0000,
-    LicenseTypeUnknown = 0x0001,
+    Unknown = 0x0001,
     Unrestricted = 0xFFFF,
     ConsoleProfileLicense = 0x0009,
     WindowsProfileLicense = 0x0003,
@@ -106,21 +106,9 @@ struct EnumTraits<LicenseType>
 {
     static LicenseType FromRaw(u64 raw)
     {
-        switch (raw)
-        {
-            case Unused:
-            case Unrestricted:
-            case ConsoleProfileLicense:
-            case WindowsProfileLicense:
-            case ConsoleLicense:
-            case MediaFlags:
-            case KeyVaultPrivileges:
-            case HyperVisorFlags:
-            case UserPrivileges:
-                return static_cast<LicenseType>(raw);
-            default:
-                return LicenseTypeUnknown;
-        }
+        return RawOneOf(raw,
+                { LicenseType::Unused, LicenseType::Unrestricted, LicenseType::ConsoleProfileLicense, LicenseType::WindowsProfileLicense, LicenseType::ConsoleLicense, LicenseType::MediaFlags, LicenseType::KeyVaultPrivileges, LicenseType::HyperVisorFlags, LicenseType::UserPrivileges },
+                LicenseType::Unknown);
     }
 };
 

@@ -41,8 +41,8 @@ constexpr uint64_t kGroupStrideBytes = 0x1000 + kDataBlocksPerGroup * 0x1000; //
 
 // Bit 6 of the SVOD volume descriptor flags (SvodCreateDevice). The kernel
 // rejects any of bits 0..5, so 0x80 alone does not mean enhanced (see
-// SVODFeatures::houldBeZeroForDownLevelClients).
-constexpr uint8_t kEnhancedFlag = EnhancedGDFLayout;
+// SVODFeatures::ShouldBeZeroForDownLevelClients).
+constexpr uint8_t kEnhancedFlag = XboxInternals::ToUnderlying(SVODFeatures::EnhancedGDFLayout);
 
 // GDF volume descriptor block (volume block 16, byte 0x10000).
 constexpr u32 kGdfHeaderVolumeBlock = 16;

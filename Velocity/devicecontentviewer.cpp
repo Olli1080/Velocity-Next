@@ -264,7 +264,7 @@ void DeviceContentViewer::LoadDevicesp()
         deviceItem->setData(5, Qt::UserRole, static_cast<quint32>(ContentItemType::Device));
         deviceItem->setData(0, kFolderRole, kContentRoot);
 
-        if (device->GetDeviceType() == FatxHarddrive)
+        if (device->GetDeviceType() == FatxDriveType::HardDrive)
             deviceItem->setIcon(0, QIcon(QPixmap(":/Images/harddrive.png").scaled(75, 50)));
         else
             deviceItem->setIcon(0, QIcon(QPixmap(":/Images/usb drive.png").scaled(75, 50)));
@@ -422,7 +422,7 @@ void DeviceContentViewer::UpdateUI()
     {
         SetLabelText(ui->lblTitleName, QString::fromStdWString(content->metaData->titleName));
         ui->lblTitleID->setText(QString("0x%1").arg(content->metaData->titleID, 8, 16, QChar('0')).toUpper());
-        ui->lblPackageType->setText(content->metaData->fileSystem == FileSystemSTFS ? "STFS" : "SVOD");
+        ui->lblPackageType->setText(content->metaData->fileSystem == FileSystem::STFS ? "STFS" : "SVOD");
 
         if (!content->metaData->thumbnailImage.empty())
         {
@@ -448,13 +448,13 @@ void DeviceContentViewer::OpenContent(bool updateButton)
 
     try
     {
-        if (content->metaData->fileSystem == FileSystemSTFS)
+        if (content->metaData->fileSystem == FileSystem::STFS)
         {
             auto *package = dynamic_cast<StfsPackage *>(content);
             if (!package)
                 return;
 
-            if (content->metaData->contentType != Profile)
+            if (content->metaData->contentType != ContentType::Profile)
                 package->GetFileListing(true);
 
             if (updateButton)
@@ -464,7 +464,7 @@ void DeviceContentViewer::OpenContent(bool updateButton)
             PackageViewer viewer(statusBar, package, QList<QAction*>(), QList<QAction*>(), this, false);
             viewer.exec();
         }
-        else if (content->metaData->fileSystem == FileSystemSVOD)
+        else if (content->metaData->fileSystem == FileSystem::SVOD)
         {
             auto *svod = dynamic_cast<SVOD *>(content);
             if (!svod)
@@ -500,7 +500,7 @@ void DeviceContentViewer::UpdateDevicePanel()
         return;
 
     ui->lblDeviceName->setText(QString::fromStdWString(currentDevice->GetName()));
-    if (currentDevice->GetDeviceType() == FatxHarddrive)
+    if (currentDevice->GetDeviceType() == FatxDriveType::HardDrive)
         ui->imgDeviceType->setPixmap(QPixmap(":/Images/harddrive.png"));
     else
         ui->imgDeviceType->setPixmap(QPixmap(":/Images/usb drive.png"));
@@ -698,7 +698,7 @@ void DeviceContentViewer::CopyFilesToDevice(XContentDevice *device, const QStrin
         for (const QString &filePath : files)
         {
             const FileSystem fileSystem = IXContentHeader::GetFileSystem(filePath.toStdString());
-            IXContentHeader *content = fileSystem == FileSystemSTFS
+            IXContentHeader *content = fileSystem == FileSystem::STFS
                     ? static_cast<IXContentHeader *>(new StfsPackage(filePath.toStdString()))
                     : static_cast<IXContentHeader *>(new SVOD(filePath.toStdString()));
             contentFiles.push_back(content);
@@ -729,7 +729,7 @@ void DeviceContentViewer::CopyFilesToDevice(XContentDevice *device, const QStrin
     {
         for (IXContentHeader *content : contentFiles)
         {
-            if (content->metaData->contentType != SavedGame)
+            if (content->metaData->contentType != ContentType::SavedGame)
                 continue;
 
             u64 contentProfileID = 0;

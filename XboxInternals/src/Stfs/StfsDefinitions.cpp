@@ -18,13 +18,13 @@ void ReadStfsVolumeDescriptorEx(StfsVolumeDescriptor *descriptor, BaseIO *io, u3
     descriptor->reserved = io->ReadByte();
     descriptor->blockSeparation = io->ReadByte();
 
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     descriptor->fileTableBlockCount = io->ReadWord();
     descriptor->fileTableBlockNum = io->ReadInt24();
     io->ReadBytes(descriptor->topHashTableHash, 0x14);
 
-    io->SetEndian(BigEndian);
+    io->SetEndian(EndianType::Big);
 
     descriptor->allocatedBlockCount = io->ReadDword();
     descriptor->unallocatedBlockCount = io->ReadDword();
@@ -43,10 +43,10 @@ void ReadSvodVolumeDescriptorEx(SvodVolumeDescriptor *descriptor, BaseIO *io)
     io->ReadBytes(descriptor->rootHash, 0x14);
 
     descriptor->flags = io->ReadByte();
-    descriptor->dataBlockCount = io->ReadInt24(BigEndian);
+    descriptor->dataBlockCount = io->ReadInt24(EndianType::Big);
     // SvodCreateDevice reads the offset little-endian (low byte first),
     // unlike the big-endian dataBlockCount above.
-    descriptor->dataBlockOffset = io->ReadInt24(LittleEndian);
+    descriptor->dataBlockOffset = io->ReadInt24(EndianType::Little);
 
     io->ReadBytes(descriptor->reserved, 0x05);
 }
@@ -55,23 +55,23 @@ XBOXINTERNALS_EXPORT std::string LicenseTypeToString(LicenseType type)
 {
     switch (type)
     {
-        case Unused:
+        case LicenseType::Unused:
             return std::string("Unused");
-        case Unrestricted:
+        case LicenseType::Unrestricted:
             return std::string("Unrestricted");
-        case ConsoleProfileLicense:
+        case LicenseType::ConsoleProfileLicense:
             return std::string("ConsoleProfileLicense");
-        case WindowsProfileLicense:
+        case LicenseType::WindowsProfileLicense:
             return std::string("WindowsProfileLicense");
-        case ConsoleLicense:
+        case LicenseType::ConsoleLicense:
             return std::string("ConsoleLicense");
-        case MediaFlags:
+        case LicenseType::MediaFlags:
             return std::string("MediaFlags");
-        case KeyVaultPrivileges:
+        case LicenseType::KeyVaultPrivileges:
             return std::string("KeyVaultPrivileges");
-        case HyperVisorFlags:
+        case LicenseType::HyperVisorFlags:
             return std::string("HyperVisorFlags");
-        case UserPrivileges:
+        case LicenseType::UserPrivileges:
             return std::string("UserPrivileges");
         default:
             throw XboxInternals::Error("STFS: Invalid 'License Type' value.\n");
@@ -184,7 +184,7 @@ void WriteStfsVolumeDescriptorEx(StfsVolumeDescriptor *descriptor, BaseIO *io, u
     io->Write(descriptor->fileTableBlockCount);
     io->SwapEndian();
 
-    io->WriteInt24(descriptor->fileTableBlockNum, LittleEndian);
+    io->WriteInt24(descriptor->fileTableBlockNum, EndianType::Little);
     io->Write(descriptor->topHashTableHash, 0x14);
     io->Write(descriptor->allocatedBlockCount);
     io->Write(descriptor->unallocatedBlockCount);
@@ -194,7 +194,7 @@ void WriteSvodVolumeDescriptorEx(SvodVolumeDescriptor *descriptor, BaseIO *io)
 {
     // volume descriptor position
     io->SetPosition(0x379);
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
 
     io->Write(descriptor->size);
     io->Write(descriptor->blockCacheElementCount);
@@ -204,12 +204,12 @@ void WriteSvodVolumeDescriptorEx(SvodVolumeDescriptor *descriptor, BaseIO *io)
     io->Write(descriptor->rootHash, 0x14);
 
     io->Write(descriptor->flags);
-    io->WriteInt24(descriptor->dataBlockCount, BigEndian);
-    io->WriteInt24(descriptor->dataBlockOffset, LittleEndian);
+    io->WriteInt24(descriptor->dataBlockCount, EndianType::Big);
+    io->WriteInt24(descriptor->dataBlockOffset, EndianType::Little);
 
     io->Write(descriptor->reserved, 5);
 
-    io->SetEndian(BigEndian);
+    io->SetEndian(EndianType::Big);
 }
 
 void ReadCertificateEx(Certificate *cert, BaseIO *io, u32 address)
@@ -228,7 +228,7 @@ void ReadCertificateEx(Certificate *cert, BaseIO *io, u32 address)
     u32 temp = io->ReadDword();
     cert->ownerConsoleType = static_cast<ConsoleType>(temp & 3);
     cert->consoleTypeFlags = static_cast<ConsoleTypeFlags>(temp & 0xFFFFFFFC);
-    if (cert->ownerConsoleType != DevKit && cert->ownerConsoleType != Retail)
+    if (cert->ownerConsoleType != ConsoleType::DevKit && cert->ownerConsoleType != ConsoleType::Retail)
         throw XboxInternals::Error("STFS: Invalid console type.\n");
 
     char tempGenDate[9] = {0};
@@ -263,11 +263,11 @@ XBOXINTERNALS_EXPORT std::string MagicToString(Magic magic)
 {
     switch (magic)
     {
-        case CON:
+        case Magic::CON:
             return std::string("CON ");
-        case LIVE:
+        case Magic::LIVE:
             return std::string("LIVE");
-        case PIRS:
+        case Magic::PIRS:
             return std::string("PIRS");
         default:
             return std::string("N/A");
@@ -278,9 +278,9 @@ XBOXINTERNALS_EXPORT std::string ConsoleTypeToString(ConsoleType type)
 {
     switch (type)
     {
-        case DevKit:
+        case ConsoleType::DevKit:
             return std::string("DevKit");
-        case Retail:
+        case ConsoleType::Retail:
             return std::string("Retail");
         default:
             throw XboxInternals::Error("STFS: Invalid console type.\n");
@@ -291,69 +291,69 @@ XBOXINTERNALS_EXPORT std::string ContentTypeToString(ContentType type)
 {
     switch (type)
     {
-        case ArcadeGame:
+        case ContentType::ArcadeGame:
             return std::string("Arcade Game");
-        case AvatarAssetPack:
+        case ContentType::AvatarAssetPack:
             return std::string("Avatar Asset Pack");
-        case AvatarItem:
+        case ContentType::AvatarItem:
             return std::string("AvatarItem");
-        case CacheFile:
+        case ContentType::CacheFile:
             return std::string("Cache File");
-        case CommunityGame:
+        case ContentType::CommunityGame:
             return std::string("Community Game");
-        case GameDemo:
+        case ContentType::GameDemo:
             return std::string("Game Demo");
-        case GameOnDemand:
+        case ContentType::GameOnDemand:
             return std::string("Game On Demand");
-        case GamerPicture:
+        case ContentType::GamerPicture:
             return std::string("Gamer Picture");
-        case GamerTitle:
+        case ContentType::GamerTitle:
             return std::string("Gamer Title");
-        case GameTrailer:
+        case ContentType::GameTrailer:
             return std::string("Game Trailer");
-        case GameVideo:
+        case ContentType::GameVideo:
             return std::string("Game Video");
-        case InstalledGame:
+        case ContentType::InstalledGame:
             return std::string("Installed Game");
-        case Installer:
+        case ContentType::Installer:
             return std::string("Installer");
-        case IPTVPauseBuffer:
+        case ContentType::IPTVPauseBuffer:
             return std::string("IPTV Pause Buffer");
-        case LicenseStore:
+        case ContentType::LicenseStore:
             return std::string("License Store");
-        case MarketPlaceContent:
+        case ContentType::MarketPlaceContent:
             return std::string("Market Place Content");
-        case Movie:
+        case ContentType::Movie:
             return std::string("Movie");
-        case MusicVideo:
+        case ContentType::MusicVideo:
             return std::string("Music Video");
-        case PodcastVideo:
+        case ContentType::PodcastVideo:
             return std::string("Podcast Video");
-        case Profile:
+        case ContentType::Profile:
             return std::string("Profile");
-        case Publisher:
+        case ContentType::Publisher:
             return std::string("Publisher");
-        case SavedGame:
+        case ContentType::SavedGame:
             return std::string("Saved Game");
-        case StorageDownload:
+        case ContentType::StorageDownload:
             return std::string("Storage Download");
-        case Theme:
+        case ContentType::Theme:
             return std::string("Theme");
-        case Video:
+        case ContentType::Video:
             return std::string("Video");
-        case ViralVideo:
+        case ContentType::ViralVideo:
             return std::string("Viral Video");
-        case XboxDownload:
+        case ContentType::XboxDownload:
             return std::string("Xbox Download");
-        case XboxOriginalGame:
+        case ContentType::XboxOriginalGame:
             return std::string("Xbox Original Game");
-        case XboxSavedGame:
+        case ContentType::XboxSavedGame:
             return std::string("Xbox Saved Game");
-        case Xbox360Title:
+        case ContentType::Xbox360Title:
             return std::string("Xbox360 Title");
-        case XNA:
+        case ContentType::XNA:
             return std::string("XNA");
-        case ContentTypeUnknown:
+        case ContentType::Unknown:
         default:
             return std::string("Unknown");
     }

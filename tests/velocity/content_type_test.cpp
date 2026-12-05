@@ -9,10 +9,10 @@ using Content::Detect;
 
 TEST(ContentType, MagicDecides)
 {
-    EXPECT_EQ(Detect(CON, "anything"), Type::Stfs);
-    EXPECT_EQ(Detect(LIVE, "x"), Type::Stfs);
-    EXPECT_EQ(Detect(PIRS, "x"), Type::Stfs);
-    EXPECT_EQ(Detect(LIVE, "x", FileSystemSVOD), Type::Svod);
+    EXPECT_EQ(Detect(XboxInternals::ToUnderlying(Magic::CON), "anything"), Type::Stfs);
+    EXPECT_EQ(Detect(XboxInternals::ToUnderlying(Magic::LIVE), "x"), Type::Stfs);
+    EXPECT_EQ(Detect(XboxInternals::ToUnderlying(Magic::PIRS), "x"), Type::Stfs);
+    EXPECT_EQ(Detect(XboxInternals::ToUnderlying(Magic::LIVE), "x", FileSystem::SVOD), Type::Svod);
     EXPECT_EQ(Detect(0x58444246, "x"), Type::Xdbf);
     EXPECT_EQ(Detect(0x53545242, "x"), Type::Strb);
     EXPECT_EQ(Detect(0x58455831, "x"), Type::Xex);
@@ -33,7 +33,7 @@ TEST(ContentType, MagicDecides)
 TEST(ContentType, MagicWinsOverExtension)
 {
     EXPECT_EQ(Detect(0x58444246, "notes.txt"), Type::Xdbf);
-    EXPECT_EQ(Detect(CON, "movie.wmv"), Type::Stfs);
+    EXPECT_EQ(Detect(XboxInternals::ToUnderlying(Magic::CON), "movie.wmv"), Type::Stfs);
 }
 
 TEST(ContentType, NameDecidesWithoutKnownMagic)

@@ -45,18 +45,18 @@ namespace
         Put32(out, length);
     }
 
-    u32 StateFlags(UnlockState state)
+    AchievementFlags StateFlags(UnlockState state)
     {
         switch (state)
         {
             case UnlockState::UnlockedOnline:
-                return Unlocked | UnlockedOnline | 0x100000;
+                return AchievementFlags::Unlocked | AchievementFlags::UnlockedOnline | AchievementFlags::UnlockedMarker;
             case UnlockState::UnlockedOffline:
-                return Unlocked | 0x100000;
+                return AchievementFlags::Unlocked | AchievementFlags::UnlockedMarker;
             case UnlockState::Locked:
                 break;
         }
-        return 0;
+        return {};
     }
 
     fs::path UniqueDirectory()
@@ -82,10 +82,10 @@ void WriteEmptyGpd(const fs::path &path)
         u64 syncDataId;
     };
     const Group groups[] = {
-        { Achievement, 0x100000000, 0x200000000 },
-        { Setting, 0x100000000, 0x200000000 },
-        { Title, 0x100000000, 0x200000000 },
-        { AvatarAward, 1, 2 },
+        { EntryType::Achievement, 0x100000000, 0x200000000 },
+        { EntryType::Setting, 0x100000000, 0x200000000 },
+        { EntryType::Title, 0x100000000, 0x200000000 },
+        { EntryType::AvatarAward, 1, 2 },
     };
     const u32 entryCount = static_cast<u32>(std::size(groups)) * 2;
 
@@ -141,7 +141,7 @@ void WriteTitleGpd(const fs::path &path, const std::wstring &title)
     Put32(file, 1);                     // entries
     Put32(file, kTableLength);
     Put32(file, 1);                     // free memory entries
-    PutEntry(file, String, 0x8000, 0, static_cast<u32>(data.size()));
+    PutEntry(file, EntryType::String, 0x8000, 0, static_cast<u32>(data.size()));
     file.resize(0x18 + kTableLength * 0x12, 0);
 
     const u32 end = static_cast<u32>(data.size());
@@ -227,12 +227,12 @@ void TestProfile::build()
             const u8 earned = award.state != UnlockState::Locked ? 1 : 0;
             title.avatarAwardCount++;
             title.avatarAwardsEarned += earned;
-            if (award.gender == Male)
+            if (award.gender == AssetGender::Male)
             {
                 title.maleAvatarAwardCount++;
                 title.maleAvatarAwardsEarned += earned;
             }
-            else if (award.gender == Female)
+            else if (award.gender == AssetGender::Female)
             {
                 title.femaleAvatarAwardCount++;
                 title.femaleAvatarAwardsEarned += earned;
@@ -254,7 +254,7 @@ void TestProfile::build()
                 entry.structSize = 0x1C;
                 entry.imageID = ++index;
                 entry.gamerscore = achievement.gamerscore;
-                entry.flags = Other | StateFlags(achievement.state);
+                entry.flags = AchievementFlags::Other | StateFlags(achievement.state);
                 entry.unlockTime = achievement.unlockTime;
                 entry.name = L"Achievement " + std::to_wstring(index);
                 entry.lockedDescription = L"Locked";
@@ -277,7 +277,7 @@ void TestProfile::build()
                 data.awardFlags = static_cast<u64>(award.gender) << 32;
                 data.titleID = spec.titleId;
                 data.imageID = 0x100 + ++index;
-                data.flags = 0x0001 | StateFlags(award.state);
+                data.flags = AchievementFlags::Completion | StateFlags(award.state);
                 data.name = L"Award " + std::to_wstring(index);
                 data.lockedDescription = L"Locked";
                 data.unlockedDescription = L"Unlocked";
@@ -287,10 +287,10 @@ void TestProfile::build()
         }
     }
 
-    EnsureInt32Setting(dashboard, dashboard.achievementsUnlocked, GamercardAchievementsEarned);
+    EnsureInt32Setting(dashboard, dashboard.achievementsUnlocked, SettingIDs::GamercardAchievementsEarned);
     dashboard.achievementsUnlocked.int32 = profileAchievements;
     dashboard.WriteSettingEntry(dashboard.achievementsUnlocked);
-    EnsureInt32Setting(dashboard, dashboard.gamerscoreUnlocked, GamercardCred);
+    EnsureInt32Setting(dashboard, dashboard.gamerscoreUnlocked, SettingIDs::GamercardCred);
     dashboard.gamerscoreUnlocked.int32 = profileGamerscore;
     dashboard.WriteSettingEntry(dashboard.gamerscoreUnlocked);
     dashboard.Close();

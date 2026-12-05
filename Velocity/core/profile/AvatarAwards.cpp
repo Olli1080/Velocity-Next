@@ -10,8 +10,7 @@ namespace ProfileEditing
 
 namespace
 {
-    constexpr u32 kUnlockBits = Unlocked | UnlockedOnline;
-    constexpr u32 kUnlockedMarker = 0x100000;
+    constexpr AchievementFlags kUnlockBits = AchievementFlags::Unlocked | AchievementFlags::UnlockedOnline;
 
     AvatarAwardData &AwardAt(AwardTitle &game, size_t index)
     {
@@ -25,9 +24,9 @@ namespace
     void AddToEarned(TitleEntry &title, AssetGender gender, int delta)
     {
         title.avatarAwardsEarned = AddClamped(title.avatarAwardsEarned, delta);
-        if (gender == Male)
+        if (gender == AssetGender::Male)
             title.maleAvatarAwardsEarned = AddClamped(title.maleAvatarAwardsEarned, delta);
-        else if (gender == Female)
+        else if (gender == AssetGender::Female)
             title.femaleAvatarAwardsEarned = AddClamped(title.femaleAvatarAwardsEarned, delta);
     }
 }
@@ -53,22 +52,22 @@ void SetAvatarAwardState(DashboardGpd &dashboard, AwardTitle &game, size_t index
     award.flags &= ~kUnlockBits;
     if (isUnlocked)
     {
-        award.flags |= Unlocked | kUnlockedMarker;
+        award.flags |= AchievementFlags::Unlocked | AchievementFlags::UnlockedMarker;
         // The dashboard writes these for every unlocked award.
-        if (award.subcategory == 0)
+        if (award.subcategory == AssetSubcategory::Unknown)
             award.subcategory = static_cast<AssetSubcategory>(0xFFFFFFFF);
         award.colorizable = 0;
     }
     if (state == UnlockState::UnlockedOnline)
     {
-        award.flags |= UnlockedOnline;
+        award.flags |= AchievementFlags::UnlockedOnline;
         award.unlockTime = now;
         title.lastPlayed = now;
     }
 
     game.gpd->WriteAvatarAward(&award);
 
-    title.flags |= DownloadAvatarAward | SyncAvatarAward;
+    title.flags |= TitleEntryFlags::DownloadAvatarAward | TitleEntryFlags::SyncAvatarAward;
     dashboard.WriteTitleEntry(&title);
     game.modified = true;
 }
@@ -96,7 +95,7 @@ void UnlockAllAvatarAwards(DashboardGpd &dashboard, AwardTitle &game)
     title.avatarAwardsEarned = title.avatarAwardCount;
     title.maleAvatarAwardsEarned = title.maleAvatarAwardCount;
     title.femaleAvatarAwardsEarned = title.femaleAvatarAwardCount;
-    title.flags |= DownloadAvatarAward | SyncAvatarAward;
+    title.flags |= TitleEntryFlags::DownloadAvatarAward | TitleEntryFlags::SyncAvatarAward;
     dashboard.WriteTitleEntry(&title);
     game.modified = true;
 }

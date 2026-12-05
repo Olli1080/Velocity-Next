@@ -94,7 +94,7 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
         FatxFileEntry profileFolderEntry = fileEntry->cachedFiles.at(i);
 
         // all profile folders are named the profile's offline XUID
-        if ((profileFolderEntry.fileAttributes & FatxDirectory) == 0 || !ValidOfflineXuid(profileFolderEntry.name) || profileFolderEntry.nameLen == 0xE5)
+        if (!XboxInternals::HasFlag(profileFolderEntry.fileAttributes, FatxDirentAttributes::Directory) || !ValidOfflineXuid(profileFolderEntry.name) || profileFolderEntry.nameLen == 0xE5)
             continue;
         // check for a profile file
         std::string profilePath = "Drive:\\Content\\Content\\" + profileFolderEntry.name + "\\FFFE07D1\\00010000\\" + profileFolderEntry.name;
@@ -106,7 +106,7 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
             try
             {
                 FatxIO io = drive->GetFatxIO(profileEntry);
-                profilePackage = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageDeleteIO);
+                profilePackage = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageFlags::DeleteIO);
             }
             catch (...)
             {
@@ -126,7 +126,7 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
         {
             // verify that the entry is a valid title folder, should be named with title ID
             FatxFileEntry titleFolder = profileFolderEntry.cachedFiles.at(x);
-            if ((titleFolder.fileAttributes & FatxDirectory) == 0 || !ValidTitleID(titleFolder.name) || titleFolder.name == "FFFE07D1" || titleFolder.nameLen == 0xE5)
+            if (!XboxInternals::HasFlag(titleFolder.fileAttributes, FatxDirentAttributes::Directory) || !ValidTitleID(titleFolder.name) || titleFolder.name == "FFFE07D1" || titleFolder.nameLen == 0xE5)
                 continue;
 
             XContentDeviceTitle title(titleFolder.path + "\\" + titleFolder.name, titleFolder.name);
@@ -165,7 +165,7 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
     {
         // verify that the entry is a valid title folder, should be named with title ID
         FatxFileEntry titleFolder = sharedItemsFolder->cachedFiles.at(i);
-        if ((titleFolder.fileAttributes & FatxDirectory) == 0 || !ValidTitleID(titleFolder.name) || titleFolder.nameLen == 0xE5)
+        if (!XboxInternals::HasFlag(titleFolder.fileAttributes, FatxDirentAttributes::Directory) || !ValidTitleID(titleFolder.name) || titleFolder.nameLen == 0xE5)
             continue;
 
         // get all the content items in this folder
@@ -192,44 +192,44 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
 
             switch (item.content->metaData->contentType)
             {
-                case ArcadeGame:
-                case CommunityGame:
-                case GameOnDemand:
-                case GamerTitle:
-                case InstalledGame:
-                case XboxOriginalGame:
-                case Xbox360Title:
-                case IndieGame:
+                case ContentType::ArcadeGame:
+                case ContentType::CommunityGame:
+                case ContentType::GameOnDemand:
+                case ContentType::GamerTitle:
+                case ContentType::InstalledGame:
+                case ContentType::XboxOriginalGame:
+                case ContentType::Xbox360Title:
+                case ContentType::IndieGame:
                     games->push_back(item);
                     break;
-                case MarketPlaceContent:
-                case StorageDownload:
-                case XboxDownload:
+                case ContentType::MarketPlaceContent:
+                case ContentType::StorageDownload:
+                case ContentType::XboxDownload:
                     dlc->push_back(item);
                     break;
-                case GameDemo:
+                case ContentType::GameDemo:
                     demos->push_back(item);
                     break;
-                case GameTrailer:
-                case GameVideo:
-                case Movie:
-                case MusicVideo:
-                case PodcastVideo:
-                case Video:
-                case ViralVideo:
+                case ContentType::GameTrailer:
+                case ContentType::GameVideo:
+                case ContentType::Movie:
+                case ContentType::MusicVideo:
+                case ContentType::PodcastVideo:
+                case ContentType::Video:
+                case ContentType::ViralVideo:
                     videos->push_back(item);
                     break;
-                case Theme:
+                case ContentType::Theme:
                     themes->push_back(item);
                     break;
-                case GamerPicture:
+                case ContentType::GamerPicture:
                     gamerPictures->push_back(item);
                     break;
-                case AvatarAssetPack:
-                case AvatarItem:
+                case ContentType::AvatarAssetPack:
+                case ContentType::AvatarItem:
                     avatarItems->push_back(item);
                     break;
-            case Installer:
+            case ContentType::Installer:
                     updates->push_back(item);
                     break;
                 default:
@@ -263,7 +263,7 @@ u64 XContentDevice::GetTotalMemory()
 std::wstring XContentDevice::GetName()
 {
     FatxFileEntry *nameEntry = drive->GetFileEntry("Drive:\\Content\\name.txt");
-    std::wstring name = (GetDeviceType() == FatxHarddrive) ? L"Hard Drive" : L"Flash Drive";
+    std::wstring name = (GetDeviceType() == FatxDriveType::HardDrive) ? L"Hard Drive" : L"Flash Drive";
     if (nameEntry && nameEntry->fileSize >= 4)
     {
         FatxIO nameFile = drive->GetFatxIO(nameEntry);
@@ -303,8 +303,8 @@ void XContentDevice::CopyFileToDevice(std::string outPath, void (*progress)(void
     std::string devicePath, profileID, titleID;
     {
         std::unique_ptr<IXContentHeader> contentFile;
-        if (fileSystem == FileSystemSTFS)
-            contentFile = std::make_unique<StfsPackage>(outPath, StfsPackageDontReadFileListing);
+        if (fileSystem == FileSystem::STFS)
+            contentFile = std::make_unique<StfsPackage>(outPath, StfsPackageFlags::DontReadFileListing);
         else
             contentFile = std::make_unique<SVOD>(outPath, nullptr, false);
 
@@ -327,14 +327,14 @@ void XContentDevice::CopyFileToDevice(std::string outPath, void (*progress)(void
     FatxFileEntry *fileEntry = drive->GetFileEntry(devicePath + fileName);
 
     std::shared_ptr<IXContentHeader> contentOnDevice;
-    if (fileSystem == FileSystemSTFS)
-        contentOnDevice = std::make_shared<StfsPackage>(new FatxIO(drive->GetFatxIO(fileEntry)), StfsPackageDeleteIO);
+    if (fileSystem == FileSystem::STFS)
+        contentOnDevice = std::make_shared<StfsPackage>(new FatxIO(drive->GetFatxIO(fileEntry)), StfsPackageFlags::DeleteIO);
     else
         contentOnDevice = std::make_shared<SVOD>(devicePath + fileName, drive, false);
 
     u8 sharedProfileID[8] = { 0 };
 
-    if (contentOnDevice->metaData->contentType == Profile)
+    if (contentOnDevice->metaData->contentType == ContentType::Profile)
     {
         // if there are already saves on this device under this profile, then we need to put it in the correct spot
         for (size_t i = 0; i < profiles->size(); i++)
@@ -402,40 +402,40 @@ void XContentDevice::CopyFileToDevice(std::string outPath, void (*progress)(void
         // put the shared item in the correct category
         switch (item.content->metaData->contentType)
         {
-            case ArcadeGame:
-            case CommunityGame:
-            case GameOnDemand:
-            case GamerTitle:
-            case InstalledGame:
-            case XboxOriginalGame:
-            case Xbox360Title:
+            case ContentType::ArcadeGame:
+            case ContentType::CommunityGame:
+            case ContentType::GameOnDemand:
+            case ContentType::GamerTitle:
+            case ContentType::InstalledGame:
+            case ContentType::XboxOriginalGame:
+            case ContentType::Xbox360Title:
                 games->push_back(item);
                 break;
-            case MarketPlaceContent:
-            case StorageDownload:
-            case XboxDownload:
+            case ContentType::MarketPlaceContent:
+            case ContentType::StorageDownload:
+            case ContentType::XboxDownload:
                 dlc->push_back(item);
                 break;
-            case GameDemo:
+            case ContentType::GameDemo:
                 demos->push_back(item);
                 break;
-            case GameTrailer:
-            case GameVideo:
-            case Movie:
-            case MusicVideo:
-            case PodcastVideo:
-            case Video:
-            case ViralVideo:
+            case ContentType::GameTrailer:
+            case ContentType::GameVideo:
+            case ContentType::Movie:
+            case ContentType::MusicVideo:
+            case ContentType::PodcastVideo:
+            case ContentType::Video:
+            case ContentType::ViralVideo:
                 videos->push_back(item);
                 break;
-            case Theme:
+            case ContentType::Theme:
                 themes->push_back(item);
                 break;
-            case GamerPicture:
+            case ContentType::GamerPicture:
                 gamerPictures->push_back(item);
                 break;
-            case AvatarAssetPack:
-            case AvatarItem:
+            case ContentType::AvatarAssetPack:
+            case ContentType::AvatarItem:
                 avatarItems->push_back(item);
                 break;
             default:
@@ -499,40 +499,40 @@ void XContentDevice::DeleteFile(IXContentHeader *package, std::string pathOnDevi
         std::vector<XContentDeviceSharedItem> *sharedItemCategory = nullptr;
         switch (package->metaData->contentType)
         {
-            case ArcadeGame:
-            case CommunityGame:
-            case GameOnDemand:
-            case GamerTitle:
-            case InstalledGame:
-            case XboxOriginalGame:
-            case Xbox360Title:
+            case ContentType::ArcadeGame:
+            case ContentType::CommunityGame:
+            case ContentType::GameOnDemand:
+            case ContentType::GamerTitle:
+            case ContentType::InstalledGame:
+            case ContentType::XboxOriginalGame:
+            case ContentType::Xbox360Title:
                 sharedItemCategory = games.get();
                 break;
-            case MarketPlaceContent:
-            case StorageDownload:
-            case XboxDownload:
+            case ContentType::MarketPlaceContent:
+            case ContentType::StorageDownload:
+            case ContentType::XboxDownload:
                 sharedItemCategory = dlc.get();
                 break;
-            case GameDemo:
+            case ContentType::GameDemo:
                 sharedItemCategory = demos.get();
                 break;
-            case GameTrailer:
-            case GameVideo:
-            case Movie:
-            case MusicVideo:
-            case PodcastVideo:
-            case Video:
-            case ViralVideo:
+            case ContentType::GameTrailer:
+            case ContentType::GameVideo:
+            case ContentType::Movie:
+            case ContentType::MusicVideo:
+            case ContentType::PodcastVideo:
+            case ContentType::Video:
+            case ContentType::ViralVideo:
                 sharedItemCategory = videos.get();
                 break;
-            case Theme:
+            case ContentType::Theme:
                 sharedItemCategory = themes.get();
                 break;
-            case GamerPicture:
+            case ContentType::GamerPicture:
                 sharedItemCategory = gamerPictures.get();
                 break;
-            case AvatarAssetPack:
-            case AvatarItem:
+            case ContentType::AvatarAssetPack:
+            case ContentType::AvatarItem:
                 sharedItemCategory = avatarItems.get();
                 break;
             default:
@@ -591,7 +591,7 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
         // verify that the entry is a folder and named with the content type as a string in hex,
         // so for savegames the folder would be named 00000001
         FatxFileEntry contentTypeFolder = titleFolder.cachedFiles.at(y);
-        if ((contentTypeFolder.fileAttributes & FatxDirectory) == 0 || !ValidTitleID(contentTypeFolder.name) || contentTypeFolder.nameLen == 0xE5)
+        if (!XboxInternals::HasFlag(contentTypeFolder.fileAttributes, FatxDirentAttributes::Directory) || !ValidTitleID(contentTypeFolder.name) || contentTypeFolder.nameLen == 0xE5)
             continue;
 
         // load all of the content items in this directory
@@ -602,15 +602,15 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
         {
             // we're looking for STFS packages, so make sure the entry isn't another directory
             FatxFileEntry *contentPackage = &contentTypeFolder.cachedFiles.at(z);
-            if (contentPackage->fileAttributes & FatxDirectory || contentPackage->nameLen == 0xE5)
+            if (XboxInternals::HasFlag(contentPackage->fileAttributes, FatxDirentAttributes::Directory) || contentPackage->nameLen == 0xE5)
                 continue;
 
             FatxFileEntry *entry = drive->GetFileEntry(contentPackage->path + contentPackage->name);
             drive->GetFileEntryMagic(entry);
-            u32 fileMagic = entry->magic;
+            const auto fileMagic = static_cast<Magic>(entry->magic);
 
             // verify the magic
-            if (fileMagic != CON && fileMagic != LIVE && fileMagic != PIRS)
+            if (fileMagic != Magic::CON && fileMagic != Magic::LIVE && fileMagic != Magic::PIRS)
                 continue;
 
             // get the type, SVOD or STFS
@@ -626,11 +626,11 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
             {
                 FatxIO io = drive->GetFatxIO(entry);
 
-                if (fileSystem == FileSystemSTFS)
+                if (fileSystem == FileSystem::STFS)
                 {
-                    header = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageDeleteIO | StfsPackageDontReadFileListing);
+                    header = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageFlags::DeleteIO | StfsPackageFlags::DontReadFileListing);
                 }
-                else if (fileSystem == FileSystemSVOD)
+                else if (fileSystem == FileSystem::SVOD)
                 {
                     std::string rootFilePath = entry->path + entry->name;
                     header = std::make_shared<SVOD>(rootFilePath, drive, false);

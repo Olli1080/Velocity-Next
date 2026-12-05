@@ -6,7 +6,7 @@
 #include <bit>
 
 BaseIO::BaseIO() :
-    byteOrder(BigEndian)
+    byteOrder(EndianType::Big)
 {
     // should be implemented by derived class
 }
@@ -43,7 +43,7 @@ u16 BaseIO::ReadWord()
     u16 toReturn;
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 2);
 
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
@@ -53,12 +53,12 @@ u32 BaseIO::ReadInt24(EndianType et)
 {
     EndianType orig = byteOrder;
 
-    if(et != Default)
+    if(et != EndianType::Default)
         byteOrder = et;
 
     u32 returnVal = ReadDword();
 
-    if(byteOrder == BigEndian)
+    if(byteOrder == EndianType::Big)
         returnVal = (returnVal & 0xFFFFFF00) >> 8;
     else
         returnVal = returnVal & 0x00FFFFFF;
@@ -79,7 +79,7 @@ u32 BaseIO::ReadDword()
     u32 toReturn;
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 4);
 
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
@@ -95,7 +95,7 @@ u64 BaseIO::ReadUInt64()
     u64 toReturn;
     ReadBytes(reinterpret_cast<u8*>(&toReturn), 8);
 
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         toReturn = ByteOrder::Swap(toReturn);
 
     return toReturn;
@@ -191,7 +191,7 @@ void BaseIO::Write(u8 b)
 
 void BaseIO::Write(u16 w)
 {
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         w = ByteOrder::Swap(w);
     WriteBytes(reinterpret_cast<u8*>(&w), 2);
 }
@@ -203,10 +203,10 @@ void BaseIO::WriteInt24(u32 value, EndianType et)
         throw XboxInternals::Error("BaseIO: Value does not fit in 24 bits.\n");
 
     EndianType orig = byteOrder;
-    if(et != Default)
+    if(et != EndianType::Default)
         byteOrder = et;
 
-    if(byteOrder == BigEndian)
+    if(byteOrder == EndianType::Big)
     {
         value <<= 8;
         value = ByteOrder::Swap(value);
@@ -218,14 +218,14 @@ void BaseIO::WriteInt24(u32 value, EndianType et)
 
 void BaseIO::Write(u32 dw)
 {
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         dw = ByteOrder::Swap(dw);
     WriteBytes(reinterpret_cast<u8*>(&dw), 4);
 }
 
 void BaseIO::Write(u64 qw)
 {
-    if (byteOrder == BigEndian)
+    if (byteOrder == EndianType::Big)
         qw = ByteOrder::Swap(qw);
     WriteBytes(reinterpret_cast<u8*>(&qw), 8);
 }
@@ -277,9 +277,9 @@ void BaseIO::Write(u8 *buffer, u32 len)
 
 void BaseIO::SwapEndian()
 {
-    if (byteOrder == LittleEndian)
-        byteOrder = BigEndian;
+    if (byteOrder == EndianType::Little)
+        byteOrder = EndianType::Big;
     else
-        byteOrder = LittleEndian;
+        byteOrder = EndianType::Little;
 }
 

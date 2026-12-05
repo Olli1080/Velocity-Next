@@ -7,9 +7,9 @@
 // Fixed to u32: award entries hold values outside the list (the dashboard
 // writes 0xFFFFFFFF for unlocked awards), which an enum without a fixed
 // underlying type can't represent.
-enum AssetSubcategory : u32
+enum class AssetSubcategory : u32
 {
-    AssetSubcategoryUnknown = 0,
+    Unknown = 0,
     CarryableCarryable = 0x44c,
     CarryableFirst = 0x44c,
     CarryableLast = 0x44c,
@@ -98,9 +98,9 @@ enum AssetSubcategory : u32
     WristwearWatch = 0x321
 };
 
-enum BinaryAssetType
+enum class BinaryAssetType : u32
 {
-    BinaryAssetTypeUnknown = 0,
+    Unknown = 0,
     Component = 1,
     Texture = 2,
     ShapeOverride = 3,
@@ -108,17 +108,17 @@ enum BinaryAssetType
     ShapeOverridePost = 5
 };
 
-enum SkeletonVersion
+enum class SkeletonVersion : u8
 {
-    SkeletonVersionUnknown = 0xFF,
+    Unknown = 0xFF,
     Nxe = 1,
     Natal,
     NxeAndNatal
 };
 
-enum AssetGender
+enum class AssetGender : u8
 {
-    GenderUnknown = 0,
+    Unknown = 0,
     Male = 1,
     Female,
     Both
@@ -141,18 +141,18 @@ struct STRBHeader
     u32 blockStartAddress;
 };
 
-enum STRRBBlockId
+enum class STRRBBlockId
 {
-    STRBAnimation = 1,
-    STRBAssetMetadata = 6,
-    STRBAssetMetadataVersioned = 8,
-    STRBCustomColorTable = 7,
-    STRBEof = -1,
-    STRBInvalid = 0,
-    STRBModel = 3,
-    STRBShapeOverrides = 4,
-    STRBSkeleton = 5,
-    STRBTexture = 2
+    Animation = 1,
+    AssetMetadata = 6,
+    AssetMetadataVersioned = 8,
+    CustomColorTable = 7,
+    Eof = -1,
+    Invalid = 0,
+    Model = 3,
+    ShapeOverrides = 4,
+    Skeleton = 5,
+    Texture = 2
 };
 
 template <>
@@ -160,7 +160,7 @@ struct EnumTraits<AssetSubcategory>
 {
     static AssetSubcategory FromRaw(u64 raw)
     {
-        return raw <= 0x44C ? static_cast<AssetSubcategory>(raw) : AssetSubcategoryUnknown;
+        return raw <= 0x44C ? static_cast<AssetSubcategory>(raw) : AssetSubcategory::Unknown;
     }
 };
 
@@ -169,7 +169,7 @@ struct EnumTraits<AssetGender>
 {
     static AssetGender FromRaw(u64 raw)
     {
-        return (raw >= Male && raw <= Both) ? static_cast<AssetGender>(raw) : GenderUnknown;
+        return (RawInRange(raw, AssetGender::Male, AssetGender::Both)) ? static_cast<AssetGender>(raw) : AssetGender::Unknown;
     }
 };
 
@@ -178,9 +178,9 @@ struct EnumTraits<BinaryAssetType>
 {
     static BinaryAssetType FromRaw(u64 raw)
     {
-        return (raw >= Component && raw <= ShapeOverridePost)
+        return (RawInRange(raw, BinaryAssetType::Component, BinaryAssetType::ShapeOverridePost))
                    ? static_cast<BinaryAssetType>(raw)
-                   : BinaryAssetTypeUnknown;
+                   : BinaryAssetType::Unknown;
     }
 };
 
@@ -189,7 +189,7 @@ struct EnumTraits<SkeletonVersion>
 {
     static SkeletonVersion FromRaw(u64 raw)
     {
-        return raw <= 3 ? static_cast<SkeletonVersion>(raw) : SkeletonVersionUnknown;
+        return raw <= 3 ? static_cast<SkeletonVersion>(raw) : SkeletonVersion::Unknown;
     }
 };
 
@@ -199,10 +199,10 @@ struct EnumTraits<STRRBBlockId>
     static STRRBBlockId FromRaw(u64 raw)
     {
         if (raw == 0xFFFFFFFFull)
-            return STRBEof;
-        if (raw >= STRBAnimation && raw <= STRBAssetMetadataVersioned)
+            return STRRBBlockId::Eof;
+        if (RawInRange(raw, STRRBBlockId::Animation, STRRBBlockId::AssetMetadataVersioned))
             return static_cast<STRRBBlockId>(raw);
-        return STRBInvalid;
+        return STRRBBlockId::Invalid;
     }
 };
 

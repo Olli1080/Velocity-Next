@@ -158,7 +158,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
                     package = packageHandle.get();
                 }
 
-                if (package->metaData->contentType != SavedGame)
+                if (package->metaData->contentType != ContentType::SavedGame)
                 {
                     QMessageBox::critical(this, "Invalid Package",
                             "The selected package is not a 'Saved Game' file.");
@@ -544,17 +544,17 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
             u32 fileMagic = io.ReadDword();
             io.Close();
 
-            switch (fileMagic)
+            switch (static_cast<Magic>(fileMagic))
             {
-                case CON:
-                case LIVE:
-                case PIRS:
+                case Magic::CON:
+                case Magic::LIVE:
+                case Magic::PIRS:
                 {
                     try
                     {
                         auto package = std::make_unique<StfsPackage>(fileName);
 
-                        if (package->metaData->contentType != Profile)
+                        if (package->metaData->contentType != ContentType::Profile)
                         {
                             if (settings->value("PackageDropAction").toInt() == OpenInPackageViewer)
                             {
@@ -568,7 +568,7 @@ void MainWindow::LoadFiles(QList<QUrl> &filePaths)
                             else
                             {
                                 package->Rehash();
-                                if (fileMagic == CON)
+                                if (static_cast<Magic>(fileMagic) == Magic::CON)
                                 {
                                     QtHelpers::ResignWithKV(package->metaData->certificate.ownerConsoleType,
                                             this, [&](const std::string &kv) { package->Resign(kv); });

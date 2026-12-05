@@ -10,7 +10,7 @@
 #include <cstring>
 
 ProfileCreatorWizard::ProfileCreatorWizard(QStatusBar *statusBar, QWidget *parent) :
-    QWizard(parent), ui(new Ui::ProfileCreatorWizard), statusBar(statusBar), consoleType(Retail)
+    QWizard(parent), ui(new Ui::ProfileCreatorWizard), statusBar(statusBar), consoleType(ConsoleType::Retail)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -60,13 +60,13 @@ void ProfileCreatorWizard::onFinished(int status)
         return;
     try
     {
-        StfsPackage newProfile(ui->lblSavePath->text().toStdString(), StfsPackageCreate);
+        StfsPackage newProfile(ui->lblSavePath->text().toStdString(), StfsPackageFlags::Create);
 
         // set up the metadata for the profile
-        newProfile.metaData->magic = CON;
+        newProfile.metaData->magic = Magic::CON;
         newProfile.metaData->certificate.ownerConsoleType = consoleType;
 
-        newProfile.metaData->contentType = Profile;
+        newProfile.metaData->contentType = ContentType::Profile;
         newProfile.metaData->metaDataVersion = 2;
         newProfile.metaData->titleID = 0xFFFE07D1;
 
@@ -170,7 +170,7 @@ void ProfileCreatorWizard::onFinished(int status)
                 reinterpret_cast<const u8*>(ba3.data()) + ba3.length());
         image.length = XboxInternals::Narrow<u32>(ba3.length(), "The avatar image");
 
-        dashGpd.CreateImageEntry(&image, AvatarImage);
+        dashGpd.CreateImageEntry(&image, SettingIDs::AvatarImage);
 
         dashGpd.Close();
 
@@ -254,13 +254,13 @@ void ProfileCreatorWizard::on_pushButton_clicked()
 void ProfileCreatorWizard::on_radioButton_clicked(bool checked)
 {
     if (checked)
-        consoleType = Retail;
+        consoleType = ConsoleType::Retail;
 }
 
 void ProfileCreatorWizard::on_radioButton_2_clicked(bool checked)
 {
     if (checked)
-        consoleType = DevKit;
+        consoleType = ConsoleType::DevKit;
 }
 
 

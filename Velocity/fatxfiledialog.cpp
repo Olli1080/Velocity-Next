@@ -16,7 +16,7 @@ FatxFileDialog::FatxFileDialog(FatxDrive *drive, FatxFileEntry *entry, u32 clust
     ui->lblTypeOfFile->setText(getFileType(QString::fromStdString(entry->name)));
     ui->lblLocation->setText(QString::fromStdString(entry->path));
 
-    if ((entry->fileAttributes & FatxDirectory) == 0)
+    if (!XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
     {
         ui->lblSize->setText(QString::fromStdString(ByteSizeToString(entry->fileSize)));
 
@@ -33,13 +33,13 @@ FatxFileDialog::FatxFileDialog(FatxDrive *drive, FatxFileEntry *entry, u32 clust
         ui->lblSizeOnDisk->setText(QString::fromStdString(ByteSizeToString(sizeOnDisk)));
     }
 
-    ui->chArchive->setChecked(entry->fileAttributes & FatxArchive);
-    ui->chDevice->setChecked(entry->fileAttributes & FatxDevice);
-    ui->chDirectory->setChecked(entry->fileAttributes & FatxDirectory);
-    ui->chHidden->setChecked(entry->fileAttributes & FatxHidden);
-    ui->chNormal->setChecked(entry->fileAttributes & FatxNormal);
-    ui->chReadOnly->setChecked(entry->fileAttributes & FatxReadOnly);
-    ui->chSystem->setChecked(entry->fileAttributes & FatxSystem);
+    ui->chArchive->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Archive));
+    ui->chDevice->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Device));
+    ui->chDirectory->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory));
+    ui->chHidden->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Hidden));
+    ui->chNormal->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Normal));
+    ui->chReadOnly->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::ReadOnly));
+    ui->chSystem->setChecked(XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::System));
 
     setWindowTitle(QString::fromStdString(entry->name) + " Properties");
 }
@@ -63,7 +63,7 @@ QString FatxFileDialog::msTimeToString([[maybe_unused]] u32 time)
 QString FatxFileDialog::getFileType(QString fileName)
 {
     QString extension = fileName.mid(fileName.lastIndexOf(".") + 1);
-    if (entry->fileAttributes & FatxDirectory)
+    if (XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
     {
         ui->imgIcon->setPixmap(QPixmap(":/Images/FolderFileIcon.png"));
         return "Directory";
@@ -108,22 +108,22 @@ QString FatxFileDialog::getFileType(QString fileName)
 void FatxFileDialog::WriteEntryBack()
 {
     entry->name = ui->txtName->text().toStdString();
-    entry->fileAttributes = 0;
+    entry->fileAttributes = FatxDirentAttributes{};
 
     if (ui->chArchive->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxArchive;
+        entry->fileAttributes |= FatxDirentAttributes::Archive;
     if (ui->chDevice->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxDevice;
+        entry->fileAttributes |= FatxDirentAttributes::Device;
     if (ui->chDirectory->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxDirectory;
+        entry->fileAttributes |= FatxDirentAttributes::Directory;
     if (ui->chHidden->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxHidden;
+        entry->fileAttributes |= FatxDirentAttributes::Hidden;
     if (ui->chNormal->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxNormal;
+        entry->fileAttributes |= FatxDirentAttributes::Normal;
     if (ui->chReadOnly->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxReadOnly;
+        entry->fileAttributes |= FatxDirentAttributes::ReadOnly;
     if (ui->chSystem->checkState() == Qt::Checked)
-        entry->fileAttributes |= FatxSystem;
+        entry->fileAttributes |= FatxDirentAttributes::System;
 
     FatxIO io = drive->GetFatxIO(entry);
 
@@ -159,7 +159,7 @@ u64 FatxFileDialog::calculateDirectorySize(FatxFileEntry *directory, u32 cluster
     {
         FatxFileEntry *child = &directory->cachedFiles[i];
         
-        if (child->fileAttributes & FatxDirectory)
+        if (XboxInternals::HasFlag(child->fileAttributes, FatxDirentAttributes::Directory))
         {
             // Recursively calculate subdirectory size
             totalSize += calculateDirectorySize(child, clusterSize);

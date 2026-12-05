@@ -140,7 +140,7 @@ public:
     static void CollapseAllChildren(QTreeWidgetItem *item);
 
     static void GetFileIcon(u32 magic, QString fileName, QIcon &icon, QTreeWidgetItem &item,
-                            FileSystem fileSystem = FileSystemSTFS);
+                            FileSystem fileSystem = FileSystem::STFS);
 
     static void AddSubWindow(QMdiArea *mdiArea, QWidget *widget);
 

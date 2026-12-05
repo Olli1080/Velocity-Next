@@ -10,6 +10,8 @@
 #include <unordered_set>
 #include <cstring>
 
+using XboxInternals::ToUnderlying;
+
 void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 {
     if (blockNum >= metaData->stfsVolumeDescriptor.allocatedBlockCount)
@@ -21,7 +23,7 @@ void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 
     // RebuildHashes rewrites the top table from memory, so a status change that
     // is not mirrored here is lost at the next rehash.
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         if (blockNum >= 0xAA)
             throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
@@ -46,25 +48,25 @@ void StfsPackage::BumpFreeCount(u32 entryAddress, HashEntry &entry)
 
 void StfsPackage::FreeBlock(u32 blockNum)
 {
-    SetBlockStatus(blockNum, Unallocated);
+    SetBlockStatus(blockNum, BlockStatusLevelZero::Unallocated);
 
     // The kernel trusts the descriptor's free count and asserts when the hash
     // tree cannot supply it, so only count a block every level can record. An
     // uncounted free block is still found by the level-0 scan.
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         ++metaData->stfsVolumeDescriptor.unallocatedBlockCount;
         return;
     }
 
-    const u32 topIndex = blockNum / StfsInternal::kDataBlocksPerHashTreeLevel[topLevel];
+    const u32 topIndex = blockNum / StfsInternal::kDataBlocksPerHashTreeLevel[ToUnderlying(topLevel)];
     if (topIndex >= topTable.entryCount ||
-            !HasFreeCountRoom(topTable.entries[topIndex], StfsInternal::kDataBlocksPerHashTreeLevel[topLevel]))
+            !HasFreeCountRoom(topTable.entries[topIndex], StfsInternal::kDataBlocksPerHashTreeLevel[ToUnderlying(topLevel)]))
         return;
 
-    if (topLevel == Two)
+    if (topLevel == Level::Two)
     {
-        HashTable level1 = GetLevelNHashTable(topIndex, One);
+        HashTable level1 = GetLevelNHashTable(topIndex, Level::One);
         const u32 index = (blockNum / 0xAA) % 0xAA;
         if (index >= level1.entryCount || !HasFreeCountRoom(level1.entries[index], 0xAA))
             return;
@@ -82,7 +84,7 @@ u32 StfsPackage::CountFreeBlocks()
     for (u32 i = 0; i < topTable.entryCount && i < 0xAA; i++)
     {
         const HashEntry &e = topTable.entries[i];
-        if (topLevel == Zero)
+        if (topLevel == Level::Zero)
         {
             total += (e.status & 0x80) == 0; // 0x00 free, 0x40 pending free
             continue;
@@ -90,7 +92,7 @@ u32 StfsPackage::CountFreeBlocks()
 
         const u32 word = (static_cast<u32>(e.status) << 24) | (e.nextBlock & 0xFFFFFF);
         const u32 count = (word & 0x7FFF) + ((word >> 15) & 0x7FFF);
-        if (count <= StfsInternal::kDataBlocksPerHashTreeLevel[topLevel])
+        if (count <= StfsInternal::kDataBlocksPerHashTreeLevel[ToUnderlying(topLevel)])
             total += count;
     }
 
@@ -107,7 +109,7 @@ void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
     io->SetPosition(hashLoc);
     io->WriteInt24(nextBlockNum);
 
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         if (blockNum >= 0xAA)
             throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
@@ -123,7 +125,7 @@ u32 StfsPackage::AllocateBlock()
     // empty (its level is never read, and -1 is not a Level)
     cached.addressInFile = 0;
     cached.entryCount = 0;
-    cached.level = Zero;
+    cached.level = Level::Zero;
     cached.trueBlockNumber = 0xFFFFFFFF;
 
     u32 lengthToWrite = 0xFFF;
@@ -145,11 +147,11 @@ u32 StfsPackage::AllocateBlock()
     {
         if (recalcTablesPerLevel[i] != tablesPerLevel[i])
         {
-            lengthToWrite += (packageSex + 1) * 0x1000;
+            lengthToWrite += (ToUnderlying(packageSex) + 1) * 0x1000;
             tablesPerLevel[i] = recalcTablesPerLevel[i];
 
             // update top level hash table if needed
-            if ((i + 1) == topLevel && topTable.entryCount < 0xAA)
+            if ((i + 1) == ToUnderlying(topLevel) && topTable.entryCount < 0xAA)
             {
                 topTable.entryCount++;
                 topTable.entries[topTable.entryCount - 1].status = 0;
@@ -204,16 +206,16 @@ u32 StfsPackage::AllocateBlock()
     // Write the block status
     io->SetPosition(GetHashAddressOfBlock(metaData->stfsVolumeDescriptor.allocatedBlockCount - 1) +
         0x14);
-    io->Write(static_cast<u8>(Allocated));
+    io->Write(static_cast<u8>(BlockStatusLevelZero::Allocated));
 
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         const u32 lastBlock = metaData->stfsVolumeDescriptor.allocatedBlockCount - 1;
         if (lastBlock >= 0xAA)
             throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
 
         topTable.entryCount++;
-        topTable.entries[lastBlock].status = static_cast<u8>(Allocated);
+        topTable.entries[lastBlock].status = static_cast<u8>(BlockStatusLevelZero::Allocated);
         topTable.entries[lastBlock].nextBlock = kBlockChainTerminator;
     }
 
@@ -252,7 +254,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
 
     // set blocks to allocated in hash table
     io->SetPosition(BlockToAddress((metaData->stfsVolumeDescriptor.allocatedBlockCount -
-        (0xAA - blocksUntilTable))) - (0x1000 << packageSex) +
+        (0xAA - blocksUntilTable))) - (0x1000 << ToUnderlying(packageSex)) +
         (metaData->stfsVolumeDescriptor.allocatedBlockCount * 0x18));
     io->Write(allocatedHashBlock, blocksUntilTable * 0x18);
 
@@ -277,7 +279,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
 
         // set all the blocks to allocated
         io->SetPosition(BlockToAddress(metaData->stfsVolumeDescriptor.allocatedBlockCount) -
-            (0x1000 << packageSex));
+            (0x1000 << ToUnderlying(packageSex)));
         io->Write(allocatedHashBlock, 0x1000);
 
         // update the values
@@ -294,7 +296,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
 
         // set all the blocks to allocated
         io->SetPosition(BlockToAddress(metaData->stfsVolumeDescriptor.allocatedBlockCount) -
-            (0x1000 << packageSex));
+            (0x1000 << ToUnderlying(packageSex)));
         io->Write(allocatedHashBlock, blockCount * 0x18);
     }
 

@@ -67,7 +67,7 @@ void ProfileCleanerWizard::on_pushButton_clicked()
         return;
     }
 
-    if (opened->metaData->contentType != Profile)
+    if (opened->metaData->contentType != ContentType::Profile)
     {
         QMessageBox::warning(this, "Invalid Profile", "The package you opened is not a profile.");
         return;
@@ -118,8 +118,8 @@ void ProfileCleanerWizard::clean()
                     size_t offset = 0, settingCount = gpd.settings.size();
                     for (size_t settingIndex = 0; settingIndex < settingCount; settingIndex++)
                     {
-                        if (gpd.settings.at(offset).entry.id == GamercardTitleAchievementsEarned ||
-                                gpd.settings.at(offset).entry.id == GamercardTitleCredEarned)
+                        if (gpd.settings.at(offset).entry.id == SettingIDs::GamercardTitleAchievementsEarned ||
+                                gpd.settings.at(offset).entry.id == SettingIDs::GamercardTitleCredEarned)
                             offset++;
                         else
                             gpd.DeleteSettingEntry(gpd.settings.at(offset));
@@ -130,7 +130,7 @@ void ProfileCleanerWizard::clean()
                     size_t offset = 0, imageCount = gpd.images.size();
                     for (size_t imageIndex = 0; imageIndex < imageCount; imageIndex++)
                     {
-                        if (gpd.images.at(offset).entry.id == TitleInformation)
+                        if (gpd.images.at(offset).entry.id == SettingIDs::TitleInformation)
                             offset++;
                         else
                             gpd.DeleteImageEntry(gpd.images.at(offset));
@@ -156,7 +156,7 @@ void ProfileCleanerWizard::clean()
 
     // Rebuild the profile
     QString newProfilePath = QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{", "").replace("}", "").replace("-", "");
-    StfsPackage newProfile(newProfilePath.toStdString(), StfsPackageCreate);
+    StfsPackage newProfile(newProfilePath.toStdString(), StfsPackageFlags::Create);
 
     // Copy all the metadata over to the new profile
     newProfile.metaData->certificate.publicKeyCertificateSize = profile->metaData->certificate.publicKeyCertificateSize;
@@ -182,7 +182,7 @@ void ProfileCleanerWizard::clean()
 
     // Copy other metadata fields
     newProfile.metaData->contentSize = profile->metaData->contentSize;
-    newProfile.metaData->contentType = Profile;
+    newProfile.metaData->contentType = ContentType::Profile;
     newProfile.metaData->titleID = profile->metaData->titleID;
 
     // Use std::copy for deviceID array

@@ -331,7 +331,7 @@ void IsoDialog::buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent,
     item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO, fullPath);
     item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic, entry.magic);
     
-    bool isDirectory = entry.attributes & GdfxDirectory;
+    bool isDirectory = XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory);
     item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory, isDirectory);
     
     if (isDirectory) {

@@ -3,15 +3,15 @@
 
 LicenseTypeStruct licenseTypes[] =
 {
-    { "Unused", Unused },
-    { "Unrestricted", Unrestricted },
-    { "Console Profile", ConsoleProfileLicense },
-    { "Windows Profile", WindowsProfileLicense },
-    { "Console", ConsoleLicense },
-    { "MediaFlags", MediaFlags },
-    { "KeyVaultPrivileges", KeyVaultPrivileges },
-    { "HyperVisorFlags", HyperVisorFlags },
-    { "UserPrivileges", UserPrivileges },
+    { "Unused", LicenseType::Unused },
+    { "Unrestricted", LicenseType::Unrestricted },
+    { "Console Profile", LicenseType::ConsoleProfileLicense },
+    { "Windows Profile", LicenseType::WindowsProfileLicense },
+    { "Console", LicenseType::ConsoleLicense },
+    { "MediaFlags", LicenseType::MediaFlags },
+    { "KeyVaultPrivileges", LicenseType::KeyVaultPrivileges },
+    { "HyperVisorFlags", LicenseType::HyperVisorFlags },
+    { "UserPrivileges", LicenseType::UserPrivileges },
 };
 
 LicensingDataDialog::LicensingDataDialog(QStatusBar *statusBar, LicenseEntry *entryTable,
@@ -114,7 +114,7 @@ void LicensingDataDialog::on_btnUnlock_clicked()
     if (btn != QMessageBox::Yes)
         return;
 
-    entryTable[0].type = Unrestricted;
+    entryTable[0].type = LicenseType::Unrestricted;
     entryTable[0].data = 0xFFFFFFFFFFFF;
     entryTable[0].bits = 1;
 

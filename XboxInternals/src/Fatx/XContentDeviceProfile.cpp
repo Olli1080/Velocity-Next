@@ -40,7 +40,7 @@ std::wstring XContentDeviceProfile::GetName()
     {
         ConsoleType consoleType;
         if (content)
-            consoleType = content->metaData->certificate.consoleTypeFlags ? DevKit : Retail;
+            consoleType = content->metaData->certificate.consoleTypeFlags != ConsoleTypeFlags{} ? ConsoleType::DevKit : ConsoleType::Retail;
         else
             return L"Unknown Profile";
 

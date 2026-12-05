@@ -16,8 +16,8 @@ namespace VelocityTest
 
 struct PackageContents
 {
-    Magic magic = CON;
-    ContentType contentType = SavedGame;
+    Magic magic = Magic::CON;
+    ContentType contentType = ContentType::SavedGame;
     u32 titleId = 0x4D5307E6;
     std::wstring displayName = L"A Save";
     std::vector<u8> thumbnail;

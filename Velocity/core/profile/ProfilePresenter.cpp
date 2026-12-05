@@ -68,13 +68,13 @@ namespace
 
         switch (card.serviceProvider)
         {
-            case ProductionNet:
+            case XboxLiveServiceProvider::ProductionNet:
                 form.network = GamercardForm::kProductionNet;
                 break;
-            case PartnerNet:
+            case XboxLiveServiceProvider::PartnerNet:
                 form.network = GamercardForm::kPartnerNet;
                 break;
-            case LiveDisabled:
+            case XboxLiveServiceProvider::Disabled:
                 form.network = -1;
                 break;
             default:
@@ -83,7 +83,7 @@ namespace
                         AccountHelpers::XboxLiveServiceProviderToString(card.serviceProvider));
                 // a provider XboxInternals doesn't know is read as
                 // ServiceProviderUnknown, whose four bytes spell nothing
-                if (form.otherNetwork.trimmed().isEmpty() || card.serviceProvider == ServiceProviderUnknown)
+                if (form.otherNetwork.trimmed().isEmpty() || card.serviceProvider == XboxLiveServiceProvider::Unknown)
                     form.otherNetwork = "Unknown";
                 break;
         }
@@ -112,11 +112,11 @@ namespace
 
         // the network box is disabled, and its choice ignored, while LIVE is off
         if (!form.liveEnabled)
-            card.serviceProvider = LiveDisabled;
+            card.serviceProvider = XboxLiveServiceProvider::Disabled;
         else if (form.network == GamercardForm::kProductionNet)
-            card.serviceProvider = ProductionNet;
+            card.serviceProvider = XboxLiveServiceProvider::ProductionNet;
         else if (form.network == GamercardForm::kPartnerNet)
-            card.serviceProvider = PartnerNet;
+            card.serviceProvider = XboxLiveServiceProvider::PartnerNet;
 
         card.name = form.name.toStdWString();
         card.motto = form.motto.toStdWString();
@@ -173,10 +173,10 @@ void ProfilePresenter::show()
     info.parentalControlled = account.IsParentalControlled();
     info.creditCard = account.IsPaymentInstrumentCreditCard();
     info.xuid = Hex(account.GetXUID());
-    info.devKit = current->consoleType() == DevKit;
+    info.devKit = current->consoleType() == ConsoleType::DevKit;
     info.gamerscore = dashboard.gamerscoreUnlocked.int32;
     info.gamerPicture = Bytes(profile.metaData->thumbnailImage);
-    if (dashboard.avatarImage.entry.type != 0)
+    if (dashboard.avatarImage.entry.type != EntryType::Undefined)
         info.avatarImage = Bytes(dashboard.avatarImage.image);
 
     view.showProfile(info, ToForm(ReadGamercard(account, dashboard)));
@@ -208,7 +208,7 @@ void ProfilePresenter::setLiveEnabled(bool enabled)
 void ProfilePresenter::setConsoleType(bool devKit)
 {
     if (current)
-        current->setConsoleType(devKit ? DevKit : Retail);
+        current->setConsoleType(devKit ? ConsoleType::DevKit : ConsoleType::Retail);
 }
 
 void ProfilePresenter::extractGameGpd(int gameRow)
@@ -278,7 +278,7 @@ bool ProfilePresenter::save()
         return false;
     }
 
-    const QString kvPath = view.keyVaultPath(current->consoleType() == DevKit);
+    const QString kvPath = view.keyVaultPath(current->consoleType() == ConsoleType::DevKit);
     if (kvPath.isEmpty())
         prompt.showWarning("Warning",
                 "No KV supplied. Profile not resigned.\n\nTo resign, close and reopen the profile with a KV file.");

@@ -23,9 +23,9 @@ namespace
     {
         return TestProfile({ { kTitleId, L"Award Game",
             { { 10, UnlockState::Locked } },
-            { { Male, UnlockState::Locked },
-              { Female, UnlockState::Locked },
-              { Both, UnlockState::UnlockedOffline } } } });
+            { { AssetGender::Male, UnlockState::Locked },
+              { AssetGender::Female, UnlockState::Locked },
+              { AssetGender::Both, UnlockState::UnlockedOffline } } } });
     }
 }
 
@@ -41,7 +41,7 @@ TEST(AvatarAwards, UnlockCountsByGender)
     EXPECT_EQ(title.avatarAwardsEarned, 3);
     EXPECT_EQ(title.maleAvatarAwardsEarned, 1);
     EXPECT_EQ(title.femaleAvatarAwardsEarned, 1);
-    EXPECT_NE(title.flags & SyncAvatarAward, 0u);
+    EXPECT_TRUE(XboxInternals::HasFlag(title.flags, TitleEntryFlags::SyncAvatarAward));
     EXPECT_EQ(StateFromFlags(profile.awardGame(0).gpd->avatarAwards[0].flags), UnlockState::UnlockedOffline);
 }
 

@@ -109,7 +109,7 @@ void SvodIO::WriteBytes(u8 *buffer, u32 len)
     // A data write changes the level-0, master and root hashes. Only a CON
     // package can be rehashed afterwards; a LIVE/PIRS signature cannot be
     // recomputed, so refuse instead of leaving a package that fails Verify().
-    if (metadata->magic != CON)
+    if (metadata->magic != Magic::CON)
         throw XboxInternals::Error("SVOD: Only console-signed (CON) packages can be modified; "
                 "a LIVE/PIRS signature cannot be recomputed after the hashes change.\n");
 

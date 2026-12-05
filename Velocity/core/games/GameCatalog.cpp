@@ -57,7 +57,7 @@ std::optional<std::vector<TitleEntry>> ParseGameListing(const QByteArray &json,
             continue;
 
         TitleEntry title{};
-        title.entry.type = Undefined;
+        title.entry.type = EntryType::Undefined;
         title.titleID = *titleId;
         title.achievementCount = Count(game, "achc", 0xFFFFFFFF);
         title.totalGamerscore = Count(game, "ttlgs", 0xFFFFFFFF);

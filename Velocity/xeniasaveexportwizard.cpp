@@ -351,7 +351,7 @@ void XeniaSaveExportWizard::on_btnBrowseProfile_clicked()
 
     try
     {
-        StfsPackage pkg(path.toStdString(), StfsPackageDontReadFileListing);
+        StfsPackage pkg(path.toStdString(), StfsPackageFlags::DontReadFileListing);
         QString xuid = QtHelpers::ByteArrayToString(pkg.metaData->profileID, 8, false);
         if (!isValidXuid(xuid))
         {
@@ -440,9 +440,11 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
     // file, so it must be patched here, before we hand the bytes to StfsPackage.
     if (headerBytes.size() > 31)
     {
+        using XboxInternals::ToUnderlying;
         u8 consoleTypeByte = static_cast<u8>(headerBytes[31]);
-        if ((consoleTypeByte & 3) != DevKit && (consoleTypeByte & 3) != Retail)
-            headerBytes[31] = static_cast<char>((consoleTypeByte & 0xFC) | Retail);
+        const int consoleType = consoleTypeByte & 3;
+        if (consoleType != ToUnderlying(ConsoleType::DevKit) && consoleType != ToUnderlying(ConsoleType::Retail))
+            headerBytes[31] = static_cast<char>((consoleTypeByte & 0xFC) | ToUnderlying(ConsoleType::Retail));
     }
 
     QString tempHeaderPath = QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
@@ -466,8 +468,8 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
     {
         // scoped so both packages release their file handles before the rename below
         {
-        StfsPackage srcPkg(tempHeaderPath.toStdString(), StfsPackageDontReadFileListing);
-        StfsPackage newPkg(partPath.toStdString(), StfsPackageCreate);
+        StfsPackage srcPkg(tempHeaderPath.toStdString(), StfsPackageFlags::DontReadFileListing);
+        StfsPackage newPkg(partPath.toStdString(), StfsPackageFlags::Create);
 
         newPkg.metaData->contentType = srcPkg.metaData->contentType;
         newPkg.metaData->titleID = srcPkg.metaData->titleID;
@@ -506,7 +508,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
         bool sourceHasRealLicense = false;
         for (int i = 0; i < 0x10; i++)
         {
-            if (srcPkg.metaData->licenseData[i].type != Unused)
+            if (srcPkg.metaData->licenseData[i].type != LicenseType::Unused)
             {
                 sourceHasRealLicense = true;
                 break;
@@ -528,7 +530,7 @@ void XeniaSaveExportWizard::exportSave(const SaveEntry &entry)
                     LicenseEntry &license = newPkg.metaData->licenseData[i];
                     // the on-disk field is 48 bits (type occupies the top 16), so a full
                     // 64-bit XUID would corrupt the license type when written
-                    if (license.type == ConsoleProfileLicense && license.data != 0)
+                    if (license.type == LicenseType::ConsoleProfileLicense && license.data != 0)
                         license.data = xuidValue & 0xFFFFFFFFFFFFULL;
                 }
             }

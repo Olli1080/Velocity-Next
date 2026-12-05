@@ -77,7 +77,7 @@ void DeviceBrowserPresenter::setDrives(const std::vector<FatxDrive *> &newDrives
     {
         DriveRow row;
         row.drive = each;
-        row.harddrive = each->GetFatxDriveType() == FatxHarddrive;
+        row.harddrive = each->GetFatxDriveType() == FatxDriveType::HardDrive;
         try
         {
             row.name = QString::fromStdWString(ReadDriveName(*each));
@@ -117,7 +117,7 @@ void DeviceBrowserPresenter::showHeader(FatxDrive &target)
     DriveHeader header;
     header.drive = &target;
     header.name = driveNames.value(&target);
-    header.harddrive = target.GetFatxDriveType() == FatxHarddrive;
+    header.harddrive = target.GetFatxDriveType() == FatxDriveType::HardDrive;
     try
     {
         const DriveSpace space = ReadDriveSpace(target, pump);

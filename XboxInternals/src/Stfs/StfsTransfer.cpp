@@ -110,7 +110,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
     }
 
     // Optimize extraction for consecutive blocks when the chain is verified
-    bool useOptimizedPath = (entry->flags & ConsecutiveBlocks) != 0;
+    bool useOptimizedPath = XboxInternals::HasFlag(entry->flags, FileEntryFlags::ConsecutiveBlocks);
     if (useOptimizedPath)
     {
         bool contiguous = true;
@@ -328,7 +328,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
         throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
     entry.fileSize = fileSize;
-    entry.flags = ConsecutiveBlocks;
+    entry.flags = FileEntryFlags::ConsecutiveBlocks;
     entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = kBlockChainTerminator;
     entry.blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
@@ -400,7 +400,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     folder->fileEntries.push_back(entry);
     WriteFileListing();
 
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         io->SetPosition(topTable.addressInFile);
 
@@ -454,7 +454,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
     StfsFileEntry entry;
     entry.name = fileName;
     entry.fileSize = fileSize;
-    entry.flags = ConsecutiveBlocks;
+    entry.flags = FileEntryFlags::ConsecutiveBlocks;
     entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = kBlockChainTerminator;
     entry.blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
@@ -516,7 +516,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
     folder->fileEntries.push_back(entry);
     WriteFileListing();
 
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         io->SetPosition(topTable.addressInFile);
 
@@ -597,18 +597,18 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
         metaData->WriteVolumeDescriptor();
     }
 
-    entry->flags &= 0x2;
+    entry->flags &= FileEntryFlags::Folder;
 
     io->SetPosition(entry->fileEntryAddress + 0x28);
-    io->Write(static_cast<u8>(entry->nameLen | (entry->flags << 6)));
-    io->WriteInt24(entry->blocksForFile, LittleEndian);
-    io->WriteInt24(entry->blocksForFile, LittleEndian);
+    io->Write(static_cast<u8>(entry->nameLen | (XboxInternals::ToUnderlying(entry->flags) << 6)));
+    io->WriteInt24(entry->blocksForFile, EndianType::Little);
+    io->WriteInt24(entry->blocksForFile, EndianType::Little);
 
     io->SetPosition(entry->fileEntryAddress + 0x34);
     io->Write(entry->fileSize);
     UpdateEntry(pathInPackage, *entry);
 
-    if (topLevel == Zero)
+    if (topLevel == Level::Zero)
     {
         io->SetPosition(topTable.addressInFile);
 

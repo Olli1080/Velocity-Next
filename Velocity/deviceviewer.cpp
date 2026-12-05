@@ -356,7 +356,7 @@ void DeviceViewer::showContextMenu(QPoint point)
         QString detected;
         FatxFileEntry *firstEntry = GetFatxFileEntry(items.at(0));
         const bool singleFile = items.size() == 1 && firstEntry != nullptr &&
-                (firstEntry->fileAttributes & FatxDirectory) == 0;
+                !XboxInternals::HasFlag(firstEntry->fileAttributes, FatxDirentAttributes::Directory);
 
         if (singleFile)
             detected = items.at(0)->data(1, Qt::UserRole).toString();
@@ -590,7 +590,7 @@ void DeviceViewer::LoadDrives()
                     {
                         const auto handle = client->openDevice(path, true);
                         auto device = std::make_unique<HelperDeviceIO>(client, handle);
-                        auto drive = std::make_unique<FatxDrive>(std::move(device), FatxHarddrive);
+                        auto drive = std::make_unique<FatxDrive>(std::move(device), FatxDriveType::HardDrive);
 
                         if (!drive->GetPartitions().empty())
                         {
@@ -678,7 +678,7 @@ void DeviceViewer::on_treeWidget_doubleClicked(const QModelIndex &index)
             return;
 
         FatxFileEntry *entry = GetFatxFileEntry(item);
-        if (entry != nullptr && (entry->fileAttributes & FatxDirectory) != 0)
+        if (entry != nullptr && XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
             browser->openFolder(entry, true);
     }
     catch (const XboxInternals::Error &error)
@@ -717,7 +717,7 @@ bool DeviceViewer::OpenFileEntry(QTreeWidgetItem *item)
         return false;
 
     FatxFileEntry *entry = GetFatxFileEntry(item);
-    if (entry == nullptr || (entry->fileAttributes & FatxDirectory))
+    if (entry == nullptr || XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         return false;
 
     const QString type = item->data(1, Qt::UserRole).toString();
@@ -733,7 +733,7 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
         return false;
 
     FatxFileEntry *entry = GetFatxFileEntry(item);
-    if (entry == nullptr || (entry->fileAttributes & FatxDirectory))
+    if (entry == nullptr || XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         return false;
 
     FatxDrive *drive = (entry->partition != nullptr) ? entry->partition->drive : browser->currentDrive();
@@ -844,7 +844,7 @@ void DeviceViewer::ApplyTitleIcon(const QString &titleId, const QPixmap &icon)
         auto *entry = item->data(0, Qt::UserRole).value<FatxFileEntry *>();
         if (entry == nullptr)
             return;
-        if ((entry->fileAttributes & FatxDirectory) == 0)
+        if (!XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
             return;
         if (QString::fromStdString(entry->name).compare(titleId, Qt::CaseInsensitive) != 0)
             return;
@@ -912,7 +912,7 @@ void DeviceViewer::LoadFolderTree(QTreeWidgetItem *item)
         return;
 
     FatxFileEntry *folder = GetFatxFileEntry(item);
-    if (folder == nullptr || (folder->fileAttributes & FatxDirectory) == 0)
+    if (folder == nullptr || !XboxInternals::HasFlag(folder->fileAttributes, FatxDirentAttributes::Directory))
         return;
 
     for (const EntryRow &row : browser->subfolders(*folder))
@@ -1090,7 +1090,7 @@ void DeviceViewer::on_btnSecurityBlob_clicked()
     if (drive == nullptr)
         return;
 
-    if (drive->GetFatxDriveType() == FatxHarddrive)
+    if (drive->GetFatxDriveType() == FatxDriveType::HardDrive)
     {
         SecuritySectorDialog *dialog = new SecuritySectorDialog(drive, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);

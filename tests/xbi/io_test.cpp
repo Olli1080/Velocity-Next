@@ -21,7 +21,7 @@ TEST(Io, MemoryIO)
     u8 raw[256] = {};
 
     MemoryIO io(raw, sizeof(raw));
-    io.SetEndian(LittleEndian);
+    io.SetEndian(EndianType::Little);
     io.Write(static_cast<u32>(0x11223344));
     io.Write(static_cast<u16>(0xBEEF));
     io.Write(static_cast<u64>(0x0102030405060708ull));
@@ -35,7 +35,7 @@ TEST(Io, MemoryIO)
 
     u8 fp[16] = {};
     MemoryIO fpio(fp, sizeof(fp));
-    fpio.SetEndian(LittleEndian);
+    fpio.SetEndian(EndianType::Little);
     fpio.Write(static_cast<u32>(0x3F800000)); // 1.0f
     fpio.Write(static_cast<u64>(0x3FF0000000000000ull)); // 1.0
     fpio.SetPosition(0);
@@ -44,7 +44,7 @@ TEST(Io, MemoryIO)
 
     u8 be[16] = {};
     MemoryIO big(be, sizeof(be));
-    big.SetEndian(BigEndian);
+    big.SetEndian(EndianType::Big);
     big.Write(static_cast<u32>(0x11223344));
     CHECK(be[0] == 0x11 && be[1] == 0x22 && be[2] == 0x33 && be[3] == 0x44,
           "big-endian DWORD is written MSB first");

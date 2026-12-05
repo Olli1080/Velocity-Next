@@ -33,7 +33,7 @@ class XdbfDialog;
 
 struct Entry
 {
-    EntryType type = Undefined;
+    EntryType type = EntryType::Undefined;
     u32 index = 0;
 };
 

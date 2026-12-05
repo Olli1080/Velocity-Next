@@ -26,7 +26,7 @@ void GameGpd::CleanGpd()
 AchievementEntry GameGpd::readAchievementEntry(XdbfEntry entry)
 {
     // ensure that the entry passed in is an achievement entry
-    if (entry.type != Achievement)
+    if (entry.type != EntryType::Achievement)
         throw XboxInternals::Error("Gpd: Error reading achievement entry. Specified entry isn't an achievement.\n");
 
     // seek to the beginning of the achievement entry
@@ -40,7 +40,7 @@ AchievementEntry GameGpd::readAchievementEntry(XdbfEntry entry)
     toReturn.achievementID = io->ReadDword();
     toReturn.imageID = io->ReadDword();
     toReturn.gamerscore = io->ReadDword();
-    toReturn.flags = io->ReadDword();
+    toReturn.flags = static_cast<AchievementFlags>(io->ReadDword());
 
     FileTime timeStamp = { io->ReadDword(), io->ReadDword() };
     toReturn.unlockTime = XboxInternals::ToOptionalTimePoint(timeStamp);
@@ -75,10 +75,10 @@ void GameGpd::WriteAchievementEntry(AchievementEntry *entry)
     io->Write(entry->achievementID);
     io->Write(entry->imageID);
     io->Write(entry->gamerscore);
-    io->Write(entry->flags);
+    io->Write(XboxInternals::ToUnderlying(entry->flags));
 
     // Write the unlocked time
-    if (entry->flags & UnlockedOnline)
+    if (XboxInternals::HasFlag(entry->flags, AchievementFlags::UnlockedOnline))
     {
         // no time is written as FILETIME 0
         const FileTime time = XboxInternals::ToFileTime(entry->unlockTime);
@@ -113,7 +113,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnailData, u32 
     entry->achievementID = max + 1;
 
     // create a new xdbf entry
-    entry->entry = xdbf->CreateEntry(Achievement, entry->achievementID, entryLen);
+    entry->entry = xdbf->CreateEntry(EntryType::Achievement, entry->achievementID, entryLen);
 
     // add the entry to the vector
     achievements.push_back(*entry);
@@ -132,7 +132,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnailData, u32 
         throw XboxInternals::Error("Gpd: Error creating image entry. Image must be a PNG.\n");
 
     // create a new image entry for the thumbnail
-    XdbfEntry imageEntry = xdbf->CreateEntry(Image, entry->imageID, thumbnailLen);
+    XdbfEntry imageEntry = xdbf->CreateEntry(EntryType::Image, entry->imageID, thumbnailLen);
 
     // Write the image to the file
     io->SetPosition(xdbf->GetRealAddress(imageEntry.addressSpecifier));
@@ -152,7 +152,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnailData, u32 
 
 std::string GameGpd::GetAchievementType(AchievementEntry *entry)
 {
-    return XdbfHelpers::AchievementTypeToString(static_cast<AchievementFlags>(entry->flags & 7));
+    return XdbfHelpers::AchievementTypeToString(static_cast<AchievementFlags>(XboxInternals::ToUnderlying(entry->flags) & 7));
 }
 
 void GameGpd::DeleteAchievement(AchievementEntry *entry)
@@ -193,11 +193,11 @@ void GameGpd::UnlockAllAchievementsOffline()
     for (u32 i = 0; i < achievements.size(); i++)
     {
         // unlock the achievement
-        achievements.at(i).flags |= (Unlocked | 0x100000);
+        achievements.at(i).flags |= (AchievementFlags::Unlocked | AchievementFlags::UnlockedMarker);
 
         // Write the updated flags to the entry
         io->SetPosition(xdbf->GetRealAddress(achievements.at(i).entry.addressSpecifier) + 0x10);
-        io->Write(achievements.at(i).flags);
+        io->Write(XboxInternals::ToUnderlying(achievements.at(i).flags));
 
         // update the sync stuff
         xdbf->UpdateEntry(&achievements.at(i).entry);

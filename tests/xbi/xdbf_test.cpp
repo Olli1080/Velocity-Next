@@ -142,9 +142,9 @@ TEST(Xdbf, SettingTypesMatchTheStoredByte)
     {
         GpdBase gpd(Utils::PathToUtf8(path));
         ASSERT_EQ(gpd.settings.size(), 2u);
-        EXPECT_EQ(gpd.settings[0].type, Int32);
+        EXPECT_EQ(gpd.settings[0].type, SettingEntryType::Int32);
         EXPECT_EQ(gpd.settings[0].int32, 1234u);
-        EXPECT_EQ(gpd.settings[1].type, UnicodeString);
+        EXPECT_EQ(gpd.settings[1].type, SettingEntryType::UnicodeString);
         EXPECT_EQ(gpd.settings[1].str, L"Hi");
         gpd.Close();
     }

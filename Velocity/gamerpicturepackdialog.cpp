@@ -405,9 +405,9 @@ void GamerPicturePackDialog::on_btnCreatePack_clicked()
 
     try
     {
-        StfsPackage picturePack(savePath.toStdString(), StfsPackageCreate);
+        StfsPackage picturePack(savePath.toStdString(), StfsPackageFlags::Create);
 
-        picturePack.metaData->contentType = GamerPicture;
+        picturePack.metaData->contentType = ContentType::GamerPicture;
         picturePack.metaData->displayName = ui->txtPackName->text().toStdWString();
         picturePack.metaData->titleID = 0xFFFE07D1;
         picturePack.metaData->transferFlags = 0x40;
@@ -466,7 +466,7 @@ void GamerPicturePackDialog::on_btnCreatePack_clicked()
 
         // fix the package
         picturePack.RebuildHashes();
-        QtHelpers::ResignWithKV(Retail, this,
+        QtHelpers::ResignWithKV(ConsoleType::Retail, this,
                 [&picturePack](const std::string &kv) { picturePack.Resign(kv); });
 
         statusBar->showMessage("Successfully created your picture pack", 3000);

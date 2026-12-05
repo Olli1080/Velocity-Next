@@ -51,37 +51,37 @@ namespace
 
         switch (static_cast<ContentType>(value))
         {
-        case ArcadeGame: return "Arcade Game";
-        case AvatarAssetPack: return "Avatar Asset Pack";
-        case AvatarItem: return "Avatar Item";
-        case CacheFile: return "Cache File";
-        case CommunityGame: return "Community Game";
-        case GameDemo: return "Game Demo";
-        case GameOnDemand: return "Games on Demand";
-        case GamerPicture: return "Gamer Pictures";
-        case GamerTitle: return "Gamer Title";
-        case GameTrailer: return "Game Trailer";
-        case GameVideo: return "Game Video";
-        case InstalledGame: return "Installed Game";
-        case Installer: return "Installer";
-        case IPTVPauseBuffer: return "Pause Buffer";
-        case LicenseStore: return "License Store";
-        case MarketPlaceContent: return "Marketplace Content";
-        case Movie: return "Movie";
-        case MusicVideo: return "Music Video";
-        case PodcastVideo: return "Podcast Video";
-        case Profile: return "Profiles";
-        case Publisher: return "Publisher Content";
-        case SavedGame: return "Saved Games";
-        case StorageDownload: return "Storage Download";
-        case Theme: return "Themes";
-        case Video: return "Video";
-        case ViralVideo: return "Viral Video";
-        case XboxDownload: return "Xbox Download";
-        case XboxOriginalGame: return "Xbox Originals";
-        case XboxSavedGame: return "Xbox Saved Games";
-        case Xbox360Title: return "Installed Xbox 360 Games";
-        case XNA: return "XNA / Indie Games";
+        case ContentType::ArcadeGame: return "Arcade Game";
+        case ContentType::AvatarAssetPack: return "Avatar Asset Pack";
+        case ContentType::AvatarItem: return "Avatar Item";
+        case ContentType::CacheFile: return "Cache File";
+        case ContentType::CommunityGame: return "Community Game";
+        case ContentType::GameDemo: return "Game Demo";
+        case ContentType::GameOnDemand: return "Games on Demand";
+        case ContentType::GamerPicture: return "Gamer Pictures";
+        case ContentType::GamerTitle: return "Gamer Title";
+        case ContentType::GameTrailer: return "Game Trailer";
+        case ContentType::GameVideo: return "Game Video";
+        case ContentType::InstalledGame: return "Installed Game";
+        case ContentType::Installer: return "Installer";
+        case ContentType::IPTVPauseBuffer: return "Pause Buffer";
+        case ContentType::LicenseStore: return "License Store";
+        case ContentType::MarketPlaceContent: return "Marketplace Content";
+        case ContentType::Movie: return "Movie";
+        case ContentType::MusicVideo: return "Music Video";
+        case ContentType::PodcastVideo: return "Podcast Video";
+        case ContentType::Profile: return "Profiles";
+        case ContentType::Publisher: return "Publisher Content";
+        case ContentType::SavedGame: return "Saved Games";
+        case ContentType::StorageDownload: return "Storage Download";
+        case ContentType::Theme: return "Themes";
+        case ContentType::Video: return "Video";
+        case ContentType::ViralVideo: return "Viral Video";
+        case ContentType::XboxDownload: return "Xbox Download";
+        case ContentType::XboxOriginalGame: return "Xbox Originals";
+        case ContentType::XboxSavedGame: return "Xbox Saved Games";
+        case ContentType::Xbox360Title: return "Installed Xbox 360 Games";
+        case ContentType::XNA: return "XNA / Indie Games";
         default: return {};
         }
     }

@@ -23,7 +23,7 @@ struct Gamercard
     bool recovering = false;
     bool passcodeEnabled = false;
     std::array<u8, 4> passcode{};
-    XboxLiveServiceProvider serviceProvider = LiveDisabled;
+    XboxLiveServiceProvider serviceProvider = XboxLiveServiceProvider::Disabled;
 
     // Dashboard GPD
     std::wstring name;

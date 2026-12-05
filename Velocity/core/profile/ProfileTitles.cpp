@@ -3,11 +3,11 @@
 namespace ProfileEditing
 {
 
-UnlockState StateFromFlags(u32 flags)
+UnlockState StateFromFlags(AchievementFlags flags)
 {
-    if (flags & UnlockedOnline)
+    if (XboxInternals::HasFlag(flags, AchievementFlags::UnlockedOnline))
         return UnlockState::UnlockedOnline;
-    if (flags & Unlocked)
+    if (XboxInternals::HasFlag(flags, AchievementFlags::Unlocked))
         return UnlockState::UnlockedOffline;
     return UnlockState::Locked;
 }

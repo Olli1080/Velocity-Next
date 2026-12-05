@@ -30,7 +30,7 @@ public:
 
     std::vector<XexResourceFileEntry> GetResourceFileInfo() const;
 
-    u32 GetModuleFlags() const;
+    XexModuleFlag GetModuleFlags() const;
 
     ESRBRating GetEsrbRating() const;
 
@@ -64,7 +64,7 @@ public:
 
     u32 GetTitleWorkspaceSize() const;
 
-    u32 GetAllowedMediaTypes() const;
+    XexAllowedMediaType GetAllowedMediaTypes() const;
 
     void ExtractBaseImageFile(std::string outPath);
 
@@ -82,7 +82,7 @@ public:
 
     void SetRegion(XexRegion region);
 
-    u32 GetImageFlags() const;
+    XexImageFlag GetImageFlags() const;
 
     u32 GetImageSize() const;
 

@@ -117,15 +117,15 @@ bool GameAdderSession::openPec()
 
     try
     {
-        u32 flags = StfsPackagePEC;
+        StfsPackageFlags flags = StfsPackageFlags::PEC;
         bool usable = true;
         if (!profile.FileExists(kPec, false))
         {
-            flags |= StfsPackageCreate;
+            flags |= StfsPackageFlags::Create;
         }
         else if (profile.GetFileEntry(kPec, false, nullptr, false).blocksForFile < 3)
         {
-            flags |= StfsPackageCreate;
+            flags |= StfsPackageFlags::Create;
             usable = false;
         }
         else
@@ -145,11 +145,11 @@ bool GameAdderSession::openPec()
 
 void GameAdderSession::ensureTitlesPlayedSetting()
 {
-    if (dashboard->gamePlayedCount.entry.type != 0)
+    if (dashboard->gamePlayedCount.entry.type != EntryType::Undefined)
         return;
-    dashboard->gamePlayedCount.type = Int32;
+    dashboard->gamePlayedCount.type = SettingEntryType::Int32;
     dashboard->gamePlayedCount.int32 = 0;
-    dashboard->CreateSettingEntry(&dashboard->gamePlayedCount, GamercardTitlesPlayed);
+    dashboard->CreateSettingEntry(&dashboard->gamePlayedCount, SettingIDs::GamercardTitlesPlayed);
 }
 
 std::string GameAdderSession::add(const DownloadedGame &game)
@@ -257,7 +257,7 @@ FinishReport GameAdderSession::finish(const std::string &kvPath)
     // 2. the dashboard GPD last among the contents: it indexes the titles
     try
     {
-        if (dashboard->gamePlayedCount.entry.type != 0)
+        if (dashboard->gamePlayedCount.entry.type != EntryType::Undefined)
             dashboard->WriteSettingEntry(dashboard->gamePlayedCount);
         dashboard->Close();
         profile.ReplaceFile(dashboardPath, kDashboardGpd);

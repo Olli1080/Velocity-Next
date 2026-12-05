@@ -38,7 +38,7 @@ AssetGender AvatarAwardGpd::GetAssetGender(AvatarAwardData *award)
 AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
 {
     // make sure the entry passed in is an avatar award
-    if (entry.type != AvatarAward)
+    if (entry.type != EntryType::AvatarAward)
         throw XboxInternals::Error("Gpd: Error reading avatar award, specified entry isn't an award.\n");
 
     AvatarAwardData award;
@@ -53,7 +53,7 @@ AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
     award.awardFlags = io->ReadUInt64();
     award.titleID = io->ReadDword();
     award.imageID = io->ReadDword();
-    award.flags = io->ReadDword();
+    award.flags = static_cast<AchievementFlags>(io->ReadDword());
 
     // read the unlock time
     FileTime time = { io->ReadDword(), io->ReadDword() };
@@ -78,11 +78,11 @@ void AvatarAwardGpd::UnlockAllAwards()
     for (u32 i = 0; i < avatarAwards.size(); i++)
     {
         // set it to unlocked
-        avatarAwards.at(i).flags |= (Unlocked | 0x100000);
+        avatarAwards.at(i).flags |= (AchievementFlags::Unlocked | AchievementFlags::UnlockedMarker);
 
         // Write the flags back to the file
         io->SetPosition(xdbf->GetRealAddress(avatarAwards.at(i).entry.addressSpecifier) + 0x18);
-        io->Write(avatarAwards.at(i).flags);
+        io->Write(XboxInternals::ToUnderlying(avatarAwards.at(i).flags));
 
         // Update synchronization data
         xdbf->UpdateEntry(&avatarAwards.at(i).entry);
@@ -136,7 +136,7 @@ void AvatarAwardGpd::WriteAvatarAward(AvatarAwardData *award)
     io->Write(award->awardFlags);
     io->Write(award->titleID);
     io->Write(award->imageID);
-    io->Write(award->flags);
+    io->Write(XboxInternals::ToUnderlying(award->flags));
 
     // Write the unlock time; no time is written as FILETIME 0.
     const FileTime time = XboxInternals::ToFileTime(award->unlockTime);
@@ -161,8 +161,8 @@ void AvatarAwardGpd::CreateAvatarAward(AvatarAwardData *award)
 
     // create a new xdbf entry for the award
     u64 entryID = (static_cast<u64>(award->titleID) << 32) | (static_cast<u32>(getNextAwardIndex()) << 16) |
-            GetAssetGender(award);
-    award->entry = xdbf->CreateEntry(AvatarAward, entryID, award->initialSize);
+            static_cast<u64>(GetAssetGender(award));
+    award->entry = xdbf->CreateEntry(EntryType::AvatarAward, entryID, award->initialSize);
 
     // Write the award to the file
     WriteAvatarAward(award);

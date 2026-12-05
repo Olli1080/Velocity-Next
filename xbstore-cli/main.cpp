@@ -404,79 +404,79 @@ const char *magicName(Magic m)
 {
     switch (m)
     {
-    case CON: return "CON ";
-    case LIVE: return "LIVE";
-    case PIRS: return "PIRS";
+    case Magic::CON: return "CON ";
+    case Magic::LIVE: return "LIVE";
+    case Magic::PIRS: return "PIRS";
     }
     return "?";
 }
 
-const char *contentTypeName(u32 t)
+const char *contentTypeName(ContentType t)
 {
     switch (t)
     {
-    case SavedGame: return "saved_game";
-    case MarketPlaceContent: return "marketplace_content";
-    case Publisher: return "publisher";
-    case Xbox360Title: return "xbox360_title";
-    case IPTVPauseBuffer: return "iptv_pause_buffer";
-    case InstalledGame: return "installed_game";
-    case XboxOriginalGame: return "xbox_original_game";
-    case GameOnDemand: return "game_on_demand";
-    case AvatarAssetPack: return "avatar_asset_pack";
-    case AvatarItem: return "avatar_item";
-    case Profile: return "profile";
-    case GamerPicture: return "gamer_picture";
-    case Theme: return "theme";
-    case CacheFile: return "cache_file";
-    case StorageDownload: return "storage_download";
-    case XboxSavedGame: return "xbox_saved_game";
-    case XboxDownload: return "xbox_download";
-    case GameDemo: return "game_demo";
-    case Video: return "video";
-    case GameTrailer: return "game_trailer";
-    case Installer: return "installer";
-    case ArcadeGame: return "arcade_game";
-    case XNA: return "xna";
-    case LicenseStore: return "license_store";
-    case Movie: return "movie";
-    case MusicVideo: return "music_video";
-    case PodcastVideo: return "podcast_video";
-    case ViralVideo: return "viral_video";
-    case CommunityGame: return "community_game";
-    case GamerTitle: return "gamer_title";
-    case GameVideo: return "game_video";
+    case ContentType::SavedGame: return "saved_game";
+    case ContentType::MarketPlaceContent: return "marketplace_content";
+    case ContentType::Publisher: return "publisher";
+    case ContentType::Xbox360Title: return "xbox360_title";
+    case ContentType::IPTVPauseBuffer: return "iptv_pause_buffer";
+    case ContentType::InstalledGame: return "installed_game";
+    case ContentType::XboxOriginalGame: return "xbox_original_game";
+    case ContentType::GameOnDemand: return "game_on_demand";
+    case ContentType::AvatarAssetPack: return "avatar_asset_pack";
+    case ContentType::AvatarItem: return "avatar_item";
+    case ContentType::Profile: return "profile";
+    case ContentType::GamerPicture: return "gamer_picture";
+    case ContentType::Theme: return "theme";
+    case ContentType::CacheFile: return "cache_file";
+    case ContentType::StorageDownload: return "storage_download";
+    case ContentType::XboxSavedGame: return "xbox_saved_game";
+    case ContentType::XboxDownload: return "xbox_download";
+    case ContentType::GameDemo: return "game_demo";
+    case ContentType::Video: return "video";
+    case ContentType::GameTrailer: return "game_trailer";
+    case ContentType::Installer: return "installer";
+    case ContentType::ArcadeGame: return "arcade_game";
+    case ContentType::XNA: return "xna";
+    case ContentType::LicenseStore: return "license_store";
+    case ContentType::Movie: return "movie";
+    case ContentType::MusicVideo: return "music_video";
+    case ContentType::PodcastVideo: return "podcast_video";
+    case ContentType::ViralVideo: return "viral_video";
+    case ContentType::CommunityGame: return "community_game";
+    case ContentType::GamerTitle: return "gamer_title";
+    case ContentType::GameVideo: return "game_video";
     }
     return "unknown";
 }
 
-const char *installerTypeName(u32 t)
+const char *installerTypeName(InstallerType t)
 {
     switch (t)
     {
-    case None: return "none";
-    case SystemUpdate: return "system_update";
-    case TitleUpdate: return "title_update";
-    case SystemUpdateProgressCache: return "system_update_progress_cache";
-    case TitleUpdateProgressCache: return "title_update_progress_cache";
-    case TitleContentProgressCache: return "title_content_progress_cache";
+    case InstallerType::None: return "none";
+    case InstallerType::SystemUpdate: return "system_update";
+    case InstallerType::TitleUpdate: return "title_update";
+    case InstallerType::SystemUpdateProgressCache: return "system_update_progress_cache";
+    case InstallerType::TitleUpdateProgressCache: return "title_update_progress_cache";
+    case InstallerType::TitleContentProgressCache: return "title_content_progress_cache";
     }
     return "unknown";
 }
 
-const char *licenseTypeName(u32 t)
+const char *licenseTypeName(LicenseType t)
 {
     switch (t)
     {
-    case Unused: return "unused";
-    case Unrestricted: return "unrestricted";
-    case ConsoleProfileLicense: return "console_profile";
-    case WindowsProfileLicense: return "windows_profile";
-    case ConsoleLicense: return "console";
-    case MediaFlags: return "media_flags";
-    case KeyVaultPrivileges: return "keyvault_privileges";
-    case HyperVisorFlags: return "hypervisor_flags";
-    case UserPrivileges: return "user_privileges";
+    case LicenseType::Unused: return "unused";
+    case LicenseType::Unrestricted: return "unrestricted";
+    case LicenseType::ConsoleProfileLicense: return "console_profile";
+    case LicenseType::WindowsProfileLicense: return "windows_profile";
+    case LicenseType::ConsoleLicense: return "console";
+    case LicenseType::MediaFlags: return "media_flags";
+    case LicenseType::KeyVaultPrivileges: return "keyvault_privileges";
+    case LicenseType::HyperVisorFlags: return "hypervisor_flags";
+    case LicenseType::UserPrivileges: return "user_privileges";
     }
     return "unknown";
 }
@@ -523,7 +523,7 @@ Json headerJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
     Json j = {{"path", jsonText(path)},
               {"size", fileSize},
               {"magic", magicName(h.magic)},
-              {"file_system", h.fileSystem == FileSystemSTFS ? "stfs" : "svod"},
+              {"file_system", h.fileSystem == FileSystem::STFS ? "stfs" : "svod"},
               {"content_type", static_cast<unsigned>(h.contentType)},
               {"content_type_name", contentTypeName(h.contentType)},
               {"title_id", hex32(h.titleID)},
@@ -543,7 +543,7 @@ Json headerJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
               {"publisher_name", wideToUtf8(h.publisherName)},
               {"title_name", wideToUtf8(h.titleName)},
               {"installer_type", installerTypeName(h.installerType)}};
-    if (h.installerType == TitleUpdate || h.installerType == SystemUpdate)
+    if (h.installerType == InstallerType::TitleUpdate || h.installerType == InstallerType::SystemUpdate)
     {
         j["installer_base_version"] = versionText(h.installerBaseVersion);
         j["installer_version"] = versionText(h.installerVersion);
@@ -551,7 +551,7 @@ Json headerJson(const std::string &path, XContentHeader &h, uint64_t fileSize)
     Json licenses = Json::array();
     for (const auto &l : h.licenseData)
     {
-        if (l.type == Unused && l.data == 0 && l.bits == 0 && l.flags == 0)
+        if (l.type == LicenseType::Unused && l.data == 0 && l.bits == 0 && l.flags == 0)
             continue;
         const std::string data = Hex::Number(l.data, 12);
         licenses.push_back({{"type", static_cast<unsigned>(l.type)},

@@ -140,7 +140,7 @@ void FatxDrive::processBootSector(Partition *part)
     part->clusterSize = part->sectorsPerCluster * FATX_SECTOR_SIZE;
     u64 totalClusters = (part->size / part->clusterSize) + 1;
 
-    if ((this->type == FatxFlashDrive && part->address == UsbOffsets::Data) || totalClusters >= FAT_CLUSTER16_RESERVED)
+    if ((this->type == FatxDriveType::FlashDrive && part->address == UsbOffsets::Data) || totalClusters >= FAT_CLUSTER16_RESERVED)
         part->clusterEntrySize = 4;
     else
         part->clusterEntrySize = 2;
@@ -169,7 +169,7 @@ void FatxDrive::processBootSector(Partition *part)
     part->root.readDirectories = false;
     part->root.name = part->name;
     part->root.partition = part;
-    part->root.fileAttributes = FatxDirectory;
+    part->root.fileAttributes = FatxDirentAttributes::Directory;
     part->root.address = -1;
     part->root.path = "Drive:\\";
     part->drive = this;
@@ -244,7 +244,7 @@ void FatxDrive::CreateFileX(FatxFileEntry *parent, std::string name)
 
 FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *newEntry, bool errorIfAlreadyExists)
 {
-    if (!(parent->fileAttributes & FatxDirectory))
+    if (!XboxInternals::HasFlag(parent->fileAttributes, FatxDirentAttributes::Directory))
         throw XboxInternals::Error("FATX: Parent file entry is not a directory.\n");
 
     newEntry->path = parent->path + parent->name + "\\";
@@ -311,7 +311,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
     FatxIO childIO(io.get(), newEntry);
     // A zero-byte file owns no clusters (free60: null starting cluster).
     // AllocateMemory(0) would allocate and link one while leaving the size 0.
-    if (fileSize != 0 || (newEntry->fileAttributes & FatxDirectory))
+    if (fileSize != 0 || (XboxInternals::HasFlag(newEntry->fileAttributes, FatxDirentAttributes::Directory)))
         childIO.AllocateMemory(fileSize);
     childIO.WriteEntryToDisk();
 
@@ -327,7 +327,7 @@ FatxFileEntry* FatxDrive::CreateFolder(FatxFileEntry *parent, std::string folder
     FatxFileEntry newEntry;
     newEntry.fileSize = FATX_ENTRY_SIZE;
     newEntry.name = folderName;
-    newEntry.fileAttributes = FatxDirectory;
+    newEntry.fileAttributes = FatxDirentAttributes::Directory;
 
     return this->createFileEntry(parent, &newEntry);
 }
@@ -424,7 +424,7 @@ void FatxDrive::InjectFile(FatxFileEntry *parent, std::string name, std::string 
     entry.fileSize = static_cast<u32>(fileSize);
 
     // set other stuff
-    entry.fileAttributes = 0;
+    entry.fileAttributes = FatxDirentAttributes{};
     inFile.SetPosition(0);
     // A file shorter than the magic has none; GetFileEntryMagic() treats 0 the
     // same way and re-reads it once the file has data.
@@ -457,7 +457,7 @@ void FatxDrive::GetFileEntryMagic(FatxFileEntry *entry)
 void FatxDrive::GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*, bool), void *arg)
 {
     // if all entries have been read, skip this
-    if (entry->readDirectories || !(entry->fileAttributes & FatxDirectory))
+    if (entry->readDirectories || !XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
         return;
 
     // if the cluster chain has already been read, skip this
@@ -494,7 +494,7 @@ void FatxDrive::GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*,
             newEntry.address = posCur + (x * 0x40);
 
             // read the attributes
-            newEntry.fileAttributes = io->ReadByte();
+            newEntry.fileAttributes = static_cast<FatxDirentAttributes>(io->ReadByte());
 
             // read the name (0xFF is the null terminator)
             bool subtract = true;
@@ -932,7 +932,7 @@ bool FatxDrive::operator==(const FatxDrive &other) const
     if (type != other.type)
         return false;
 
-    if (type == FatxHarddrive)
+    if (type == FatxDriveType::HardDrive)
     {
         // Model alone collapses two identical drives (for example two retail
         // 320 GB units in USB enclosures). Serial is unique per drive; fall back
@@ -991,12 +991,12 @@ void FatxDrive::injectRange(std::vector<u32> &clusters, Range &range)
 
 void FatxDrive::loadFatxDrive(std::wstring drivePath)
 {
-    if (type == FatxHarddrive)
+    if (type == FatxDriveType::HardDrive)
     {
         // open the device io
         io = std::make_unique<DeviceIO>(drivePath);
     }
-    else if (type == FatxFlashDrive)
+    else if (type == FatxDriveType::FlashDrive)
     {
         std::vector<std::string> dataFiles;
         std::stringstream ss;
@@ -1016,16 +1016,16 @@ void FatxDrive::loadFatxDrive(std::wstring drivePath)
 void FatxDrive::loadFatxDrive()
 {
     // parse the security blob
-    if (type == FatxHarddrive)
+    if (type == FatxDriveType::HardDrive)
     {
         io->SetPosition(HddOffsets::SecuritySector);
         securityBlob.serialNumber = io->ReadString(0x14);
         securityBlob.firmwareRevision = io->ReadString(8);
         securityBlob.modelNumber = io->ReadString(0x28);
         io->ReadBytes(securityBlob.msLogoHash, 0x14);
-        io->SetEndian(LittleEndian);
+        io->SetEndian(EndianType::Little);
         securityBlob.userAddressableSectors = io->ReadDword();
-        io->SetEndian(BigEndian);
+        io->SetEndian(EndianType::Big);
         io->ReadBytes(securityBlob.rsaSignature, 0x100);
         securityBlob.validSignature = false;
 
@@ -1047,7 +1047,7 @@ void FatxDrive::loadFatxDrive()
         lastFormatRecoveryVersion.build = io->ReadWord();
         lastFormatRecoveryVersion.revision = io->ReadWord();
     }
-    else if (type == FatxFlashDrive)
+    else if (type == FatxDriveType::FlashDrive)
     {
         io->SetPosition(0x228);
 
@@ -1091,17 +1091,17 @@ void FatxDrive::loadFatxDrive()
     {
         // system extended partition initialization
         auto systemExtended = std::make_unique<Partition>();
-        systemExtended->address = (type == FatxHarddrive) ? +HddOffsets::SystemExtended : +UsbOffsets::SystemExtended;
-        systemExtended->size = (type == FatxHarddrive) ? +HddSizes::SystemExtended : +UsbSizes::SystemExtended;
+        systemExtended->address = (type == FatxDriveType::HardDrive) ? +HddOffsets::SystemExtended : +UsbOffsets::SystemExtended;
+        systemExtended->size = (type == FatxDriveType::HardDrive) ? +HddSizes::SystemExtended : +UsbSizes::SystemExtended;
         systemExtended->name = "System Extended";
 
         // system auxiliary partition initialization
         auto systemAuxiliary = std::make_unique<Partition>();
-        systemAuxiliary->address = (type == FatxHarddrive) ? +HddOffsets::SystemAuxiliary : +UsbOffsets::SystemAuxiliary;
-        systemAuxiliary->size = (type == FatxHarddrive) ? +HddSizes::SystemAuxiliary : +UsbSizes::SystemAuxiliary;
+        systemAuxiliary->address = (type == FatxDriveType::HardDrive) ? +HddOffsets::SystemAuxiliary : +UsbOffsets::SystemAuxiliary;
+        systemAuxiliary->size = (type == FatxDriveType::HardDrive) ? +HddSizes::SystemAuxiliary : +UsbSizes::SystemAuxiliary;
         systemAuxiliary->name = "System Auxiliary";
 
-        if (type == FatxHarddrive)
+        if (type == FatxDriveType::HardDrive)
         {
             // system partition initialization
             auto systemPartition = std::make_unique<Partition>();
@@ -1113,13 +1113,13 @@ void FatxDrive::loadFatxDrive()
 
         // system cache partition initialization
         auto systemCache = std::make_unique<Partition>();
-        systemCache->address = (type == FatxHarddrive) ? +HddOffsets::SystemCache : +UsbOffsets::SystemCache;
-        systemCache->size = (type == FatxHarddrive) ? +HddSizes::SystemCache : +UsbSizes::SystemCache;
+        systemCache->address = (type == FatxDriveType::HardDrive) ? +HddOffsets::SystemCache : +UsbOffsets::SystemCache;
+        systemCache->size = (type == FatxDriveType::HardDrive) ? +HddSizes::SystemCache : +UsbSizes::SystemCache;
         systemCache->name = "System Cache";
 
         // content partition initialization
         auto content = std::make_unique<Partition>();
-        content->address = (type == FatxHarddrive) ? +HddOffsets::Data : +UsbOffsets::Data;
+        content->address = (type == FatxDriveType::HardDrive) ? +HddOffsets::Data : +UsbOffsets::Data;
         content->size = io->Length() - content->address;
         content->name = "Content";
 

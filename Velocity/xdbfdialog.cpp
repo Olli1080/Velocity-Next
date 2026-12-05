@@ -19,7 +19,7 @@ XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bo
 
     // display the gpd name
     for (u32 i = 0; i < gpd->strings.size(); i++)
-        if (gpd->strings.at(i).entry.id == TitleInformation)
+        if (gpd->strings.at(i).entry.id == SettingIDs::TitleInformation)
         {
             if (gpd->strings.at(i).ws != L"")
                 setWindowTitle("Xdbf Viewer - " + QString::fromStdWString(gpd->strings.at(i).ws));
@@ -115,17 +115,17 @@ void XdbfDialog::showContextMenu(QPoint p)
                 XdbfEntry xentry;
 
                 // get the xdbf entry
-                if (e.type == Achievement)
+                if (e.type == EntryType::Achievement)
                     xentry = gpd->xdbf->achievements.entries.at(e.index);
-                else if (e.type == Image)
+                else if (e.type == EntryType::Image)
                     xentry = gpd->xdbf->images.at(e.index);
-                else if (e.type == Setting)
+                else if (e.type == EntryType::Setting)
                     xentry = gpd->xdbf->settings.entries.at(e.index);
-                else if (e.type == Title)
+                else if (e.type == EntryType::Title)
                     xentry = gpd->xdbf->titlesPlayed.entries.at(e.index);
-                else if (e.type == String)
+                else if (e.type == EntryType::String)
                     xentry = gpd->xdbf->strings.at(e.index);
-                else if (e.type == AvatarAward)
+                else if (e.type == EntryType::AvatarAward)
                     xentry = gpd->xdbf->avatarAwards.entries.at(e.index);
 
                 // extract the entry into memory
@@ -173,17 +173,17 @@ void XdbfDialog::showContextMenu(QPoint p)
             XdbfEntry xentry;
 
             // get the xdbf entry
-            if (e.type == Achievement)
+            if (e.type == EntryType::Achievement)
                 xentry = gpd->xdbf->achievements.entries.at(e.index);
-            else if (e.type == Image)
+            else if (e.type == EntryType::Image)
                 xentry = gpd->xdbf->images.at(e.index);
-            else if (e.type == Setting)
+            else if (e.type == EntryType::Setting)
                 xentry = gpd->xdbf->settings.entries.at(e.index);
-            else if (e.type == Title)
+            else if (e.type == EntryType::Title)
                 xentry = gpd->xdbf->titlesPlayed.entries.at(e.index);
-            else if (e.type == String)
+            else if (e.type == EntryType::String)
                 xentry = gpd->xdbf->strings.at(e.index);
-            else if (e.type == AvatarAward)
+            else if (e.type == EntryType::AvatarAward)
                 xentry = gpd->xdbf->avatarAwards.entries.at(e.index);
 
             // open the file and get the length
@@ -206,17 +206,17 @@ void XdbfDialog::showContextMenu(QPoint p)
                 *modified = true;
 
             // get the xdbf entry again so we can update the UI
-            if (e.type == Achievement)
+            if (e.type == EntryType::Achievement)
                 xentry = gpd->xdbf->achievements.entries.at(e.index);
-            else if (e.type == Image)
+            else if (e.type == EntryType::Image)
                 xentry = gpd->xdbf->images.at(e.index);
-            else if (e.type == Setting)
+            else if (e.type == EntryType::Setting)
                 xentry = gpd->xdbf->settings.entries.at(e.index);
-            else if (e.type == Title)
+            else if (e.type == EntryType::Title)
                 xentry = gpd->xdbf->titlesPlayed.entries.at(e.index);
-            else if (e.type == String)
+            else if (e.type == EntryType::String)
                 xentry = gpd->xdbf->strings.at(e.index);
-            else if (e.type == AvatarAward)
+            else if (e.type == EntryType::AvatarAward)
                 xentry = gpd->xdbf->avatarAwards.entries.at(e.index);
 
             // update the entry in the UI
@@ -286,12 +286,12 @@ std::optional<Entry> XdbfDialog::indexToEntry(u32 index)
     // The tree lists the entry tables in this order; walk them until the row
     // falls inside one.
     const std::pair<size_t, EntryType> tables[] = {
-        {gpd->xdbf->achievements.entries.size(), Achievement},
-        {gpd->xdbf->images.size(), Image},
-        {gpd->xdbf->settings.entries.size(), Setting},
-        {gpd->xdbf->titlesPlayed.entries.size(), Title},
-        {gpd->xdbf->strings.size(), String},
-        {gpd->xdbf->avatarAwards.entries.size(), AvatarAward},
+        {gpd->xdbf->achievements.entries.size(), EntryType::Achievement},
+        {gpd->xdbf->images.size(), EntryType::Image},
+        {gpd->xdbf->settings.entries.size(), EntryType::Setting},
+        {gpd->xdbf->titlesPlayed.entries.size(), EntryType::Title},
+        {gpd->xdbf->strings.size(), EntryType::String},
+        {gpd->xdbf->avatarAwards.entries.size(), EntryType::AvatarAward},
     };
 
     u32 offset = index;
@@ -325,7 +325,7 @@ void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
     const Entry &e = *mapped;
     switch (e.type)
     {
-        case String:
+        case EntryType::String:
         {
             QString str = QString::fromStdWString(gpd->strings.at(e.index).ws);
             if (str.trimmed() != "")
@@ -336,31 +336,31 @@ void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
                         "<html><center><h3>Unicode String</h3><br /><i>Empty</i></center></html>");
             break;
         }
-        case Setting:
+        case EntryType::Setting:
         {
             SettingEntry setting = gpd->settings.at(e.index);
 
             switch (setting.type)
             {
-                case Int32:
+                case SettingEntryType::Int32:
                     QMessageBox::about(this, "Setting",
                             "<html><center><h3>Int32 Setting</h3><br />" + QString::number(setting.int32) + "</center></html>");
                     break;
-                case Int64:
+                case SettingEntryType::Int64:
                     QMessageBox::about(this, "Setting",
                             "<html><center><h3>Int64 Setting</h3><br />" + QString::number(setting.int64) + "</center></html>");
                     break;
-                case Float:
+                case SettingEntryType::Float:
                     QMessageBox::about(this, "Setting",
                             "<html><center><h3>Float Setting</h3><br />" + QString::number(setting.floatData) +
                             "</center></html>");
                     break;
-                case Double:
+                case SettingEntryType::Double:
                     QMessageBox::about(this, "Setting",
                             "<html><center><h3>Double Setting</h3><br />" + QString::number(setting.doubleData) +
                             "</center></html>");
                     break;
-                case UnicodeString:
+                case SettingEntryType::UnicodeString:
                 {
                     QString str = QString::fromStdWString(setting.str);
                     if (str.trimmed() != "")
@@ -371,7 +371,7 @@ void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
                                 "<html><center><h3>String Setting</h3><br /><i>Empty</i></center></html>");
                     break;
                 }
-                case TimeStamp:
+                case SettingEntryType::TimeStamp:
                     QMessageBox::about(this, "Setting",
                             "<html><center><h3>Timestamp Setting</h3><br />" + ToQDateTime(setting.timeStamp).toString() + "</center></html>");
                     break;
@@ -381,7 +381,7 @@ void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)
             }
             break;
         }
-        case Image:
+        case EntryType::Image:
         {
             const auto &imageEntry = gpd->images.at(e.index);
             QByteArray imageBuff(reinterpret_cast<const char*>(imageEntry.image.data()),

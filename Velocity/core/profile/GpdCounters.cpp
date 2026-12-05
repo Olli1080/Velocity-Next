@@ -13,7 +13,7 @@ namespace
                 return setting;
 
         SettingEntry setting;
-        setting.type = Int32;
+        setting.type = SettingEntryType::Int32;
         setting.int32 = 0;
         gpd.CreateSettingEntry(&setting, id);
         return setting;
@@ -36,18 +36,18 @@ namespace
 
 void EnsureInt32Setting(GpdBase &gpd, SettingEntry &setting, u64 id)
 {
-    if (setting.entry.type != 0)
+    if (setting.entry.type != EntryType::Undefined)
         return;
 
-    setting.type = Int32;
+    setting.type = SettingEntryType::Int32;
     setting.int32 = 0;
     gpd.CreateSettingEntry(&setting, id);
 }
 
 void AddToGamercardTotals(DashboardGpd &dashboard, int achievements, int gamerscore)
 {
-    EnsureInt32Setting(dashboard, dashboard.achievementsUnlocked, GamercardAchievementsEarned);
-    EnsureInt32Setting(dashboard, dashboard.gamerscoreUnlocked, GamercardCred);
+    EnsureInt32Setting(dashboard, dashboard.achievementsUnlocked, SettingIDs::GamercardAchievementsEarned);
+    EnsureInt32Setting(dashboard, dashboard.gamerscoreUnlocked, SettingIDs::GamercardCred);
 
     if (achievements != 0)
     {
@@ -65,14 +65,14 @@ void AddToGamercardTotals(DashboardGpd &dashboard, int achievements, int gamersc
 
 void AddToTitleSettings(GameGpd &gpd, int achievements, int gamerscore)
 {
-    AddToInt32(gpd, GamercardTitleAchievementsEarned, achievements);
-    AddToInt32(gpd, GamercardTitleCredEarned, gamerscore);
+    AddToInt32(gpd, SettingIDs::GamercardTitleAchievementsEarned, achievements);
+    AddToInt32(gpd, SettingIDs::GamercardTitleCredEarned, gamerscore);
 }
 
 void SetTitleSettings(GameGpd &gpd, u32 achievements, u32 gamerscore)
 {
-    SetInt32(gpd, GamercardTitleAchievementsEarned, achievements);
-    SetInt32(gpd, GamercardTitleCredEarned, gamerscore);
+    SetInt32(gpd, SettingIDs::GamercardTitleAchievementsEarned, achievements);
+    SetInt32(gpd, SettingIDs::GamercardTitleCredEarned, gamerscore);
 }
 
 } // namespace ProfileEditing

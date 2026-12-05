@@ -31,14 +31,14 @@ XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
 
     try {
         // load the module flags
-        u32 moduleFlags = xex->GetModuleFlags();
-        ui->chkTitleModule->setChecked(!!(moduleFlags & ModuleTitle));
-        ui->chkDeltaPatch->setChecked(!!(moduleFlags & ModulePatchDelta));
-        ui->chkDLL->setChecked(!!(moduleFlags & ModuleDLL));
-        ui->chkExportsToTitle->setChecked(!!(moduleFlags & ModuleExportsToTitle));
-        ui->chkFullPatch->setChecked(!!(moduleFlags & ModulePatchFull));
-        ui->chkSystemDebugger->setChecked(!!(moduleFlags & ModuleSystemDebugger));
-        ui->chkUserMode->setChecked(!!(moduleFlags & ModuleUserMode));
+        const XexModuleFlag moduleFlags = xex->GetModuleFlags();
+        ui->chkTitleModule->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::Title));
+        ui->chkDeltaPatch->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::PatchDelta));
+        ui->chkDLL->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::DLL));
+        ui->chkExportsToTitle->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::ExportsToTitle));
+        ui->chkFullPatch->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::PatchFull));
+        ui->chkSystemDebugger->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::SystemDebugger));
+        ui->chkUserMode->setChecked(XboxInternals::HasFlag(moduleFlags, XexModuleFlag::UserMode));
     } catch (...) {
         // Ignore if module flags fail
     }
@@ -49,21 +49,21 @@ XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
     ui->imgEsrbRating->setPixmap(QPixmap(esrbRatingIconPath));
 
     QString pegiRatingIconPath;
-    if (xex->GetPegiRating() == PEGI_Unrated)
+    if (xex->GetPegiRating() == PEGIRating::Unrated)
         pegiRatingIconPath = ":/Images/HiddenAchievement.png";
     else
         pegiRatingIconPath = ":/Images/pegi_" + QString::fromStdString(xex->GetPegiRatingText()) + ".jpg";
     ui->imgPegiRating->setPixmap(QPixmap(pegiRatingIconPath));
 
     QString oflcAuRating;
-    if (xex->GetOflcAURating() == OFLCAU_UNRATED)
+    if (xex->GetOflcAURating() == OFLCAURating::Unrated)
         pegiRatingIconPath = ":/Images/HiddenAchievement.png";
     else
         oflcAuRating = ":/Images/rating_oflc_au_" + QString::fromStdString(xex->GetOflcAURatingText()) + ".png";
     ui->imgOflcAU->setPixmap(QPixmap(oflcAuRating));
 
     QString oflcNzRating;
-    if (xex->GetOflcNZRating() == OFLCNZ_UNRATED)
+    if (xex->GetOflcNZRating() == OFLCNZRating::Unrated)
         oflcNzRating = ":/Images/HiddenAchievement.png";
     else
         oflcNzRating = ":/Images/rating_oflc_nz_" + QString::fromStdString(xex->GetOflcNZRatingText()) + ".png";
@@ -102,13 +102,13 @@ XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
     AddExecutableProperty("Title Workspace Size", xex->GetTitleWorkspaceSize());
 
     // load game regions
-    ui->chkNorthAmerica->setChecked(xex->HasRegion(XexRegionNorthAmerica));
-    ui->chkJapan->setChecked(xex->HasRegion(XexRegionJapan));
-    ui->chkChina->setChecked(xex->HasRegion(XexRegionChina));
-    ui->chkRestOfAsia->setChecked(xex->HasRegion(XexRegionRestOfAsia));
-    ui->chkAustraliaNewZealand->setChecked(xex->HasRegion(XexRegionAustraliaNewZealand));
-    ui->chkRestOfEurope->setChecked(xex->HasRegion(XexRegionRestOfEurope));
-    ui->chkRestOfWorld->setChecked(xex->HasRegion(XexRegionRestOfWorld));
+    ui->chkNorthAmerica->setChecked(xex->HasRegion(XexRegion::NorthAmerica));
+    ui->chkJapan->setChecked(xex->HasRegion(XexRegion::Japan));
+    ui->chkChina->setChecked(xex->HasRegion(XexRegion::China));
+    ui->chkRestOfAsia->setChecked(xex->HasRegion(XexRegion::RestOfAsia));
+    ui->chkAustraliaNewZealand->setChecked(xex->HasRegion(XexRegion::AustraliaNewZealand));
+    ui->chkRestOfEurope->setChecked(xex->HasRegion(XexRegion::RestOfEurope));
+    ui->chkRestOfWorld->setChecked(xex->HasRegion(XexRegion::RestOfWorld));
 
     // load the security info
     ui->lblImageSize->setText("0x" + QString::fromStdString(Utils::ConvertToHexString(xex->GetImageSize())));
@@ -118,45 +118,45 @@ XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
     ui->lblLANKey->setText(QString::fromStdString(Utils::ConvertToHexString(xex->GetLANKey(), 0x10)));
 
     // load the allowed media types
-    u32 allowedMediaTypes = xex->GetAllowedMediaTypes();
-    ui->chkHardDisk->setChecked(!!(allowedMediaTypes & HardDisk));
-    ui->chkDVDX2->setChecked(!!(allowedMediaTypes & DVDX2));
-    ui->chkDVDCD->setChecked(!!(allowedMediaTypes & DVDCD));
-    ui->chkDVD5->setChecked(!!(allowedMediaTypes & DVD5));
-    ui->chkDVD9->setChecked(!!(allowedMediaTypes & DVD9));
-    ui->chkSystemFlash->setChecked(!!(allowedMediaTypes & SystemFlash));
-    ui->chkMemoryUnit->setChecked(!!(allowedMediaTypes & MemoryUnit));
-    ui->chkMassStorageDevice->setChecked(!!(allowedMediaTypes & MassStorageDevice));
-    ui->chkSMBFileSystem->setChecked(!!(allowedMediaTypes & SMBFileSystem));
-    ui->chkDirectFromRAM->setChecked(!!(allowedMediaTypes & DirectFromRAM));
-    ui->chkSecureOpticalDevice->setChecked(!!(allowedMediaTypes & SecureVirtualOpticalDevice));
-    ui->chkWirelessNStorageDevice->setChecked(!!(allowedMediaTypes & WirelessNStorageDevice));
-    ui->chkSystemExtendedPartition->setChecked(!!(allowedMediaTypes & SystemExtendedPartition));
-    ui->chkSystemAuxillaryPartition->setChecked(!!(allowedMediaTypes & SystemAuxillaryPartition));
-    ui->chkInsecurePackage->setChecked(!!(allowedMediaTypes & InsecurePackage));
-    ui->chkSaveGamePackage->setChecked(!!(allowedMediaTypes & SaveGamePackage));
-    ui->chkLocallySignedPackage->setChecked(!!(allowedMediaTypes & LocallySignedPackage));
-    ui->chkLiveSignedPackage->setChecked(!!(allowedMediaTypes & LiveSignedPackage));
-    ui->chkXboxPlatformPackage->setChecked(!!(allowedMediaTypes & XboxPlatformPackage));
+    const XexAllowedMediaType allowedMediaTypes = xex->GetAllowedMediaTypes();
+    ui->chkHardDisk->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::HardDisk));
+    ui->chkDVDX2->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::DVDX2));
+    ui->chkDVDCD->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::DVDCD));
+    ui->chkDVD5->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::DVD5));
+    ui->chkDVD9->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::DVD9));
+    ui->chkSystemFlash->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SystemFlash));
+    ui->chkMemoryUnit->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::MemoryUnit));
+    ui->chkMassStorageDevice->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::MassStorageDevice));
+    ui->chkSMBFileSystem->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SMBFileSystem));
+    ui->chkDirectFromRAM->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::DirectFromRAM));
+    ui->chkSecureOpticalDevice->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SecureVirtualOpticalDevice));
+    ui->chkWirelessNStorageDevice->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::WirelessNStorageDevice));
+    ui->chkSystemExtendedPartition->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SystemExtendedPartition));
+    ui->chkSystemAuxillaryPartition->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SystemAuxillaryPartition));
+    ui->chkInsecurePackage->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::InsecurePackage));
+    ui->chkSaveGamePackage->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::SaveGamePackage));
+    ui->chkLocallySignedPackage->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::LocallySignedPackage));
+    ui->chkLiveSignedPackage->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::LiveSignedPackage));
+    ui->chkXboxPlatformPackage->setChecked(XboxInternals::HasFlag(allowedMediaTypes, XexAllowedMediaType::XboxPlatformPackage));
 
     // load the image flags
-    u32 imageFlags = xex->GetImageFlags();
-    ui->chkXgd2MediaOnly->setChecked(!!(imageFlags & XGD2MediaOnly));
-    ui->chkCardeaKey->setChecked(!!(imageFlags & CardeaKey));
-    ui->chkXeikaKey->setChecked(!!(imageFlags & XeikaKey));
-    ui->chkTitleUserMode->setChecked(!!(imageFlags & TitleUserMode));
-    ui->chkSystemUserMode->setChecked(!!(imageFlags & SystemUserMode));
-    ui->chkOrange0->setChecked(!!(imageFlags & Orange0));
-    ui->chkOrange1->setChecked(!!(imageFlags & Orange1));
-    ui->chkOrange2->setChecked(!!(imageFlags & Orange2));
-    ui->chkIptvSignupApplication->setChecked(!!(imageFlags & IPTVSignupApplication));
-    ui->chkIptvTitleApplication->setChecked(!!(imageFlags & IPTVTitleApplication));
-    ui->chkKeyvaultPrivilegesRequired->setChecked(!!(imageFlags & KeyvaultPrivilegesRequired));
-    ui->chkOnlineActivationRequired->setChecked(!!(imageFlags & OnlineActivationRequired));
-    ui->chkPageSize4KB->setChecked(!!(imageFlags & PageSize4KB));
-    ui->chkNoGameRegion->setChecked(!!(imageFlags & NoGameRegion));
-    ui->chkRevocationCheckOptional->setChecked(!!(imageFlags & RevocationCheckOptional));
-    ui->chkRevocationCheckRequired->setChecked(!!(imageFlags & RevocationCheckRequired));
+    const XexImageFlag imageFlags = xex->GetImageFlags();
+    ui->chkXgd2MediaOnly->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::XGD2MediaOnly));
+    ui->chkCardeaKey->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::CardeaKey));
+    ui->chkXeikaKey->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::XeikaKey));
+    ui->chkTitleUserMode->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::TitleUserMode));
+    ui->chkSystemUserMode->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::SystemUserMode));
+    ui->chkOrange0->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::Orange0));
+    ui->chkOrange1->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::Orange1));
+    ui->chkOrange2->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::Orange2));
+    ui->chkIptvSignupApplication->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::IPTVSignupApplication));
+    ui->chkIptvTitleApplication->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::IPTVTitleApplication));
+    ui->chkKeyvaultPrivilegesRequired->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::KeyvaultPrivilegesRequired));
+    ui->chkOnlineActivationRequired->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::OnlineActivationRequired));
+    ui->chkPageSize4KB->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::PageSize4KB));
+    ui->chkNoGameRegion->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::NoGameRegion));
+    ui->chkRevocationCheckOptional->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::RevocationCheckOptional));
+    ui->chkRevocationCheckRequired->setChecked(XboxInternals::HasFlag(imageFlags, XexImageFlag::RevocationCheckRequired));
 
     // load the box art
     boxArtRetriever = new BoxArtRetriever(this);

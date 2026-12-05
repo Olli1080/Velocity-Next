@@ -37,7 +37,7 @@ TestPackage::TestPackage(const PackageContents &contents) :
 {
     try
     {
-        StfsPackage created(Utils::PathToUtf8(packagePath), StfsPackageCreate);
+        StfsPackage created(Utils::PathToUtf8(packagePath), StfsPackageFlags::Create);
         XContentHeader &header = *created.metaData;
         header.magic = contents.magic;
         header.contentType = contents.contentType;

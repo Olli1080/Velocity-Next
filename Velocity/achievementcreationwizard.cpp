@@ -103,7 +103,7 @@ void AchievementCreationWizard::onFinished(int result)
         achievement->lockedDescription = ui->txtLockDesc->toPlainText().toStdWString();
         achievement->unlockedDescription = ui->txtUnlockDesc->toPlainText().toStdWString();
         achievement->gamerscore = ui->spnGamerscore->value();
-        achievement->flags = (ui->cmbxType->currentIndex() + 1) | (ui->cmbxSecret->currentIndex() << 3);
+        achievement->flags = static_cast<AchievementFlags>((ui->cmbxType->currentIndex() + 1) | (ui->cmbxSecret->currentIndex() << 3));
         achievement->unlockTime = std::nullopt;
         achievement->structSize = 0x1C;
 

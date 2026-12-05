@@ -55,7 +55,7 @@ void Account::parseFile()
     io->SetPosition(0);
 
     // read the data
-    account.reservedFlags = io->ReadDword();
+    account.reservedFlags = static_cast<ReservedFlags>(io->ReadDword());
     account.liveFlags = io->ReadDword();
     account.gamertag = io->ReadWString(16);
 
@@ -79,17 +79,17 @@ void Account::parseFile()
 
 bool Account::IsPasscodeEnabled()
 {
-    return (account.reservedFlags & PasswordProtected) != 0;
+    return XboxInternals::HasFlag(account.reservedFlags, ReservedFlags::PasswordProtected);
 }
 
 bool Account::IsLiveEnabled()
 {
-    return (account.reservedFlags & LiveEnabled) != 0;
+    return XboxInternals::HasFlag(account.reservedFlags, ReservedFlags::LiveEnabled);
 }
 
 bool Account::IsRecovering()
 {
-    return (account.reservedFlags & Recovering) != 0;
+    return XboxInternals::HasFlag(account.reservedFlags, ReservedFlags::Recovering);
 }
 
 bool Account::IsParentalControlled()
@@ -130,28 +130,28 @@ u64 Account::GetXUID()
 void Account::SetPasscodeEnabled(bool b)
 {
     if (b)
-        account.reservedFlags |= PasswordProtected;
+        account.reservedFlags |= ReservedFlags::PasswordProtected;
     else
-        account.reservedFlags &= (~PasswordProtected);
+        account.reservedFlags &= (~ReservedFlags::PasswordProtected);
 }
 
 void Account::SetLiveEnabled(bool b)
 {
     if (b)
-        account.reservedFlags |= LiveEnabled;
+        account.reservedFlags |= ReservedFlags::LiveEnabled;
     else
     {
-        account.reservedFlags &= (~LiveEnabled);
-        account.serviceProvider = LiveDisabled;
+        account.reservedFlags &= (~ReservedFlags::LiveEnabled);
+        account.serviceProvider = XboxLiveServiceProvider::Disabled;
     }
 }
 
 void Account::SetRecovering(bool b)
 {
     if (b)
-        account.reservedFlags |= Recovering;
+        account.reservedFlags |= ReservedFlags::Recovering;
     else
-        account.reservedFlags &= (~Recovering);
+        account.reservedFlags &= (~ReservedFlags::Recovering);
 }
 
 void Account::SetParentalControlled(bool b)
@@ -188,19 +188,19 @@ void Account::SetXUID(u64 xuid)
 void Account::SetSubscriptionTier(SubscriptionTier tier)
 {
     account.cachedUserFlags &= (~0xF0000);
-    account.cachedUserFlags |= (tier << 16);
+    account.cachedUserFlags |= (static_cast<u32>(tier) << 16);
 }
 
 void Account::SetCountry(XboxLiveCountry country)
 {
     account.cachedUserFlags &= (~0xFF00);
-    account.cachedUserFlags |= (country << 8);
+    account.cachedUserFlags |= (static_cast<u32>(country) << 8);
 }
 
 void Account::SetLanguage(ConsoleLanguage language)
 {
     account.cachedUserFlags &= (~0x3E000000);
-    account.cachedUserFlags |= (language << 25);
+    account.cachedUserFlags |= (static_cast<u32>(language) << 25);
 }
 
 void Account::SetGamertag(std::wstring gamertag)
@@ -240,7 +240,7 @@ void Account::decryptAccount(std::string encryptedPath, std::string *decryptedPa
     auto hmacSha1 = Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
 
     // set the hmac-sha1 key
-    if (consoleType == Retail)
+    if (consoleType == ConsoleType::Retail)
         hmacSha1->set_key(RETAIL_KEY, 0x10);
     else
         hmacSha1->set_key(DEVKIT_KEY, 0x10);
@@ -306,7 +306,7 @@ void Account::encryptAccount(std::string decryptedPath, ConsoleType consoleType,
     auto hmacSha1 = Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
 
     // set the hmac-sha1 key
-    if (consoleType == Retail)
+    if (consoleType == ConsoleType::Retail)
         hmacSha1->set_key(RETAIL_KEY, 0x10);
     else
         hmacSha1->set_key(DEVKIT_KEY, 0x10);
@@ -354,7 +354,7 @@ void Account::WriteFile()
     io->SetPosition(0);
 
     // Write the information
-    io->Write(account.reservedFlags);
+    io->Write(XboxInternals::ToUnderlying(account.reservedFlags));
     io->Write(account.liveFlags);
     // The gamertag field is 0x20 bytes: up to 15 UTF-16 characters and the
     // terminator. A longer one made the padding length below wrap around.

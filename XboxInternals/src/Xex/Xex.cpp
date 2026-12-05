@@ -60,12 +60,12 @@ namespace
 
 Xex::Xex(BaseIO *io) :
     io(io), firstResourceFileAddr(0xFFFFFFFF),
-    esrbRating(ESRB_RP), pegiRating(PEGI_Unrated), pegifiRating(PEGIFI_Unrated),
-    pegiptRating(PEGIPT_Unrated), pegibbfcRating(PEGIBBF_Unrated),
-    oflcAURating(OFLCAU_UNRATED), oflcNZRating(OFLCNZ_UNRATED),
+    esrbRating(ESRBRating::RP), pegiRating(PEGIRating::Unrated), pegifiRating(PEGIFIRating::Unrated),
+    pegiptRating(PEGIPTRating::Unrated), pegibbfcRating(PEGIBBFCRating::Unrated),
+    oflcAURating(OFLCAURating::Unrated), oflcNZRating(OFLCNZRating::Unrated),
     imageBaseAddress(0), entryPoint(0), originalBaseAddress(0), defaultStackSize(0),
     defaultFileSystemCacheSize(0), defaultHeapSize(0), titleWorkspaceSize(0),
-    encrypted(false), headerHashValid(false), encryptionState(Decrypted), compressionState(XexDecompressed),
+    encrypted(false), headerHashValid(false), encryptionState(XexEncryptionState::Decrypted), compressionState(XexCompressionState::Decompressed),
     compressedBlockSize(0), compressedBlock0Size(0), compressedBlock0Sha1()
 {
     Parse();
@@ -73,12 +73,12 @@ Xex::Xex(BaseIO *io) :
 
 Xex::Xex(std::string fileName) :
     io(nullptr), ownedIO(std::make_unique<FileIO>(fileName)), firstResourceFileAddr(0xFFFFFFFF),
-    esrbRating(ESRB_RP), pegiRating(PEGI_Unrated), pegifiRating(PEGIFI_Unrated),
-    pegiptRating(PEGIPT_Unrated), pegibbfcRating(PEGIBBF_Unrated),
-    oflcAURating(OFLCAU_UNRATED), oflcNZRating(OFLCNZ_UNRATED),
+    esrbRating(ESRBRating::RP), pegiRating(PEGIRating::Unrated), pegifiRating(PEGIFIRating::Unrated),
+    pegiptRating(PEGIPTRating::Unrated), pegibbfcRating(PEGIBBFCRating::Unrated),
+    oflcAURating(OFLCAURating::Unrated), oflcNZRating(OFLCNZRating::Unrated),
     imageBaseAddress(0), entryPoint(0), originalBaseAddress(0), defaultStackSize(0),
     defaultFileSystemCacheSize(0), defaultHeapSize(0), titleWorkspaceSize(0),
-    encrypted(false), headerHashValid(false), encryptionState(Decrypted), compressionState(XexDecompressed),
+    encrypted(false), headerHashValid(false), encryptionState(XexEncryptionState::Decrypted), compressionState(XexCompressionState::Decompressed),
     compressedBlockSize(0), compressedBlock0Size(0), compressedBlock0Sha1()
 {
     io = ownedIO.get();
@@ -109,7 +109,7 @@ std::vector<XexResourceFileEntry> Xex::GetResourceFileInfo() const
     return resourceFiles;
 }
 
-u32 Xex::GetModuleFlags() const
+XexModuleFlag Xex::GetModuleFlags() const
 {
     return header.moduleFlags;
 }
@@ -123,15 +123,15 @@ std::string Xex::GetEsrbRatingText() const
 {
     switch (esrbRating)
     {
-        case ESRB_EC:
+        case ESRBRating::EC:
             return "EC";
-        case ESRB_E:
+        case ESRBRating::E:
             return "E";
-        case ESRB_10:
+        case ESRBRating::E10Plus:
             return "E10";
-        case ESRB_T:
+        case ESRBRating::T:
             return "T";
-        case ESRB_M:
+        case ESRBRating::M:
             return "M";
         default:
             return "RP";
@@ -147,15 +147,15 @@ std::string Xex::GetPegiRatingText() const
 {
     switch (pegiRating)
     {
-        case PEGI_3:
+        case PEGIRating::Age3:
             return "3";
-        case PEGI_7:
+        case PEGIRating::Age7:
             return "7";
-        case PEGI_12:
+        case PEGIRating::Age12:
             return "12";
-        case PEGI_16:
+        case PEGIRating::Age16:
             return "16";
-        case PEGI_18:
+        case PEGIRating::Age18:
             return "18";
         default:
             return "Unrated";
@@ -171,13 +171,13 @@ std::string Xex::GetOflcAURatingText() const
 {
     switch (oflcAURating)
     {
-        case OFLCAU_G:
+        case OFLCAURating::G:
             return "G";
-        case OFLCAU_PG:
+        case OFLCAURating::PG:
             return "PG";
-        case OFLCAU_M:
+        case OFLCAURating::M:
             return "M";
-        case OFLCAU_MA15_PLUS:
+        case OFLCAURating::MA15Plus:
             return "MA15";
         default:
             return "Unrated";
@@ -193,15 +193,15 @@ std::string Xex::GetOflcNZRatingText() const
 {
     switch (oflcNZRating)
     {
-        case OFLCNZ_G:
+        case OFLCNZRating::G:
             return "G";
-        case OFLCNZ_PG:
+        case OFLCNZRating::PG:
             return "PG";
-        case OFLCNZ_M:
+        case OFLCNZRating::M:
             return "M";
-        case OFLCNZ_MA15_PLUS:
+        case OFLCNZRating::MA15Plus:
             return "MA15";
-        case OFLCNZ_R16:
+        case OFLCNZRating::R16:
             return "R16";
         default:
             return "Unrated";
@@ -248,7 +248,7 @@ u32 Xex::GetTitleWorkspaceSize() const
     return titleWorkspaceSize;
 }
 
-u32 Xex::GetAllowedMediaTypes() const
+XexAllowedMediaType Xex::GetAllowedMediaTypes() const
 {
     return securityInfo.allowedMediaTypes;
 }
@@ -322,15 +322,15 @@ void Xex::ExtractResource(std::string resourceName, std::string outPath)
 
 void Xex::ExtractData(std::string path)
 {
-    if (compressionState == XexDecompressed && IsEncrypted())
+    if (compressionState == XexCompressionState::Decompressed && IsEncrypted())
         ExtractDecryptedData(path);
-    else if (compressionState == XexCompressed)
+    else if (compressionState == XexCompressionState::Compressed)
         ExtractDecompressedData(path);
-    else if (compressionState == XexSupercompressed)
+    else if (compressionState == XexCompressionState::Supercompressed)
         ExtractCompressedData(path);
-    else if (compressionState == XexDeltaCompressed)
+    else if (compressionState == XexCompressionState::DeltaCompressed)
         throw XboxInternals::Error("XEX: Delta compression (type 3) is not supported yet.\n");
-    else if (compressionState == XexDecompressed)
+    else if (compressionState == XexCompressionState::Decompressed)
     {
         // Plain, unencrypted image: copy the raw bytes after the header. The
         // old ExtractData2 handled this case; keep it so the alias does not
@@ -501,7 +501,7 @@ void Xex::ExtractData2(std::string path)
 
 bool Xex::HasRegion(XexRegion region)
 {
-    return !!(securityInfo.regions & region);
+    return XboxInternals::HasFlag(securityInfo.regions, region);
 }
 
 void Xex::SetRegion(XexRegion region)
@@ -509,7 +509,7 @@ void Xex::SetRegion(XexRegion region)
     securityInfo.regions |= region;
 }
 
-u32 Xex::GetImageFlags() const
+XexImageFlag Xex::GetImageFlags() const
 {
     return securityInfo.imageFlags;
 }
@@ -558,11 +558,11 @@ std::string Xex::GetEncryptionStateStr() const
 {
     switch (encryptionState)
     {
-        case RetailEncrypted:
+        case XexEncryptionState::RetailEncrypted:
             return "Retail Encrypted";
-        case DevKitEncrypted:
+        case XexEncryptionState::DevKitEncrypted:
             return "DevKit Encrypted";
-        case Decrypted:
+        case XexEncryptionState::Decrypted:
             return "Decrypted";
         default:
             throw XboxInternals::Error("XEX: Unknown encryption state");
@@ -583,13 +583,13 @@ std::string Xex::GetCompressionStateStr() const
 {
     switch (compressionState)
     {
-        case XexCompressed:
+        case XexCompressionState::Compressed:
             return "Compressed";
-        case XexSupercompressed:
+        case XexCompressionState::Supercompressed:
             return "Super compressed";
-        case XexDeltaCompressed:
+        case XexCompressionState::DeltaCompressed:
             return "Delta compressed";
-        case XexDecompressed:
+        case XexCompressionState::Decompressed:
             return "Decompressed";
         default:
             throw XboxInternals::Error("XEX: Invalid compression state.");
@@ -599,13 +599,13 @@ std::string Xex::GetCompressionStateStr() const
 void Xex::Parse()
 {
     io->SetPosition(0);
-    io->SetEndian(BigEndian);
+    io->SetEndian(EndianType::Big);
 
     // read the header
     header.magic = io->ReadDword();
     if (header.magic != XEX_HEADER_MAGIC)
         throw XboxInternals::Error("XEX: Invalid header magic.");
-    header.moduleFlags = io->ReadDword();
+    header.moduleFlags = static_cast<XexModuleFlag>(io->ReadDword());
     header.dataAddress = io->ReadDword();
     header.reserved = io->ReadDword();
     header.headerAddress = io->ReadDword();
@@ -626,7 +626,7 @@ void Xex::Parse()
     securityInfo.imageSize = io->ReadDword();
     io->ReadBytes(securityInfo.pirsRsaSignature, 0x100);
     securityInfo.imageInfoSize = io->ReadDword();
-    securityInfo.imageFlags = io->ReadDword();
+    securityInfo.imageFlags = static_cast<XexImageFlag>(io->ReadDword());
     securityInfo.loadAddress = io->ReadDword();
     io->ReadBytes(securityInfo.sectionHash, 0x14);
     securityInfo.importTableSize = io->ReadDword();
@@ -635,8 +635,8 @@ void Xex::Parse()
     io->ReadBytes(securityInfo.key, XEX_AES_BLOCK_SIZE);
     securityInfo.exportTableSize = io->ReadDword();
     io->ReadBytes(securityInfo.headerHash, 0x14);
-    securityInfo.regions = io->ReadDword();
-    securityInfo.allowedMediaTypes = io->ReadDword();
+    securityInfo.regions = static_cast<XexRegion>(io->ReadDword());
+    securityInfo.allowedMediaTypes = static_cast<XexAllowedMediaType>(io->ReadDword());
 
     // XexpVerifyXexHeaders. The header hash does not depend on the image key,
     // so it also verifies images whose data uses an unsupported key.
@@ -649,7 +649,7 @@ void Xex::Parse()
     // preserve the position in the file, the key probes change it
     u64 position = io->GetPosition();
 
-    if (compressionState == XexSupercompressed)
+    if (compressionState == XexCompressionState::Supercompressed)
     {
         // A compressed image does not start with a DOS header, so the MZ probe
         // below cannot work: identify the key with the signed digest of the
@@ -658,18 +658,18 @@ void Xex::Parse()
     }
     else if (TryKey(XEX_RETAIL_KEY))
     {
-        encryptionState = RetailEncrypted;
+        encryptionState = XexEncryptionState::RetailEncrypted;
         key = XEX_RETAIL_KEY;
     }
     else if (TryKey(XEX_DEVKIT_KEY))
     {
-        encryptionState = DevKitEncrypted;
+        encryptionState = XexEncryptionState::DevKitEncrypted;
         key = XEX_DEVKIT_KEY;
     }
     else
     {
         // Neither key worked - might be unencrypted or use a different encryption
-        encryptionState = Decrypted;
+        encryptionState = XexEncryptionState::Decrypted;
         // Keep key as RETAIL_KEY for the session key decryption below
     }
 
@@ -682,7 +682,7 @@ void Xex::Parse()
     aes->decrypt(decryptedKey);
 
     // determine the page size
-    if (securityInfo.imageFlags & PageSize4KB)
+    if (XboxInternals::HasFlag(securityInfo.imageFlags, XexImageFlag::PageSize4KB))
         pageSize = 0x1000;
     else
         pageSize = 0x10000;
@@ -696,10 +696,10 @@ void Xex::Parse()
         // the bottom 4 bits are the type, the rest are the size of the entry in pages
         u32 entryInfo = io->ReadDword();
 
-        const u32 sectionType = entryInfo & 0x0F;
-        entry.type = (sectionType >= XexSectionCode && sectionType <= XexSectionReadOnlyData)
-                         ? static_cast<XexSectionType>(sectionType)
-                         : XexSectionUnknown;
+        const auto sectionType = static_cast<XexSectionType>(entryInfo & 0x0F);
+        const bool known = sectionType == XexSectionType::Code || sectionType == XexSectionType::Data ||
+                sectionType == XexSectionType::ReadOnlyData;
+        entry.type = known ? sectionType : XexSectionType::Unknown;
         entry.totalSize = (entryInfo >> 4) * pageSize;
 
         io->ReadBytes(entry.hash, 0x14);
@@ -712,64 +712,64 @@ void Xex::ParseOptionalHeaderEntry(int index)
     // seek to the beginning of the entry
     io->SetPosition(XEX_HEADER_SIZE + index * XEX_OPTIONAL_HEADER_ENTRY_SIZE);
 
-    // Switch on the raw id: casting an arbitrary file value to the enum would
-    // create an out-of-range enumerator (UB) for unknown optional headers.
-    const u32 headerId = io->ReadDword();
+    // The enum's underlying type is u32, so any id read from the file is a
+    // valid value of it; unknown ones go to the default branch.
+    const auto headerId = static_cast<XexOptionHeaderEntryID>(io->ReadDword());
     const u32 headerData = io->ReadDword();
 
     switch (headerId)
     {
-        case SystemImportLibraries:
+        case XexOptionHeaderEntryID::SystemImportLibraries:
             ParseSystemImportLibraryTable(headerData);
             break;
-        case RatingInformation:
+        case XexOptionHeaderEntryID::RatingInformation:
             ParseRatingInformation(headerData);
             break;
-        case StaticLibraries:
+        case XexOptionHeaderEntryID::StaticLibraries:
             ParseStaticLibraryTable(headerData);
             break;
-        case OriginalPEImageName:
+        case XexOptionHeaderEntryID::OriginalPEImageName:
             ParseOriginalPEImageName(headerData);
             break;
-        case ResourceInfo:
+        case XexOptionHeaderEntryID::ResourceInfo:
             ParseResourceFileTable(headerData);
             break;
-        case ChecksumInformation:
-        case TLSData:
-        case PageHeapData:
-        case CallcapInformation:
-        case FastcapInformation:
-        case Xbox360Logo:
+        case XexOptionHeaderEntryID::ChecksumInformation:
+        case XexOptionHeaderEntryID::TLSData:
+        case XexOptionHeaderEntryID::PageHeapData:
+        case XexOptionHeaderEntryID::CallcapInformation:
+        case XexOptionHeaderEntryID::FastcapInformation:
+        case XexOptionHeaderEntryID::Xbox360Logo:
             // These optional headers are not currently processed
             break;
-        case BaseFileDescriptor:
+        case XexOptionHeaderEntryID::BaseFileDescriptor:
             ParseBaseFileDescriptor(headerData);
             break;
-        case ExecutionInfo:
+        case XexOptionHeaderEntryID::ExecutionInfo:
             ParseExecutionInfo(headerData);
             break;
-        case LANKey:
+        case XexOptionHeaderEntryID::LANKey:
             ParseLANKey(headerData);
             break;
-        case ImageBaseAddress:
+        case XexOptionHeaderEntryID::ImageBaseAddress:
             imageBaseAddress = headerData;
             break;
-        case EntryPoint:
+        case XexOptionHeaderEntryID::EntryPoint:
             entryPoint = headerData;
             break;
-        case OriginalBaseAddress:
+        case XexOptionHeaderEntryID::OriginalBaseAddress:
             originalBaseAddress = headerData;
             break;
-        case DefaultStackSize:
+        case XexOptionHeaderEntryID::DefaultStackSize:
             defaultStackSize = headerData;
             break;
-        case DefaultFileSystemCacheSize:
+        case XexOptionHeaderEntryID::DefaultFileSystemCacheSize:
             defaultFileSystemCacheSize = headerData;
             break;
-        case DefaultHeapSize:
+        case XexOptionHeaderEntryID::DefaultHeapSize:
             defaultHeapSize = headerData;
             break;
-        case TitleWorkspaceSize:
+        case XexOptionHeaderEntryID::TitleWorkspaceSize:
             titleWorkspaceSize = headerData;
             break;
     }
@@ -795,25 +795,25 @@ void Xex::ParseRatingInformation(u32 address)
     io->SetPosition(address);
 
     esrbRating = RatingOrUnrated<ESRBRating>(io->ReadByte(),
-            { ESRB_EC, ESRB_E, ESRB_10, ESRB_T, ESRB_M, ESRB_RP }, ESRB_RP);
+            { ESRBRating::EC, ESRBRating::E, ESRBRating::E10Plus, ESRBRating::T, ESRBRating::M, ESRBRating::RP }, ESRBRating::RP);
     pegiRating = RatingOrUnrated<PEGIRating>(io->ReadByte(),
-            { PEGI_3, PEGI_7, PEGI_12, PEGI_16, PEGI_18, PEGI_Unrated }, PEGI_Unrated);
+            { PEGIRating::Age3, PEGIRating::Age7, PEGIRating::Age12, PEGIRating::Age16, PEGIRating::Age18, PEGIRating::Unrated }, PEGIRating::Unrated);
     pegifiRating = RatingOrUnrated<PEGIFIRating>(io->ReadByte(),
-            { PEGIFI_3, PEGIFI_7, PEGIFI_11, PEGIFI_15, PEGIFI_18, PEGIFI_Unrated }, PEGIFI_Unrated);
+            { PEGIFIRating::Age3, PEGIFIRating::Age7, PEGIFIRating::Age11, PEGIFIRating::Age15, PEGIFIRating::Age18, PEGIFIRating::Unrated }, PEGIFIRating::Unrated);
     pegiptRating = RatingOrUnrated<PEGIPTRating>(io->ReadByte(),
-            { PEGIPT_4, PEGIPT_6, PEGIPT_12, PEGIPT_16, PEGIPT_18, PEGIPT_Unrated }, PEGIPT_Unrated);
+            { PEGIPTRating::Age4, PEGIPTRating::Age6, PEGIPTRating::Age12, PEGIPTRating::Age16, PEGIPTRating::Age18, PEGIPTRating::Unrated }, PEGIPTRating::Unrated);
     pegibbfcRating = RatingOrUnrated<PEGIBBFCRating>(io->ReadByte(),
-            { PEGIBBFC_3, PEGIBBFC_4, PEGIBBFC_7, PEGIBBFC_8, PEGIBBFC_12, PEGIBBFC_15,
-              PEGIBBFC_16, PEGIBBFC_18, PEGIBBF_Unrated }, PEGIBBF_Unrated);
+            { PEGIBBFCRating::Age3, PEGIBBFCRating::Age4, PEGIBBFCRating::Age7, PEGIBBFCRating::Age8, PEGIBBFCRating::Age12, PEGIBBFCRating::Age15,
+              PEGIBBFCRating::Age16, PEGIBBFCRating::Age18, PEGIBBFCRating::Unrated }, PEGIBBFCRating::Unrated);
 
     /*Cero*/	io->ReadByte();
     /*USK*/		io->ReadByte();
 
     oflcAURating = RatingOrUnrated<OFLCAURating>(io->ReadByte(),
-            { OFLCAU_G, OFLCAU_PG, OFLCAU_M, OFLCAU_MA15_PLUS, OFLCAU_UNRATED }, OFLCAU_UNRATED);
+            { OFLCAURating::G, OFLCAURating::PG, OFLCAURating::M, OFLCAURating::MA15Plus, OFLCAURating::Unrated }, OFLCAURating::Unrated);
     oflcNZRating = RatingOrUnrated<OFLCNZRating>(io->ReadByte(),
-            { OFLCNZ_G, OFLCNZ_PG, OFLCNZ_M, OFLCNZ_MA15_PLUS, OFLCNZ_R16, OFLCNZ_UNRATED },
-            OFLCNZ_UNRATED);
+            { OFLCNZRating::G, OFLCNZRating::PG, OFLCNZRating::M, OFLCNZRating::MA15Plus, OFLCNZRating::R16, OFLCNZRating::Unrated },
+            OFLCNZRating::Unrated);
 
     // there are more
 }
@@ -882,7 +882,7 @@ void Xex::ParseBaseFileDescriptor(u32 address)
 
     encrypted = !!(io->ReadWord());
     const u16 compression = io->ReadWord();
-    if (compression > XexDeltaCompressed)
+    if (compression > XboxInternals::ToUnderlying(XexCompressionState::DeltaCompressed))
         throw XboxInternals::Error("XEX: Unknown compression state.\n");
     compressionState = static_cast<XexCompressionState>(compression);
 
@@ -890,7 +890,7 @@ void Xex::ParseBaseFileDescriptor(u32 address)
     // 24-byte layout whose per-block sizes/digests live in the blocks
     // themselves; only the first block is described here. Type 3 is not
     // supported and is left unparsed.
-    if (compressionState == XexCompressed)
+    if (compressionState == XexCompressionState::Compressed)
     {
         if (baseFileDescriptorSize < 0x10 ||
             (baseFileDescriptorSize - 8) % XEX_COMPRESSION_BLOCK_SIZE != 0)
@@ -920,7 +920,7 @@ void Xex::ParseBaseFileDescriptor(u32 address)
                 break;
         }
     }
-    else if (compressionState == XexSupercompressed)
+    else if (compressionState == XexCompressionState::Supercompressed)
     {
         if (baseFileDescriptorSize < 0x24)
             throw XboxInternals::Error("XEX: Invalid LZX base file descriptor size.\n");
@@ -1015,7 +1015,7 @@ bool Xex::TryKey(const u8 *key)
 
     // check to see if the windows PE magic is there
     MemoryIO peIO(decryptedBuffer, XEX_AES_BLOCK_SIZE);
-    peIO.SetEndian(BigEndian);
+    peIO.SetEndian(EndianType::Big);
 
     u16 magic = peIO.ReadWord();
     return (magic == 0x4D5A); 	// 'MZ'
@@ -1093,7 +1093,7 @@ const u8 *Xex::SelectCompressedImageKey()
     // probe. Try the plaintext first (the descriptor's encryption flag is not
     // always trustworthy) and then the two master keys.
     const u8 *masterKeys[3] = { nullptr, XEX_RETAIL_KEY, XEX_DEVKIT_KEY };
-    const XexEncryptionState states[3] = { Decrypted, RetailEncrypted, DevKitEncrypted };
+    const XexEncryptionState states[3] = { XexEncryptionState::Decrypted, XexEncryptionState::RetailEncrypted, XexEncryptionState::DevKitEncrypted };
 
     std::vector<u8> decrypted(compressedBlock0Size);
     u8 digest[0x14];
@@ -1144,7 +1144,7 @@ void Xex::ExtractCompressedData(std::string path)
     if (header.dataAddress >= fileLength)
         throw XboxInternals::Error("XEX: Compressed data starts past the end of the file.\n");
 
-    const bool decrypt = (encryptionState == RetailEncrypted || encryptionState == DevKitEncrypted);
+    const bool decrypt = (encryptionState == XexEncryptionState::RetailEncrypted || encryptionState == XexEncryptionState::DevKitEncrypted);
 
     std::unique_ptr<Botan::BlockCipher> aes;
     if (decrypt)
@@ -1250,7 +1250,7 @@ void Xex::ExtractCompressedData(std::string path)
 BaseIO *Xex::GetRawDataIO()
 {
     // check if we need to decompress/decrypt anything
-    if (compressionState == XexDecompressed && !IsEncrypted())
+    if (compressionState == XexCompressionState::Decompressed && !IsEncrypted())
     {
         io->SetPosition(header.dataAddress);
         return io;

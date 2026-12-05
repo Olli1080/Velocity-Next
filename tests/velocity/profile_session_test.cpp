@@ -28,8 +28,8 @@ namespace
         ProfileSpec spec;
         spec.games = {
             { kAchievementsOnly, L"Achievements Only", { {10}, {20, UnlockState::UnlockedOffline} }, {} },
-            { kBoth, L"Both", { {5} }, { {Male} } },
-            { kAwardsOnly, L"Awards Only", {}, { {Female}, {Both} } },
+            { kBoth, L"Both", { {5} }, { {AssetGender::Male} } },
+            { kAwardsOnly, L"Awards Only", {}, { {AssetGender::Female}, {AssetGender::Both} } },
             { kNothing, L"Nothing", {}, {} },
         };
         return spec;
@@ -88,7 +88,7 @@ TEST(ProfileSession, OpensGamesWithAchievementsOrAwards)
     EXPECT_NE(session.pec(), nullptr);
     EXPECT_EQ(session.account().GetGamertag(), L"Tester");
     EXPECT_EQ(session.dashboard().motto.str, L"Motto");
-    EXPECT_EQ(session.consoleType(), Retail);
+    EXPECT_EQ(session.consoleType(), ConsoleType::Retail);
 }
 
 TEST(ProfileSession, CreatesMissingGamercardSettings)
@@ -97,10 +97,10 @@ TEST(ProfileSession, CreatesMissingGamercardSettings)
     ProfileSession session(profile.package(), OptionsFor(profile));
 
     DashboardGpd &dashboard = session.dashboard();
-    EXPECT_NE(dashboard.gamerName.entry.type, 0);
-    EXPECT_NE(dashboard.gamercardRegion.entry.type, 0);
-    EXPECT_NE(dashboard.reputation.entry.type, 0);
-    EXPECT_NE(dashboard.gamerBio.entry.type, 0);
+    EXPECT_NE(dashboard.gamerName.entry.type, EntryType::Undefined);
+    EXPECT_NE(dashboard.gamercardRegion.entry.type, EntryType::Undefined);
+    EXPECT_NE(dashboard.reputation.entry.type, EntryType::Undefined);
+    EXPECT_NE(dashboard.gamerBio.entry.type, EntryType::Undefined);
 }
 
 TEST(ProfileSession, ListsUploadCopiesByTitleId)
@@ -150,7 +150,7 @@ TEST(ProfileSession, RemovesItsTemporaryFiles)
 TEST(ProfileSession, RejectsPackagesThatAreNotProfiles)
 {
     ProfileSpec spec;
-    spec.contentType = SavedGame;
+    spec.contentType = ContentType::SavedGame;
     TestProfilePackage profile(spec);
     const ProfileOpenError error = OpenError(profile);
     EXPECT_EQ(error.title, "Invalid Package");
@@ -224,7 +224,7 @@ TEST(ProfileSession, SaveWritesEveryChangeBack)
     }
     profile.closePackage();
 
-    EXPECT_EQ(profile.account(Retail)->GetGamertag(), L"Renamed");
+    EXPECT_EQ(profile.account(ConsoleType::Retail)->GetGamertag(), L"Renamed");
 
     std::unique_ptr<DashboardGpd> dashboard = profile.dashboard();
     EXPECT_EQ(dashboard->motto.str, L"New motto");
@@ -235,11 +235,11 @@ TEST(ProfileSession, SaveWritesEveryChangeBack)
     dashboard->Close();
 
     std::unique_ptr<GameGpd> game = profile.gameGpd(kAchievementsOnly);
-    EXPECT_NE(game->achievements[0].flags & Unlocked, 0u);
+    EXPECT_TRUE(XboxInternals::HasFlag(game->achievements[0].flags, AchievementFlags::Unlocked));
 
     std::unique_ptr<AvatarAwardGpd> awards = profile.awardGpd(kAwardsOnly);
-    EXPECT_NE(awards->avatarAwards[1].flags & Unlocked, 0u);
-    EXPECT_EQ(awards->avatarAwards[0].flags & Unlocked, 0u);
+    EXPECT_TRUE(XboxInternals::HasFlag(awards->avatarAwards[1].flags, AchievementFlags::Unlocked));
+    EXPECT_FALSE(XboxInternals::HasFlag(awards->avatarAwards[0].flags, AchievementFlags::Unlocked));
     awards->Close();
 }
 
@@ -276,9 +276,9 @@ TEST(ProfileSession, FailedResigningKeepsTheOldPec)
 
     // the game GPD is saved; the PEC, which could not be signed, is not
     std::unique_ptr<GameGpd> game = profile.gameGpd(kAchievementsOnly);
-    EXPECT_NE(game->achievements[0].flags & Unlocked, 0u);
+    EXPECT_TRUE(XboxInternals::HasFlag(game->achievements[0].flags, AchievementFlags::Unlocked));
     std::unique_ptr<AvatarAwardGpd> awards = profile.awardGpd(kAwardsOnly);
-    EXPECT_EQ(awards->avatarAwards[0].flags & Unlocked, 0u);
+    EXPECT_FALSE(XboxInternals::HasFlag(awards->avatarAwards[0].flags, AchievementFlags::Unlocked));
     awards->Close();
 }
 
@@ -287,18 +287,18 @@ TEST(ProfileSession, SavesForTheChosenConsoleType)
     TestProfilePackage profile(MixedProfile());
     {
         ProfileSession session(profile.package(), OptionsFor(profile));
-        session.setConsoleType(DevKit);
-        EXPECT_EQ(session.consoleType(), DevKit);
-        EXPECT_EQ(session.pec()->metaData->certificate.ownerConsoleType, DevKit);
+        session.setConsoleType(ConsoleType::DevKit);
+        EXPECT_EQ(session.consoleType(), ConsoleType::DevKit);
+        EXPECT_EQ(session.pec()->metaData->certificate.ownerConsoleType, ConsoleType::DevKit);
         session.save("");
     }
     profile.closePackage();
 
-    EXPECT_EQ(profile.package().metaData->certificate.ownerConsoleType, DevKit);
+    EXPECT_EQ(profile.package().metaData->certificate.ownerConsoleType, ConsoleType::DevKit);
     profile.closePackage();
     // the account is encrypted with the devkit key now
-    EXPECT_EQ(profile.account(DevKit)->GetGamertag(), L"Tester");
-    EXPECT_ANY_THROW(profile.account(Retail));
+    EXPECT_EQ(profile.account(ConsoleType::DevKit)->GetGamertag(), L"Tester");
+    EXPECT_ANY_THROW(profile.account(ConsoleType::Retail));
 }
 
 TEST(ProfileSession, ExtractsGpds)

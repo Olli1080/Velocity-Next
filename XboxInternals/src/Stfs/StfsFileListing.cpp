@@ -58,18 +58,18 @@ void StfsPackage::ReadFileListing()
                 break;
 
             // check for a mismatch in the total allocated blocks for the file
-            fe.blocksForFile = io->ReadInt24(LittleEndian);
+            fe.blocksForFile = io->ReadInt24(EndianType::Little);
             io->SetPosition(3, std::ios_base::cur);
 
             // read more information
-            fe.startingBlockNum = io->ReadInt24(LittleEndian);
+            fe.startingBlockNum = io->ReadInt24(EndianType::Little);
             fe.pathIndicator = io->ReadWord();
             fe.fileSize = io->ReadDword();
             fe.createdTimeStamp = io->ReadDword();
             fe.accessTimeStamp = io->ReadDword();
 
             // get the flags
-            fe.flags = fe.nameLen >> 6;
+            fe.flags = static_cast<FileEntryFlags>(fe.nameLen >> 6);
 
             // bits 6 and 7 are flags, clear them
             fe.nameLen &= 0x3F;
@@ -212,7 +212,7 @@ void StfsPackage::AddToListing(StfsFileListing* fullListing, StfsFileListing* ou
     for (u32 i = 0; i < fullListing->fileEntries.size(); i++)
     {
         // check if the file is a directory
-        bool isDirectory = (fullListing->fileEntries.at(i).flags & 2);
+        bool isDirectory = XboxInternals::HasFlag(fullListing->fileEntries.at(i).flags, FileEntryFlags::Folder);
 
         // make sure the file belongs to the current folder
         if (fullListing->fileEntries.at(i).pathIndicator == out->folder.entryIndex)
@@ -416,14 +416,14 @@ void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
     entry->nameLen = static_cast<u8>(entry->name.length());
 
     // put the flags (two bits) and name length (six bits) into one byte
-    u8 nameLengthAndFlags = static_cast<u8>(entry->nameLen | ((entry->flags & 0x3) << 6));
+    u8 nameLengthAndFlags = static_cast<u8>(entry->nameLen | ((XboxInternals::ToUnderlying(entry->flags) & 0x3) << 6));
 
     // Write the entry
     io->Write(entry->name, 0x28, false);
     io->Write(nameLengthAndFlags);
-    io->WriteInt24(entry->blocksForFile, LittleEndian);
-    io->WriteInt24(entry->blocksForFile, LittleEndian);
-    io->WriteInt24(entry->startingBlockNum, LittleEndian);
+    io->WriteInt24(entry->blocksForFile, EndianType::Little);
+    io->WriteInt24(entry->blocksForFile, EndianType::Little);
+    io->WriteInt24(entry->startingBlockNum, EndianType::Little);
     io->Write(entry->pathIndicator);
     io->Write(entry->fileSize);
     io->Write(entry->createdTimeStamp);
@@ -592,7 +592,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
 
     entry.nameLen = static_cast<u8>(fileName.length());    // at most 0x28, checked above
     entry.fileSize = 0;
-    entry.flags = Folder;
+    entry.flags = FileEntryFlags::Folder;
     entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = 0;
     entry.blocksForFile = 0;

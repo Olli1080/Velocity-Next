@@ -111,7 +111,7 @@ void AvatarAwardsPresenter::showDetails(AwardTitle &game, size_t index)
         // Unknown subcategory: the view shows "Unknown".
     }
     details.gender = GenderName(award);
-    details.secret = (award.flags & 0xFFFF) == 0;
+    details.secret = (XboxInternals::ToUnderlying(award.flags) & 0xFFFF) == 0;
     details.state = StateFromFlags(award.flags);
     details.unlockTime = UnlockTime(award.unlockTime);
 

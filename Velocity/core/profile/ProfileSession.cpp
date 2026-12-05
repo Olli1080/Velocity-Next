@@ -52,7 +52,7 @@ namespace
 ProfileSession::ProfileSession(StfsPackage &profile, Options options) :
     package(profile), options(std::move(options))
 {
-    if (package.metaData->contentType != Profile)
+    if (package.metaData->contentType != ContentType::Profile)
         throw ProfileOpenError{"Invalid Package", "Package opened isn't a profile.\n"};
     if (!package.FileExists(kDashboardGpd))
         throw ProfileOpenError{"File Not Found", "Dashboard Gpd, FFFE07D1.gpd, wasn't found.\n"};
@@ -188,7 +188,7 @@ void ProfileSession::openPec()
 
     try
     {
-        pecPackage = std::make_unique<StfsPackage>(pecPath, StfsPackagePEC);
+        pecPackage = std::make_unique<StfsPackage>(pecPath, StfsPackageFlags::PEC);
     }
     catch (...)
     {
@@ -245,7 +245,7 @@ void ProfileSession::setConsoleType(ConsoleType type)
     auto apply = [type](StfsPackage &target)
     {
         target.metaData->certificate.ownerConsoleType = type;
-        if (type == Retail)
+        if (type == ConsoleType::Retail)
             target.metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
     };
 

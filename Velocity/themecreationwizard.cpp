@@ -6,7 +6,7 @@
 
 ThemeCreationWizard::ThemeCreationWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::ThemeCreationWizard), statusBar(statusBar), imagesLoaded(0),
-    consoleType(Retail)
+    consoleType(ConsoleType::Retail)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -44,15 +44,15 @@ void ThemeCreationWizard::onFinished(int status)
     try
     {
         const auto package = std::make_unique<StfsPackage>(ui->lblSavePath->text().toStdString(),
-                StfsPackageCreate);
+                StfsPackageFlags::Create);
         StfsPackage *theme = package.get();
 
         // create a new file
-        theme->metaData->magic = CON;
+        theme->metaData->magic = Magic::CON;
         theme->metaData->certificate.ownerConsoleType = consoleType;
         theme->metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
 
-        theme->metaData->contentType = Theme;
+        theme->metaData->contentType = ContentType::Theme;
         theme->metaData->metaDataVersion = 2;
         theme->metaData->titleID = 0xFFFE07D1;
         theme->metaData->displayName = ui->txtName->text().toStdWString();
@@ -254,13 +254,13 @@ void ThemeCreationWizard::on_pushButton_6_clicked()
 void ThemeCreationWizard::on_radioButton_clicked(bool checked)
 {
     if (checked)
-        consoleType = Retail;
+        consoleType = ConsoleType::Retail;
 }
 
 void ThemeCreationWizard::on_radioButton_2_clicked(bool checked)
 {
     if (checked)
-        consoleType = DevKit;
+        consoleType = ConsoleType::DevKit;
 }
 
 

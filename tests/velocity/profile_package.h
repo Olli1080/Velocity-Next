@@ -22,12 +22,12 @@ namespace VelocityTest
 struct ProfileSpec
 {
     std::vector<GameSpec> games;
-    ConsoleType consoleType = Retail;
-    ContentType contentType = Profile;
+    ConsoleType consoleType = ConsoleType::Retail;
+    ContentType contentType = ContentType::Profile;
 
     std::wstring gamertag = L"Tester";
     bool liveEnabled = true;
-    XboxLiveServiceProvider serviceProvider = ProductionNet;
+    XboxLiveServiceProvider serviceProvider = XboxLiveServiceProvider::ProductionNet;
     u64 xuid = 0x0009000012345678;
     std::wstring motto = L"Motto";
     u32 region = 0;             // 0: no region setting

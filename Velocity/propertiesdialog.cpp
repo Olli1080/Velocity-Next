@@ -13,7 +13,7 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
     QtHelpers::GenAdjustWidgetAppearanceToOS(this);
     setWindowTitle(QString::fromStdString(entry->name) + " Properties");
 
-    bool folder = (entry->flags & 2);
+    bool folder = XboxInternals::HasFlag(entry->flags, FileEntryFlags::Folder);
     location = location.insert(0, '\\');
     if (folder)
         location = location.mid(0, location.lastIndexOf('\\'));
@@ -38,7 +38,7 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
     // get the extension
     size_t index = entry->name.rfind('.');
     QString exten;
-    if (entry->flags & 2)
+    if (XboxInternals::HasFlag(entry->flags, FileEntryFlags::Folder))
         exten = "File folder";
     else if (index != std::string::npos)
         exten = QString::fromStdString(entry->name.substr(index)).toLower();
@@ -102,7 +102,7 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
         dateStr = "<i>N/A</i>";
     ui->lblAccessed->setText(dateStr);
 
-    ui->cbConsecutive->setChecked((entry->flags & 1) != 0);
+    ui->cbConsecutive->setChecked(XboxInternals::HasFlag(entry->flags, FileEntryFlags::ConsecutiveBlocks));
     ui->cbFolder->setChecked(folder);
 
     if (hasChildren)
@@ -129,13 +129,13 @@ void PropertiesDialog::on_leName_textChanged(const QString &arg1)
 
 void PropertiesDialog::on_cbConsecutive_toggled(bool checked)
 {
-    if (checked != ((entry->flags & 1) != 0) && !ui->btnApply->isEnabled())
+    if (checked != XboxInternals::HasFlag(entry->flags, FileEntryFlags::ConsecutiveBlocks) && !ui->btnApply->isEnabled())
         ui->btnApply->setEnabled(true);
 }
 
 void PropertiesDialog::on_cbFolder_toggled(bool checked)
 {
-    if (checked != ((entry->flags & 2) != 0) && !ui->btnApply->isEnabled())
+    if (checked != XboxInternals::HasFlag(entry->flags, FileEntryFlags::Folder) && !ui->btnApply->isEnabled())
         ui->btnApply->setEnabled(true);
 }
 
@@ -143,9 +143,8 @@ void PropertiesDialog::updateEntry()
 {
     entry->name = ui->leName->text().toStdString();
 
-    // bit 0: blocks are consecutive, bit 1: folder
-    entry->flags = static_cast<u8>((ui->cbConsecutive->isChecked() ? 1 : 0) |
-            (ui->cbFolder->isChecked() ? 2 : 0));
+    entry->flags = (ui->cbConsecutive->isChecked() ? FileEntryFlags::ConsecutiveBlocks : FileEntryFlags{}) |
+            (ui->cbFolder->isChecked() ? FileEntryFlags::Folder : FileEntryFlags{});
 
     *changed = true;
 }

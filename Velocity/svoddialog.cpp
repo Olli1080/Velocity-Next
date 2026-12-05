@@ -32,7 +32,7 @@ SvodDialog::SvodDialog(SVOD *svod, QStatusBar *statusBar, QWidget *parent, bool 
     ui->treeWidget->header()->resizeSection(0, 250);
     ui->treeWidget->header()->resizeSection(3, 20);
 
-    ui->btnResign->setEnabled(svod->metadata->magic == CON);
+    ui->btnResign->setEnabled(svod->metadata->magic == Magic::CON);
 
     // setup the context menu
     ui->treeWidget->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -95,7 +95,7 @@ void SvodDialog::loadListing(QTreeWidgetItem *parent, std::vector<GdfxFileEntry>
         item->setText(3, QString::number(index));
         item->setData(0, Qt::UserRole, QVariant::fromValue(&files->at(i)));
 
-        if (files->at(i).attributes & GdfxDirectory)
+        if (XboxInternals::HasFlag(files->at(i).attributes, GdfxDirentAttributes::Directory))
         {
             item->setIcon(0, QIcon(":/Images/FolderFileIcon.png"));
             loadListing(item, &files->at(i).files);
@@ -110,7 +110,7 @@ void SvodDialog::showFileContextMenu(QPoint pos)
 
     GdfxFileEntry *entry = ui->treeWidget->currentItem()->data(0, Qt::UserRole).value<GdfxFileEntry*>();
 
-    if (entry->attributes & GdfxDirectory)
+    if (XboxInternals::HasFlag(entry->attributes, GdfxDirentAttributes::Directory))
         return;
 
     QPoint globalPos = ui->treeWidget->mapToGlobal(pos);
@@ -119,7 +119,7 @@ void SvodDialog::showFileContextMenu(QPoint pos)
     if (ui->treeWidget->selectedItems().count() == 1)
     {
         QAction *replace = contextMenu.addAction(QIcon(":/Images/replace.png"), "Replace");
-        replace->setEnabled(svod->metadata->magic == CON);
+        replace->setEnabled(svod->metadata->magic == Magic::CON);
         contextMenu.addAction(QIcon(":/Images/properties.png"), "View Properties");
     }
 
@@ -254,7 +254,7 @@ void SvodDialog::on_treeWidget_itemDoubleClicked(QTreeWidgetItem *item, [[maybe_
 
             if (FileDigest(tempName) != before)
             {
-                if (svod->metadata->magic != CON)
+                if (svod->metadata->magic != Magic::CON)
                 {
                     QMessageBox::warning(this, "Changes not saved",
                             "This package is LIVE/PIRS signed. Velocity cannot recompute that "

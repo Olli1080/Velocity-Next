@@ -199,7 +199,7 @@ bool PackagePresenter::resign()
 bool PackagePresenter::rehash(const QString &profileId, const QString &deviceId)
 {
     const bool pec = package.IsPEC();
-    if (!pec && package.metaData->magic != CON)
+    if (!pec && package.metaData->magic != Magic::CON)
         return rehashMicrosoftSigned();
 
     if (!pec)

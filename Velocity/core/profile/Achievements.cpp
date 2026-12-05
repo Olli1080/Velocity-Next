@@ -13,8 +13,7 @@ namespace
 {
     // The flag bits that mark an achievement or award as unlocked, and the bit
     // the dashboard sets alongside them.
-    constexpr u32 kUnlockBits = Unlocked | UnlockedOnline;
-    constexpr u32 kUnlockedMarker = 0x100000;
+    constexpr AchievementFlags kUnlockBits = AchievementFlags::Unlocked | AchievementFlags::UnlockedOnline;
 
     AchievementEntry &AchievementAt(GameTitle &game, size_t index)
     {
@@ -70,15 +69,15 @@ void SetAchievementState(DashboardGpd &dashboard, GameTitle &game, size_t index,
     // Then the achievement itself.
     achievement.flags &= ~kUnlockBits;
     if (isUnlocked)
-        achievement.flags |= Unlocked | kUnlockedMarker;
+        achievement.flags |= AchievementFlags::Unlocked | AchievementFlags::UnlockedMarker;
     if (state == UnlockState::UnlockedOnline)
     {
-        achievement.flags |= UnlockedOnline;
+        achievement.flags |= AchievementFlags::UnlockedOnline;
         achievement.unlockTime = now;
         title.lastPlayed = now;
     }
 
-    title.flags |= SyncAchievement | DownloadAchievementImage;
+    title.flags |= TitleEntryFlags::SyncAchievement | TitleEntryFlags::DownloadAchievementImage;
 
     game.gpd->WriteAchievementEntry(&achievement);
     dashboard.WriteTitleEntry(&title);
@@ -107,7 +106,7 @@ void UnlockAllAchievements(DashboardGpd &dashboard, GameTitle &game)
     int gamerscoreAdded = 0;
     for (const AchievementEntry &achievement : game.gpd->achievements)
     {
-        if ((achievement.flags & Unlocked) == 0)
+        if (!XboxInternals::HasFlag(achievement.flags, AchievementFlags::Unlocked))
         {
             newlyUnlocked++;
             gamerscoreAdded += static_cast<int>(achievement.gamerscore);
@@ -123,7 +122,7 @@ void UnlockAllAchievements(DashboardGpd &dashboard, GameTitle &game)
 
     title.achievementsUnlocked = title.achievementCount;
     title.gamerscoreUnlocked = title.totalGamerscore;
-    title.flags |= SyncAchievement | DownloadAchievementImage;
+    title.flags |= TitleEntryFlags::SyncAchievement | TitleEntryFlags::DownloadAchievementImage;
     dashboard.WriteTitleEntry(&title);
 
     AddToGamercardTotals(dashboard, newlyUnlocked, gamerscoreAdded);

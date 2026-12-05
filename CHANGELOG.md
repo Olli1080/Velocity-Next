@@ -242,6 +242,25 @@
   `BaseIO.cpp`, `SvodMultiFileIO.cpp` and `XContentHeader.cpp` no longer
   have `using namespace std;`, and the unused `QListTile` typedef in the
   gamer picture pack dialog is gone.
+- The XboxInternals enums are `enum class`, with a fixed underlying type where
+  the value is read from or written to a file, so their enumerators no longer
+  leak into the global namespace (a bare `Image`, `Title`, `Other` or
+  `Unknown` meant whichever header was included last). Enumerators drop the
+  prefix that repeated the enum's name (`XexRegion::Japan`,
+  `XexModuleFlag::Title`, `FatxDirentAttributes::Directory`,
+  `ESRBRating::E10Plus`, `EntryType::Unknown`, `Gamerzone::None`), and the
+  misspelt `GdfxDirentAttributesutes` is `GdfxDirentAttributes`. `SettingIDs`
+  is a namespace of `constexpr u64` ids instead of an enum, since the ids are
+  compared with `XdbfEntry::id`.
+- `XboxInternals/Flags.h` gives flag enums that opt in through
+  `EnableFlags<E>` the bitwise operators and `XboxInternals::HasFlag`. Fields
+  that hold such bits have the enum's type (XEX module, image, region and
+  media flags, STFS package, XContent and file entry flags, FATX and GDFX
+  attributes, achievement, avatar award and title flags), and literal bit
+  values in their place are named, such as `AchievementFlags::UnlockedMarker`
+  (`0x100000`). `EnumTraits.h` adds `ToUnderlying`, `RawInRange` and
+  `RawOneOf`, which check a raw value read from a file against an enum without
+  converting the enumerators to `u64`.
 - `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
   top byte.
 - The tests turn paths into strings with `Utils::PathToUtf8` instead of

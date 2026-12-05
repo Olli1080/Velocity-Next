@@ -137,7 +137,7 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
                 else
                 {
                     if (currentBlock != previousBlock + 1)
-                        this->entry.flags &= static_cast<u8>(~ConsecutiveBlocks);
+                        this->entry.flags &= ~FileEntryFlags::ConsecutiveBlocks;
 
                     this->package->SetNextBlock(previousBlock, currentBlock);
                 }
@@ -193,10 +193,10 @@ void StfsIO::Flush()
             this->entry.nameLen = cached->nameLen;
 
             this->io->SetPosition(this->entry.fileEntryAddress + 0x28);
-            this->io->Write(static_cast<u8>((this->entry.nameLen & 0x3F) | (this->entry.flags << 6)));
-            this->io->WriteInt24(blocksAllocated, LittleEndian);
-            this->io->WriteInt24(blocksAllocated, LittleEndian);
-            this->io->WriteInt24(this->entry.startingBlockNum, LittleEndian);
+            this->io->Write(static_cast<u8>((this->entry.nameLen & 0x3F) | (XboxInternals::ToUnderlying(this->entry.flags) << 6)));
+            this->io->WriteInt24(blocksAllocated, EndianType::Little);
+            this->io->WriteInt24(blocksAllocated, EndianType::Little);
+            this->io->WriteInt24(this->entry.startingBlockNum, EndianType::Little);
 
             this->io->SetPosition(this->entry.fileEntryAddress + 0x34);
             this->io->Write(static_cast<u32>(this->entry.fileSize));
@@ -271,7 +271,7 @@ void StfsIO::Resize(u64 size)
             else
             {
                 if (currentBlock != previousBlock + 1)
-                    this->entry.flags &= static_cast<u8>(~ConsecutiveBlocks);
+                    this->entry.flags &= ~FileEntryFlags::ConsecutiveBlocks;
 
                 this->package->SetNextBlock(previousBlock, currentBlock);
             }

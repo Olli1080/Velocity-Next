@@ -11,6 +11,8 @@
 #include <cstring>
 #include <vector>
 
+using XboxInternals::ToUnderlying;
+
 namespace
 {
 // A level's final hash table holds the remainder of the level's entries. An
@@ -37,24 +39,24 @@ void WriteBlocksHashed(u8 *table, u32 blocksHashed)
 Level StfsPackage::CalcualateTopLevel()
 {
     if (metaData->stfsVolumeDescriptor.allocatedBlockCount <= 0xAA)
-        return Zero;
+        return Level::Zero;
     else if (metaData->stfsVolumeDescriptor.allocatedBlockCount <= 0x70E4)
-        return One;
+        return Level::One;
     else if (metaData->stfsVolumeDescriptor.allocatedBlockCount <= 0x4AF768)
-        return Two;
+        return Level::Two;
     else
         throw XboxInternals::Error("STFS: Invalid number of allocated blocks.\n");
 }
 
 u32 StfsPackage::ComputeBackingDataBlockNumber(u32 blockNum)
 {
-    u32 toReturn = (((blockNum + 0xAA) / 0xAA) << static_cast<u8>(packageSex)) + blockNum;
+    u32 toReturn = (((blockNum + 0xAA) / 0xAA) << ToUnderlying(packageSex)) + blockNum;
     if (blockNum < 0xAA)
         return toReturn;
     else if (blockNum < 0x70E4)
-        return toReturn + (((blockNum + 0x70E4) / 0x70E4) << static_cast<u8>(packageSex));
+        return toReturn + (((blockNum + 0x70E4) / 0x70E4) << ToUnderlying(packageSex));
     else
-        return (1 << static_cast<u8>(packageSex)) + (toReturn + (((blockNum + 0x70E4) / 0x70E4) << static_cast<u8>(packageSex)));
+        return (1 << ToUnderlying(packageSex)) + (toReturn + (((blockNum + 0x70E4) / 0x70E4) << ToUnderlying(packageSex)));
 }
 
 u32 StfsPackage::BlockToAddress(u32 blockNum)
@@ -77,13 +79,13 @@ u32 StfsPackage::ComputeLevelNBackingHashBlockNumber(u32 blockNum, Level level)
 {
     switch (level)
     {
-    case Zero:
+    case Level::Zero:
         return ComputeLevel0BackingHashBlockNumber(blockNum);
 
-    case One:
+    case Level::One:
         return ComputeLevel1BackingHashBlockNumber(blockNum);
 
-    case Two:
+    case Level::Two:
         return ComputeLevel2BackingHashBlockNumber(blockNum);
 
     default:
@@ -97,19 +99,19 @@ u32 StfsPackage::ComputeLevel0BackingHashBlockNumber(u32 blockNum)
         return 0;
 
     u32 num = (blockNum / 0xAA) * blockStep[0];
-    num += ((blockNum / 0x70E4) + 1) << (static_cast<u8>(packageSex));
+    num += ((blockNum / 0x70E4) + 1) << (ToUnderlying(packageSex));
 
     if (blockNum / 0x70E4 == 0)
         return num;
 
-    return num + (1 << static_cast<u8>(packageSex));
+    return num + (1 << ToUnderlying(packageSex));
 }
 
 u32 StfsPackage::ComputeLevel1BackingHashBlockNumber(u32 blockNum)
 {
     if (blockNum < 0x70E4)
         return blockStep[0];
-    return (1 << static_cast<u8>(packageSex)) + (blockNum / 0x70E4) * blockStep[1];
+    return (1 << ToUnderlying(packageSex)) + (blockNum / 0x70E4) * blockStep[1];
 }
 
 u32 StfsPackage::ComputeLevel2BackingHashBlockNumber(u32 /*blockNum*/)
@@ -127,10 +129,10 @@ u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
 
     switch (topLevel)
     {
-    case 0:
+    case Level::Zero:
         hashAddr += ((metaData->stfsVolumeDescriptor.blockSeparation & 2) << 0xB);
         break;
-    case 1:
+    case Level::One:
     {
         const u32 tableIndex = blockNum / 0xAA;
         if (tableIndex >= 0xAA)
@@ -138,7 +140,7 @@ u32 StfsPackage::GetHashAddressOfBlock(u32 blockNum)
         hashAddr += ((topTable.entries[tableIndex].status & 0x40) << 6);
         break;
     }
-    case 2:
+    case Level::Two:
     {
         const u32 tableIndex = blockNum / 0x70E4;
         if (tableIndex >= 0xAA)
@@ -177,20 +179,20 @@ u32 StfsPackage::GetHashTableSkipSize(u32 tableAddress)
 
     // check if it's the first hash table
     if (trueBlockNumber == 0)
-        return (0x1000 << packageSex);
+        return (0x1000 << ToUnderlying(packageSex));
 
     // check if it's the level 2 table, or above
     if (trueBlockNumber == blockStep[1])
-        return (0x3000 << packageSex);
+        return (0x3000 << ToUnderlying(packageSex));
     else if (trueBlockNumber > blockStep[1])
-        trueBlockNumber -= (blockStep[1] + (1 << packageSex));
+        trueBlockNumber -= (blockStep[1] + (1 << ToUnderlying(packageSex)));
 
     // check if it's at a level 1 table
     if (trueBlockNumber == blockStep[0] || trueBlockNumber % blockStep[1] == 0)
-        return (0x2000 << packageSex);
+        return (0x2000 << ToUnderlying(packageSex));
 
     // otherwise, assume it's at a level 0 table
-    return (0x1000 << packageSex);
+    return (0x1000 << ToUnderlying(packageSex));
 }
 
 HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
@@ -200,16 +202,16 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
 
     // compute base address of the hash table
     // Use explicit multipliers: Level0 covers 0xAA blocks, Level1 covers 0x70E4 blocks
-    u32 blockMultiplier = (lvl == Zero) ? 0xAA : (lvl == One) ? 0x70E4 : 1;
+    u32 blockMultiplier = (lvl == Level::Zero) ? 0xAA : (lvl == Level::One) ? 0x70E4 : 1;
     toReturn.trueBlockNumber = ComputeLevelNBackingHashBlockNumber(index * blockMultiplier, lvl);
     u32 baseHashAddress = ((toReturn.trueBlockNumber << 0xC) + firstHashTableAddress);
 
     // adjust the hash address
-    if (lvl < 0 || lvl > topLevel)
+    if (ToUnderlying(lvl) < 0 || lvl > topLevel)
         throw XboxInternals::Error("STFS: Invalid level.\n");
     else if (lvl == topLevel)
         return topTable;
-    else if (lvl + 1 == topLevel)
+    else if (ToUnderlying(lvl) + 1 == ToUnderlying(topLevel))
     {
         // `index` selects an entry in the top-level table. Valid table
         // geometry keeps it below both bounds; corrupt metadata must not index
@@ -221,10 +223,10 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
         baseHashAddress += ((topTable.entries[index].status & 0x40) << 6);
 
         // calculate the number of entries in the requested table
-        if (index + 1 == tablesPerLevel[lvl])
-            toReturn.entryCount = (lvl == Zero) ?
+        if (index + 1 == tablesPerLevel[ToUnderlying(lvl)])
+            toReturn.entryCount = (lvl == Level::Zero) ?
             FinalHashTableEntryCount(metaData->stfsVolumeDescriptor.allocatedBlockCount) :
-            FinalHashTableEntryCount(tablesPerLevel[lvl - 1]);
+            FinalHashTableEntryCount(tablesPerLevel[ToUnderlying(lvl) - 1]);
         else
             toReturn.entryCount = 0xAA;
     }
@@ -237,12 +239,12 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
         // level-1 table, and could add a bogus swap offset.
         const u32 parentIndex = index / 0xAA;
         if (cached.trueBlockNumber !=
-            ComputeLevelNBackingHashBlockNumber(parentIndex * 0x70E4, One))
-            cached = GetLevelNHashTable(parentIndex, One);
+            ComputeLevelNBackingHashBlockNumber(parentIndex * 0x70E4, Level::One))
+            cached = GetLevelNHashTable(parentIndex, Level::One);
         baseHashAddress += ((cached.entries[index % 0xAA].status & 0x40) << 6);
 
         // calculate the number of entries in the requested table
-        if (index + 1 == tablesPerLevel[lvl])
+        if (index + 1 == tablesPerLevel[ToUnderlying(lvl)])
             toReturn.entryCount =
             FinalHashTableEntryCount(metaData->stfsVolumeDescriptor.allocatedBlockCount);
         else
@@ -265,23 +267,23 @@ HashTable StfsPackage::GetLevelNHashTable(u32 index, Level lvl)
 
 u32 StfsPackage::GetHashTableEntryCount(u32 index, Level lvl)
 {
-    if (lvl < 0 || lvl > topLevel)
+    if (ToUnderlying(lvl) < 0 || lvl > topLevel)
         throw XboxInternals::Error("STFS: Invalid level.\n");
 
     if (lvl == topLevel)
         return topTable.entryCount;
-    else if (lvl + 1 == topLevel)
+    else if (ToUnderlying(lvl) + 1 == ToUnderlying(topLevel))
     {
-        if (index + 1 == tablesPerLevel[lvl])
-            return (lvl == Zero) ?
+        if (index + 1 == tablesPerLevel[ToUnderlying(lvl)])
+            return (lvl == Level::Zero) ?
             FinalHashTableEntryCount(metaData->stfsVolumeDescriptor.allocatedBlockCount) :
-            FinalHashTableEntryCount(tablesPerLevel[lvl - 1]);
+            FinalHashTableEntryCount(tablesPerLevel[ToUnderlying(lvl) - 1]);
         else
             return 0xAA;
     }
     else
     {
-        if (index + 1 == tablesPerLevel[lvl])
+        if (index + 1 == tablesPerLevel[ToUnderlying(lvl)])
             return FinalHashTableEntryCount(metaData->stfsVolumeDescriptor.allocatedBlockCount);
         else
             return 0xAA;
@@ -295,7 +297,7 @@ void StfsPackage::Rehash()
     // Microsoft's key, so the operation would silently invalidate the package.
     // Packages we created ourselves (avatar assets for a JTAG/RGH console) use
     // RebuildHashes() instead, which is allowed to invalidate that signature.
-    if (metaData->magic != CON && (flags & StfsPackagePEC) == 0)
+    if (metaData->magic != Magic::CON && !XboxInternals::HasFlag(flags, StfsPackageFlags::PEC))
         throw XboxInternals::Error("STFS: Rehash is only supported for console-signed (CON) packages.\n");
 
     RebuildHashes();
@@ -309,7 +311,7 @@ void StfsPackage::RebuildHashes()
     u8 blockBuffer[0x1000];
     switch (topLevel)
     {
-    case Zero:
+    case Level::Zero:
         // set the position to the first data block in the file
         io->SetPosition(BlockToAddress(0));
         // iterate through all of the data blocks
@@ -324,12 +326,12 @@ void StfsPackage::RebuildHashes()
 
         break;
 
-    case One:
+    case Level::One:
         // loop through all of the level1 hash blocks
         for (u32 i = 0; i < topTable.entryCount; i++)
         {
             // get the current level0 hash table
-            HashTable level0Table = GetLevelNHashTable(i, Zero);
+            HashTable level0Table = GetLevelNHashTable(i, Level::Zero);
 
             // set the position to the first data block in this table
             io->SetPosition(BlockToAddress(i * 0xAA));
@@ -356,18 +358,18 @@ void StfsPackage::RebuildHashes()
         }
         break;
 
-    case Two:
+    case Level::Two:
         // iterate through all of the level2 tables
         for (u32 i = 0; i < topTable.entryCount; i++)
         {
             // get the current level1 hash table
-            HashTable level1Table = GetLevelNHashTable(i, One);
+            HashTable level1Table = GetLevelNHashTable(i, Level::One);
 
             // iterate through all of the level0 tables hashed in this table
             for (u32 x = 0; x < level1Table.entryCount; x++)
             {
                 // get the current level0 hash table
-                HashTable level0Table = GetLevelNHashTable((i * 0xAA) + x, Zero);
+                HashTable level0Table = GetLevelNHashTable((i * 0xAA) + x, Level::Zero);
 
                 // set the position to the first data block in this table
                 io->SetPosition(BlockToAddress((i * 0x70E4) + (x * 0xAA)));
@@ -419,7 +421,7 @@ void StfsPackage::RebuildHashes()
     BuildTableInMemory(&topTable, blockBuffer);
 
     // Write the number of blocks the table hashes at the bottom of the hash table, MS why?
-    if (topTable.level >= One)
+    if (topTable.level >= Level::One)
     {
         WriteBlocksHashed(blockBuffer, metaData->stfsVolumeDescriptor.allocatedBlockCount);
     }
@@ -437,7 +439,7 @@ void StfsPackage::RebuildHashes()
     u32 headerStart;
 
     // set the headerStart
-    if (flags & StfsPackagePEC)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::PEC))
         headerStart = 0x23C;
     else
         headerStart = 0x344;
@@ -474,7 +476,7 @@ void StfsPackage::ReloadHashTable()
 
     // Recalculate entry count
     topTable.entryCount = metaData->stfsVolumeDescriptor.allocatedBlockCount /
-        StfsInternal::kDataBlocksPerHashTreeLevel[topLevel];
+        StfsInternal::kDataBlocksPerHashTreeLevel[ToUnderlying(topLevel)];
     if (metaData->stfsVolumeDescriptor.allocatedBlockCount > 0x70E4 &&
         (metaData->stfsVolumeDescriptor.allocatedBlockCount % 0x70E4 != 0))
         topTable.entryCount++;
@@ -493,7 +495,7 @@ void StfsPackage::ReloadHashTable()
     u32 headerStart;
 
     // set the headerStart
-    if (flags & StfsPackagePEC)
+    if (XboxInternals::HasFlag(flags, StfsPackageFlags::PEC))
         headerStart = 0x23C;
     else
         headerStart = 0x344;
@@ -518,9 +520,9 @@ void StfsPackage::ReloadHashTable()
 void StfsPackage::SwapTable(u32 index, Level lvl)
 {
     // only one table per set in female packages
-    if (packageSex == StfsFemale)
+    if (packageSex == Sex::Female)
         return;
-    else if (index >= tablesPerLevel[lvl] || lvl > Two)
+    else if (index >= tablesPerLevel[ToUnderlying(lvl)] || lvl > Level::Two)
         throw XboxInternals::Error("STFS: Invaid parameters for swapping table.\n");
 
     // read in all the status's so that when we swap tables, the package isn't messed up
@@ -578,7 +580,7 @@ u32 StfsPackage::GetHashTableAddress(u32 index, Level lvl)
     u32 baseAddress = GetBaseHashTableAddress(index, lvl);
 
     // only one table per index in female packages
-    if (packageSex == StfsFemale)
+    if (packageSex == Sex::Female)
         return baseAddress;
 
     // if the level requested is the top, then we need to reference the '2' bit of the block seperation
@@ -594,23 +596,23 @@ u32 StfsPackage::GetHashTableAddress(u32 index, Level lvl)
 
 u32 StfsPackage::GetBaseHashTableAddress(u32 index, Level lvl)
 {
-    if (lvl > Two)
+    if (lvl > Level::Two)
         throw XboxInternals::Error("STFS: Invalid hash table level.\n");
 
-    return ((ComputeLevelNBackingHashBlockNumber(index * StfsInternal::kDataBlocksPerHashTreeLevel[lvl],
+    return ((ComputeLevelNBackingHashBlockNumber(index * StfsInternal::kDataBlocksPerHashTreeLevel[ToUnderlying(lvl)],
         lvl) << 0xC) + firstHashTableAddress);
 }
 
 u32 StfsPackage::GetTableHashAddress(u32 index, Level lvl)
 {
-    if (lvl >= topTable.level || lvl < Zero)
+    if (lvl >= topTable.level || lvl < Level::Zero)
         throw XboxInternals::Error("STFS: Level is invalid. No parent hash address accessible.\n");
 
     // compute base address of the hash table
-    u32 baseHashAddress = GetBaseHashTableAddress(index / 0xAA, static_cast<Level>(lvl + 1));
+    u32 baseHashAddress = GetBaseHashTableAddress(index / 0xAA, static_cast<Level>(ToUnderlying(lvl) + 1));
 
     // add the hash offset to the base address so we use the correct table
-    if (lvl + 1 == topLevel)
+    if (ToUnderlying(lvl) + 1 == ToUnderlying(topLevel))
         baseHashAddress += ((metaData->stfsVolumeDescriptor.blockSeparation & 2) << 0xB);
     else
     {

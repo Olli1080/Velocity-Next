@@ -117,7 +117,7 @@ void Metadata::showMetadata(const MetadataForm &form)
 
     cmbxMagic = addChoices(RowMagic, MagicChoices(), form.magic);
     // the certificate is Microsoft's in LIVE and PIRS packages
-    certificate->setEnabled(form.magic != LIVE && form.magic != PIRS);
+    certificate->setEnabled(form.magic != XboxInternals::ToUnderlying(Magic::LIVE) && form.magic != XboxInternals::ToUnderlying(Magic::PIRS));
 
     QPushButton *license = addButton(RowLicense, "View License Table", ":/Images/license.png");
     connect(license, &QPushButton::clicked, this, &Metadata::btnLicenseClicked);
@@ -274,12 +274,12 @@ void Metadata::btnCertificateClicked()
 
 void Metadata::btnVolDescClicked()
 {
-    if (header->fileSystem == FileSystemSTFS)
+    if (header->fileSystem == FileSystem::STFS)
     {
         StfsVolumeDescriptorDialog dialog(statusBar, &header->stfsVolumeDescriptor, this);
         dialog.exec();
     }
-    else if (header->fileSystem == FileSystemSVOD)
+    else if (header->fileSystem == FileSystem::SVOD)
     {
         SvodVolumeDescriptorDialog dialog(statusBar, &header->svodVolumeDescriptor, this);
         dialog.exec();
@@ -294,8 +294,8 @@ void Metadata::btnTransFlagsClicked()
 
 void Metadata::btnLicenseClicked()
 {
-    bool unlockable = (header->contentType == AvatarItem || header->contentType == ArcadeGame ||
-            header->contentType == MarketPlaceContent);
+    bool unlockable = (header->contentType == ContentType::AvatarItem || header->contentType == ContentType::ArcadeGame ||
+            header->contentType == ContentType::MarketPlaceContent);
     LicensingDataDialog dialog(statusBar, header->licenseData, unlockable, this);
     dialog.exec();
 }

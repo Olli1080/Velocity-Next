@@ -13,7 +13,7 @@
 class XBOXINTERNALS_EXPORT Account
 {
 public:
-    Account(std::string path, bool decrypt = true, ConsoleType type = Retail);
+    Account(std::string path, bool decrypt = true, ConsoleType type = ConsoleType::Retail);
     ~Account(void);
 
     Account(const Account &) = delete;
@@ -119,7 +119,7 @@ public:
     void SetOnlineServiceProvider(XboxLiveServiceProvider provider);
 
     // Description: saves all set data and overWrites the current file
-    void Save(ConsoleType consoleType = Retail);
+    void Save(ConsoleType consoleType = ConsoleType::Retail);
 
 private:
     std::unique_ptr<FileIO> io;

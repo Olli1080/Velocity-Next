@@ -63,7 +63,7 @@ void GpdBase::init()
 std::wstring GpdBase::readStringEntry(XdbfEntry entry)
 {
     // ensure that the entry is a string entry
-    if (entry.type != String)
+    if (entry.type != EntryType::String)
         throw XboxInternals::Error("Xdbf: Error reading string entry. Specified entry isn't a string.\n");
 
     // seek to the entry's position
@@ -76,7 +76,7 @@ std::wstring GpdBase::readStringEntry(XdbfEntry entry)
 SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
 {
     // ensure the entry is a setting entry
-    if (entry.type != Setting)
+    if (entry.type != EntryType::Setting)
         throw XboxInternals::Error("Xdbf: Error reading setting entry. The entry specified isn't a setting.\n");
 
     SettingEntry toReturn;
@@ -88,7 +88,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
 
     // read the setting entry type
     toReturn.type = io->ReadEnum<SettingEntryType>(1);
-    if (toReturn.type == SettingEntryTypeUnknown)
+    if (toReturn.type == SettingEntryType::Unknown)
         throw XboxInternals::Error("Xdbf: Error reading setting entry. Invalid setting entry type.\n");
 
     // skip past the nonsense
@@ -97,42 +97,42 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
     switch (toReturn.type)
     {
             default: break;
-        case Context:
+        case SettingEntryType::Context:
             io->SetPosition(entryAddr);
 
             toReturn.binaryData.resize(entry.length);
             io->ReadBytes(toReturn.binaryData.data(), entry.length);
             break;
-        case Int32:
+        case SettingEntryType::Int32:
             toReturn.int32 = io->ReadInt32();
             break;
-        case Int64:
+        case SettingEntryType::Int64:
             toReturn.int64 = io->ReadInt64();
             break;
-        case Double:
+        case SettingEntryType::Double:
         {
             toReturn.doubleData = io->ReadDouble();
             break;
         }
-        case UnicodeString:
+        case SettingEntryType::UnicodeString:
         {
             u32 strLen = io->ReadDword();
             io->SetPosition(entryAddr + 0x18);
             toReturn.str = io->ReadWString(strLen);
             break;
         }
-        case Float:
+        case SettingEntryType::Float:
         {
             toReturn.floatData = io->ReadFloat();
             break;
         }
-        case Binary:
+        case SettingEntryType::Binary:
             toReturn.binaryData.resize(io->ReadDword());
             io->SetPosition(entryAddr + 0x18);
             if (!toReturn.binaryData.empty())
                 io->ReadBytes(toReturn.binaryData.data(), static_cast<u32>(toReturn.binaryData.size()));
             break;
-        case TimeStamp:
+        case SettingEntryType::TimeStamp:
         {
             FileTime time = { io->ReadDword(), io->ReadDword() };
             toReturn.timeStamp = XboxInternals::ToTimePoint(time);
@@ -188,20 +188,20 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
     u32 entryLen = 0;
     switch (setting->type)
     {
-        case Context:
+        case SettingEntryType::Context:
             entryLen = XboxInternals::Narrow<u32>(setting->binaryData.size(), "GPD: The setting length");
             break;
-        case Int32:
-        case Float:
-        case Int64:
-        case Double:
-        case TimeStamp:
+        case SettingEntryType::Int32:
+        case SettingEntryType::Float:
+        case SettingEntryType::Int64:
+        case SettingEntryType::Double:
+        case SettingEntryType::TimeStamp:
             entryLen = 0x18;
             break;
-        case UnicodeString:
+        case SettingEntryType::UnicodeString:
             entryLen = XdbfHelpers::EntryLength(0x18, {setting->str});
             break;
-        case Binary:
+        case SettingEntryType::Binary:
             entryLen = XboxInternals::Narrow<u32>(u64{0x18} + setting->binaryData.size(), "GPD: The setting length");
             break;
         default:
@@ -209,7 +209,7 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
     }
 
     // create the xdbf entry
-    setting->entry = xdbf->CreateEntry(Setting, entryID, entryLen);
+    setting->entry = xdbf->CreateEntry(EntryType::Setting, entryID, entryLen);
 
     // add the new setting entry to the list
     settings.push_back(*setting);
@@ -224,7 +224,7 @@ void GpdBase::CreateImageEntry(ImageEntry *image, u64 entryID)
     image->length = static_cast<u32>(image->image.size());
     // create Xdbf entry
     image->initialLength = image->length;
-    image->entry = xdbf->CreateEntry(Image, entryID, image->length);
+    image->entry = xdbf->CreateEntry(EntryType::Image, entryID, image->length);
 
     // add the new entry to the list
     images.push_back(*image);
@@ -251,7 +251,7 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
     switch (setting.type)
     {
             default: break;
-        case Context:
+        case SettingEntryType::Context:
         {
             const u32 binaryLength = XboxInternals::Narrow<u32>(setting.binaryData.size(), "GPD: The setting length");
             if (setting.entry.length != binaryLength)
@@ -267,26 +267,26 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
                 io->Write(setting.binaryData.data(), binaryLength);
             break;
         }
-        case Int32:
+        case SettingEntryType::Int32:
             io->Write(static_cast<u32>(setting.int32));
             break;
-        case Float:
+        case SettingEntryType::Float:
             io->Write(std::bit_cast<u32>(setting.floatData));
             break;
-        case Int64:
+        case SettingEntryType::Int64:
             io->Write(static_cast<u64>(setting.int64));
             break;
-        case Double:
+        case SettingEntryType::Double:
             io->Write(std::bit_cast<u64>(setting.doubleData));
             break;
-        case TimeStamp:
+        case SettingEntryType::TimeStamp:
         {
             const FileTime time = XboxInternals::ToFileTime(setting.timeStamp);
             io->Write(time.highDateTime);
             io->Write(time.lowDateTime);
             break;
         }
-        case UnicodeString:
+        case SettingEntryType::UnicodeString:
         {
             u32 calculatedLength = XdbfHelpers::EntryLength(0x18, {setting.str});
             if (setting.entry.length != calculatedLength)
@@ -308,7 +308,7 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
             io->Write(setting.str);
             break;
         }
-        case Binary:
+        case SettingEntryType::Binary:
         {
             const u32 dataLength = XboxInternals::Narrow<u32>(setting.binaryData.size(), "GPD: The setting length");
             u32 calculatedLength = XboxInternals::Narrow<u32>(u64{0x18} + dataLength, "GPD: The setting length");
@@ -334,9 +334,9 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
         }
     }
 
-    if (setting.entry.id != GamercardTitleAchievementsEarned &&
-            setting.entry.id != GamercardTitleCredEarned && setting.entry.id != GamercardCred &&
-            setting.entry.id != GamercardAchievementsEarned)
+    if (setting.entry.id != SettingIDs::GamercardTitleAchievementsEarned &&
+            setting.entry.id != SettingIDs::GamercardTitleCredEarned && setting.entry.id != SettingIDs::GamercardCred &&
+            setting.entry.id != SettingIDs::GamercardAchievementsEarned)
         xdbf->UpdateEntry(&setting.entry);
 
     // Callers may pass a copy; keep the stored entry in step when the write

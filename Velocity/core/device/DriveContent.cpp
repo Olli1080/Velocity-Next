@@ -31,7 +31,7 @@ namespace
 
 bool IsDirectory(const FatxFileEntry &entry)
 {
-    return (entry.fileAttributes & FatxDirectory) != 0;
+    return XboxInternals::HasFlag(entry.fileAttributes, FatxDirentAttributes::Directory);
 }
 
 std::string FullPath(const FatxFileEntry &entry)
@@ -45,7 +45,7 @@ std::string FullPath(const FatxFileEntry &entry)
 
 std::wstring DefaultDriveName(FatxDriveType type)
 {
-    return type == FatxHarddrive ? L"Hard Drive" : L"Flash Drive";
+    return type == FatxDriveType::HardDrive ? L"Hard Drive" : L"Flash Drive";
 }
 
 std::wstring ReadDriveName(FatxDrive &drive)

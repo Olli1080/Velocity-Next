@@ -230,28 +230,28 @@ void Xdbf::readEntryTable()
     io->SetPosition(0x18);
 
     // read achievement table entries
-    readEntryGroup(&achievements, Achievement);
+    readEntryGroup(&achievements, EntryType::Achievement);
 
     // read images
-    readEntryGroup(&images, Image);
+    readEntryGroup(&images, EntryType::Image);
 
     // read setting table entries
-    readEntryGroup(&settings, Setting);
+    readEntryGroup(&settings, EntryType::Setting);
 
     // read title table entries
-    readEntryGroup(&titlesPlayed, Title);
+    readEntryGroup(&titlesPlayed, EntryType::Title);
 
     // read strings
-    readEntryGroup(&strings, String);
+    readEntryGroup(&strings, EntryType::String);
 
     // read avatar award table entries
-    readEntryGroup(&avatarAwards, AvatarAward);
+    readEntryGroup(&avatarAwards, EntryType::AvatarAward);
 }
 
 SyncData Xdbf::readSyncData(XdbfEntry entry)
 {
     // make sure the entry passed in is sync data
-    if (entry.type == Image || entry.type == String || (entry.id != 0x200000000 && entry.id != 2))
+    if (entry.type == EntryType::Image || entry.type == EntryType::String || (entry.id != 0x200000000 && entry.id != 2))
         throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
@@ -292,7 +292,7 @@ void Xdbf::WriteSyncData(SyncData *data)
 SyncList Xdbf::readSyncList(XdbfEntry entry)
 {
     // make sure the entry passed in is a sync list
-    if (entry.type == Image || entry.type == String || (entry.id != 0x100000000 && entry.id != 1))
+    if (entry.type == EntryType::Image || entry.type == EntryType::String || (entry.id != 0x100000000 && entry.id != 1))
         throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
@@ -390,8 +390,8 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
 
     header.entryCount++;
 
-    if (id == ((type == AvatarAward) ? 1ULL : 0x100000000ULL) ||
-            id == ((type == AvatarAward) ? 2ULL : 0x200000000ULL))
+    if (id == ((type == EntryType::AvatarAward) ? 1ULL : 0x100000000ULL) ||
+            id == ((type == EntryType::AvatarAward) ? 2ULL : 0x200000000ULL))
     {
         // allocate memory for the entry
         entry.addressSpecifier = GetSpecifier(AllocateMemory(size));
@@ -406,22 +406,22 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
     std::vector<XdbfEntry> *entries;
     switch (entry.type)
     {
-        case Achievement:
+        case EntryType::Achievement:
             entries = &achievements.entries;
             break;
-        case Image:
+        case EntryType::Image:
             entries = &images;
             break;
-        case Setting:
+        case EntryType::Setting:
             entries = &settings.entries;
             break;
-        case Title:
+        case EntryType::Title:
             entries = &titlesPlayed.entries;
             break;
-        case String:
+        case EntryType::String:
             entries = &strings;
             break;
-        case AvatarAward:
+        case EntryType::AvatarAward:
             entries = &avatarAwards.entries;
             break;
         default:
@@ -438,9 +438,9 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
     switch (entry.type)
     {
             default: break;
-        case Undefined:
+        case EntryType::Undefined:
             throw XboxInternals::Error("Xdbf: Cannot create entry with Undefined type.\n");
-        case Achievement:
+        case EntryType::Achievement:
         {
             // add the entry to the list
             achievements.entries.push_back(entry);
@@ -453,10 +453,10 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             WriteSyncData(&achievements.syncData);
             break;
         }
-        case Image:
+        case EntryType::Image:
             images.push_back(entry);
             break;
-        case Setting:
+        case EntryType::Setting:
         {
             // add the entry to the list
             settings.entries.push_back(entry);
@@ -464,8 +464,8 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             // create a sync for the entry
             SyncEntry sync;
             sync.entryID = entry.id;
-            if (entry.id != GamercardTitleAchievementsEarned && entry.id != GamercardTitleCredEarned &&
-                    entry.id != GamercardCred && entry.id != GamercardAchievementsEarned)
+            if (entry.id != SettingIDs::GamercardTitleAchievementsEarned && entry.id != SettingIDs::GamercardTitleCredEarned &&
+                    entry.id != SettingIDs::GamercardCred && entry.id != SettingIDs::GamercardAchievementsEarned)
                 sync.syncValue = settings.syncData.nextSyncID++;
             else
                 sync.syncValue = 0;
@@ -477,7 +477,7 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             WriteSyncData(&settings.syncData);
             break;
         }
-        case Title:
+        case EntryType::Title:
         {
             // add the entry to the list
             titlesPlayed.entries.push_back(entry);
@@ -490,10 +490,10 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
             WriteSyncData(&titlesPlayed.syncData);
             break;
         }
-        case String:
+        case EntryType::String:
             strings.push_back(entry);
             break;
-        case AvatarAward:
+        case EntryType::AvatarAward:
         {
             // add the entry to the list
             avatarAwards.entries.push_back(entry);
@@ -601,14 +601,14 @@ void Xdbf::updateFreeMemTable()
 void Xdbf::readEntryGroup(XdbfEntryGroup *group, EntryType type)
 {
     XdbfEntry entry = { static_cast<EntryType>(io->ReadInt16()), io->ReadUInt64(), io->ReadDword(), io->ReadDword() };
-    group->syncData.entry.type = Undefined;
-    group->syncs.entry.type = Undefined;
+    group->syncData.entry.type = EntryType::Undefined;
+    group->syncs.entry.type = EntryType::Undefined;
 
     while (entry.type == type)
     {
-        if (entry.id == ((type == AvatarAward) ? 1ULL : 0x100000000ULL))
+        if (entry.id == ((type == EntryType::AvatarAward) ? 1ULL : 0x100000000ULL))
             group->syncs = readSyncList(entry);
-        else if (entry.id == ((type == AvatarAward) ? 2ULL : 0x200000000ULL))
+        else if (entry.id == ((type == EntryType::AvatarAward) ? 2ULL : 0x200000000ULL))
             group->syncData = readSyncData(entry);
         else
             group->entries.push_back(entry);
@@ -725,12 +725,12 @@ void Xdbf::WriteEntryGroup(XdbfEntryGroup *group)
 {
     std::sort(group->entries.begin(), group->entries.end(), compareEntries);
 
-    if (group->syncs.entry.type == AvatarAward)
+    if (group->syncs.entry.type == EntryType::AvatarAward)
     {
         // Write the sync stuffs
-        if (group->syncs.entry.type != 0)
+        if (group->syncs.entry.type != EntryType::Undefined)
             WriteEntry(&group->syncs.entry);
-        if (group->syncData.entry.type != 0)
+        if (group->syncData.entry.type != EntryType::Undefined)
             WriteEntry(&group->syncData.entry);
 
         // Write all the entries
@@ -744,9 +744,9 @@ void Xdbf::WriteEntryGroup(XdbfEntryGroup *group)
             WriteEntry(&group->entries.at(i));
 
         // Write the sync stuffs
-        if (group->syncs.entry.type != 0)
+        if (group->syncs.entry.type != EntryType::Undefined)
             WriteEntry(&group->syncs.entry);
-        if (group->syncData.entry.type != 0)
+        if (group->syncData.entry.type != EntryType::Undefined)
             WriteEntry(&group->syncData.entry);
     }
 }
@@ -771,22 +771,22 @@ void Xdbf::WriteEntry(XdbfEntry *entry)
 void Xdbf::UpdateEntry(XdbfEntry *entry)
 {
     // neither of these entry types have syncs
-    if (entry->type == Image || entry->type == String)
+    if (entry->type == EntryType::Image || entry->type == EntryType::String)
         return;
 
     XdbfEntryGroup *group;
     switch (entry->type)
     {
-        case Achievement:
+        case EntryType::Achievement:
             group = &achievements;
             break;
-        case Setting:
+        case EntryType::Setting:
             group = &settings;
             break;
-        case Title:
+        case EntryType::Title:
             group = &titlesPlayed;
             break;
-        case AvatarAward:
+        case EntryType::AvatarAward:
             group = &avatarAwards;
             break;
         default:
@@ -804,9 +804,9 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
     }
 
     // if the sync data doesn't exist, then create it
-    if (group->syncData.entry.type == 0)
+    if (group->syncData.entry.type == EntryType::Undefined)
     {
-        group->syncData.entry = CreateEntry(entry->type, (entry->type == AvatarAward) ? 2 : 0x200000000,
+        group->syncData.entry = CreateEntry(entry->type, (entry->type == EntryType::AvatarAward) ? 2 : 0x200000000,
                 0x18);
         group->syncData.lastSyncedTime = FileTimePoint{};     // 1970, as before
         group->syncData.lastSyncID = 0;
@@ -814,9 +814,9 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
     }
 
     // if the sync list doesn't exist, then create it
-    if (group->syncs.entry.type == 0)
+    if (group->syncs.entry.type == EntryType::Undefined)
     {
-        group->syncs.entry = CreateEntry(entry->type, (entry->type == AvatarAward) ? 1 : 0x100000000, 0);
+        group->syncs.entry = CreateEntry(entry->type, (entry->type == EntryType::AvatarAward) ? 1 : 0x100000000, 0);
         group->syncs.lengthChanged = true;
     }
 
@@ -848,22 +848,22 @@ void Xdbf::ReWriteEntry(XdbfEntry entry, u8 *entryBuffer)
     std::vector<XdbfEntry> *entryList;
     switch (entry.type)
     {
-        case Achievement:
+        case EntryType::Achievement:
             entryList = &achievements.entries;
             break;
-        case Image:
+        case EntryType::Image:
             entryList = &images;
             break;
-        case Setting:
+        case EntryType::Setting:
             entryList = &settings.entries;
             break;
-        case Title:
+        case EntryType::Title:
             entryList = &titlesPlayed.entries;
             break;
-        case String:
+        case EntryType::String:
             entryList = &strings;
             break;
-        case AvatarAward:
+        case EntryType::AvatarAward:
             entryList = &avatarAwards.entries;
             break;
         default:
@@ -902,25 +902,25 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
     XdbfEntryGroup *group = 0;
     switch (entry.type)
     {
-        case Achievement:
+        case EntryType::Achievement:
             entries = &achievements.entries;
             group = &achievements;
             break;
-        case Image:
+        case EntryType::Image:
             entries = &images;
             break;
-        case Setting:
+        case EntryType::Setting:
             entries = &settings.entries;
             group = &settings;
             break;
-        case Title:
+        case EntryType::Title:
             entries = &titlesPlayed.entries;
             group = &titlesPlayed;
             break;
-        case String:
+        case EntryType::String:
             entries = &strings;
             break;
-        case AvatarAward:
+        case EntryType::AvatarAward:
             entries = &avatarAwards.entries;
             group = &avatarAwards;
             break;
@@ -944,10 +944,10 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
     // delete the sync if needed
     switch (entry.type)
     {
-        case Achievement:
-        case Setting:
-        case Title:
-        case AvatarAward:
+        case EntryType::Achievement:
+        case EntryType::Setting:
+        case EntryType::Title:
+        case EntryType::AvatarAward:
         {
             // delete every sync of the entry (a file written by an older
             // version may hold more than one)
@@ -958,8 +958,8 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
             WriteSyncList(&group->syncs);
             break;
         }
-        case Image:
-        case String:
+        case EntryType::Image:
+        case EntryType::String:
             break;
         default:
             throw XboxInternals::Error("Xdbf: Error deleting entry. Invalid entry type.\n");

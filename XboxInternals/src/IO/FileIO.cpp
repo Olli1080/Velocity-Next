@@ -34,7 +34,7 @@ FileIO::FileIO(std::string path, bool truncate) :
         throw XboxInternals::Error(ex);
     }
 
-    endian = BigEndian;
+    endian = EndianType::Big;
 
     // Use default std::fstream buffering for best performance
     if (readOnly)

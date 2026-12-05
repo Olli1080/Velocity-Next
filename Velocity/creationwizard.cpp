@@ -4,14 +4,14 @@
 #include "ui_creationwizard.h"
 
 CreationWizard::CreationWizard(QString *fileName, QWidget *parent) :
-    QWizard(parent), ui(new Ui::CreationWizard), magic(CON), fileName(fileName), consoleType(Retail)
+    QWizard(parent), ui(new Ui::CreationWizard), magic(Magic::CON), fileName(fileName), consoleType(ConsoleType::Retail)
 {
     connect(this, SIGNAL(currentIdChanged(int)), SLOT(onCurrentIdChanged(int)));
     connect(this, SIGNAL(finished(int)), this, SLOT(onFinished(int)));
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     QtHelpers::GenAdjustWidgetAppearanceToOS(this);
 
-    magic = CON;
+    magic = Magic::CON;
     ui->setupUi(this);
 #ifdef _WIN32
     ui->label_4->setFont(QFont("Arial", 10));
@@ -43,7 +43,7 @@ void CreationWizard::onCurrentIdChanged(int id)
             ui->lwContentTypes->clear();
             // populate content type list
 
-            if (magic == CON)
+            if (magic == Magic::CON)
             {
                 ui->lwContentTypes->addItem("Cache File");
                 ui->lwContentTypes->addItem("Gamer Picture");
@@ -55,7 +55,7 @@ void CreationWizard::onCurrentIdChanged(int id)
                 ui->lwContentTypes->addItem("Xbox Saved Game");
                 ui->lwContentTypes->addItem("XNA");
             }
-            else if (magic == LIVE)
+            else if (magic == Magic::LIVE)
             {
                 ui->lwContentTypes->addItem("App");
                 ui->lwContentTypes->addItem("Arcade Game");
@@ -164,7 +164,7 @@ void CreationWizard::onFinished(int status)
     try
     {
         StfsPackage package(ui->lblSavePath->text().toStdString(),
-                ((magic != CON) ? StfsPackageFemale : 0) | StfsPackageCreate);
+                ((magic != Magic::CON) ? StfsPackageFlags::Female : StfsPackageFlags{}) | StfsPackageFlags::Create);
 
         // set the metadata
         package.metaData->magic = magic;
@@ -195,7 +195,7 @@ void CreationWizard::onFinished(int status)
 
         // fix the pacakge
         package.RebuildHashes();
-        if (package.metaData->magic == CON)
+        if (package.metaData->magic == Magic::CON)
             QtHelpers::ResignWithKV(package.metaData->certificate.ownerConsoleType, this,
                     [&package](const std::string &kv) { package.Resign(kv); });
     }
@@ -280,31 +280,31 @@ u32 CreationWizard::getContentType()
 void CreationWizard::on_radioButton_clicked(bool checked)
 {
     if (checked)
-        consoleType = Retail;
+        consoleType = ConsoleType::Retail;
 }
 
 void CreationWizard::on_radioButton_2_clicked(bool checked)
 {
     if (checked)
-        consoleType = DevKit;
+        consoleType = ConsoleType::DevKit;
 }
 
 void CreationWizard::on_radioButton_3_clicked(bool checked)
 {
     if (checked)
-        magic = CON;
+        magic = Magic::CON;
 }
 
 void CreationWizard::on_radioButton_4_clicked(bool checked)
 {
     if (checked)
-        magic = LIVE;
+        magic = Magic::LIVE;
 }
 
 void CreationWizard::on_radioButton_5_clicked(bool checked)
 {
     if (checked)
-        magic = PIRS;
+        magic = Magic::PIRS;
 }
 
 

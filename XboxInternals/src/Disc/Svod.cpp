@@ -108,7 +108,7 @@ SVOD::SVOD(std::string rootPath, FatxDrive *drive, bool readFileListing)
     baseAddress = static_cast<u32>(XboxInternals::SvodLayout::DataBlockAddress(headerBlock));
     offset = static_cast<u32>(XboxInternals::SvodLayout::DataBlockAddress(0));
 
-    if (metaData->fileSystem != FileSystemSVOD)
+    if (metaData->fileSystem != FileSystem::SVOD)
         throw XboxInternals::Error("SVOD: Invalid file system header.\n");
 
     // A zero data-block count would silently disable the volume bound in
@@ -118,9 +118,9 @@ SVOD::SVOD(std::string rootPath, FatxDrive *drive, bool readFileListing)
 
     switch (metaData->contentType)
     {
-        case GameOnDemand:
-        case InstalledGame:
-        case XboxOriginalGame:
+        case ContentType::GameOnDemand:
+        case ContentType::InstalledGame:
+        case ContentType::XboxOriginalGame:
             break;
         default:
             throw XboxInternals::Error("SVOD: Unrecognized content type.\n");
@@ -163,7 +163,7 @@ SVOD::~SVOD()
 
 void SVOD::Resign(std::string kvPath)
 {
-    if (metaData->magic != CON)
+    if (metaData->magic != Magic::CON)
         throw XboxInternals::Error("SVOD: Can only resign console systems.\n");
     metaData->ResignHeader(kvPath);
 }
@@ -234,7 +234,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
     const bool enhanced = SvodIsEnhanced(*metaData);
     const u32 dataBlockOffset = SvodDataBlockOffset(*metaData);
 
-    io->SetEndian(LittleEndian);
+    io->SetEndian(EndianType::Little);
     u64 entryOffset = 0;
     while (entryOffset < size)
     {
@@ -275,7 +275,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
         current.unknown = marker;
         current.sector = io->ReadDword();
         current.size = io->ReadDword();
-        current.attributes = io->ReadByte();
+        current.attributes = static_cast<GdfxDirentAttributes>(io->ReadByte());
         current.nameLen = io->ReadByte();
 
         if (inSector + current.nameLen > 0x7F2)
@@ -295,7 +295,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
         if (stride == 0)
             break;
 
-        if ((current.attributes & GdfxDirectory) && current.size != 0)
+        if (XboxInternals::HasFlag(current.attributes, GdfxDirentAttributes::Directory) && current.size != 0)
         {
             ReadFileListing(&current.files, current.sector, current.size,
                             path + current.name + "/", depth + 1, visited);
@@ -346,7 +346,7 @@ SvodIO SVOD::GetSvodIO(GdfxFileEntry entry)
 
 void SVOD::Rehash(void (*progress)(u32, u32, void*), void *arg)
 {
-    if (metaData->magic != CON)
+    if (metaData->magic != Magic::CON)
         throw XboxInternals::Error("SVOD: Rehash is only supported for console-signed packages; the LIVE package signature cannot be recomputed.\n");
 
     u32 fileCount = io->FileCount();
@@ -543,7 +543,7 @@ void SVOD::HashBlock(u8 *block, u8 *outHash)
 
 void SVOD::WriteFileEntry(GdfxFileEntry *entry)
 {
-    if (metaData->magic != CON)
+    if (metaData->magic != Magic::CON)
         throw XboxInternals::Error("SVOD: Only console-signed (CON) packages can be modified; "
                 "a LIVE/PIRS signature cannot be recomputed after the hashes change.\n");
 

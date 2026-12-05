@@ -65,7 +65,7 @@ namespace
         ProfileSpec spec;
         spec.games = {
             { kGame, L"A Game", { {10, UnlockState::UnlockedOnline, FileTimePoint(std::chrono::seconds(1000))}, {20} }, {} },
-            { kAwardGame, L"An Award Game", {}, { {Both} } },
+            { kAwardGame, L"An Award Game", {}, { {AssetGender::Both} } },
         };
         spec.region = kUnitedKingdom;
         spec.gamerPicture = FakePng(32);
@@ -139,7 +139,7 @@ TEST(ProfilePresenter, ReportsProfilesThatCannotBeOpened)
 TEST(ProfilePresenter, KeepsServiceProvidersItCannotChoose)
 {
     ProfileSpec spec = Spec();
-    spec.serviceProvider = ServiceProviderUnknown;
+    spec.serviceProvider = XboxLiveServiceProvider::Unknown;
     Fixture f(spec);
     ASSERT_TRUE(f.open());
     EXPECT_EQ(f.view.form.network, GamercardForm::kOtherNetwork);
@@ -148,7 +148,7 @@ TEST(ProfilePresenter, KeepsServiceProvidersItCannotChoose)
     // saved as it was
     ASSERT_TRUE(f.presenter.save());
     f.profile.closePackage();
-    EXPECT_EQ(f.profile.account(Retail)->GetServiceProvider(), ServiceProviderUnknown);
+    EXPECT_EQ(f.profile.account(ConsoleType::Retail)->GetServiceProvider(), XboxLiveServiceProvider::Unknown);
 }
 
 TEST(ProfilePresenter, SavesTheGamercard)
@@ -176,9 +176,9 @@ TEST(ProfilePresenter, SavesTheGamercard)
     EXPECT_EQ(f.prompt.statuses.last(), "Saved all changes");
     f.profile.closePackage();
 
-    std::unique_ptr<Account> account = f.profile.account(Retail);
+    std::unique_ptr<Account> account = f.profile.account(ConsoleType::Retail);
     EXPECT_EQ(account->GetGamertag(), L"Renamed");
-    EXPECT_EQ(account->GetServiceProvider(), PartnerNet);
+    EXPECT_EQ(account->GetServiceProvider(), XboxLiveServiceProvider::PartnerNet);
     EXPECT_TRUE(account->IsPasscodeEnabled());
     u8 passcode[4];
     account->GetPasscode(passcode);
@@ -219,9 +219,9 @@ TEST(ProfilePresenter, DisablingLiveClearsTheServiceProvider)
     ASSERT_TRUE(f.presenter.save());
     f.profile.closePackage();
 
-    std::unique_ptr<Account> account = f.profile.account(Retail);
+    std::unique_ptr<Account> account = f.profile.account(ConsoleType::Retail);
     EXPECT_FALSE(account->IsLiveEnabled());
-    EXPECT_EQ(account->GetServiceProvider(), LiveDisabled);
+    EXPECT_EQ(account->GetServiceProvider(), XboxLiveServiceProvider::Disabled);
 }
 
 TEST(ProfilePresenter, LongBiosAreNotSaved)
@@ -277,7 +277,7 @@ TEST(ProfilePresenter, ConsoleTypeChoosesTheKeyVault)
     Fixture f;
     ASSERT_TRUE(f.open());
     f.presenter.setConsoleType(true);
-    EXPECT_EQ(f.presenter.session()->consoleType(), DevKit);
+    EXPECT_EQ(f.presenter.session()->consoleType(), ConsoleType::DevKit);
     ASSERT_TRUE(f.presenter.save());
     EXPECT_TRUE(f.view.keyVaultAskedForDevKit);
 }

@@ -39,7 +39,7 @@ void DashboardGpd::init()
                                                                         avatarInformation.entry.type =
                                                                                 avatarImage.entry.type =
                                                                                         yearsOnLive.entry.type =
-                                                                                                gamerBio.entry.type = Undefined;
+                                                                                                gamerBio.entry.type = EntryType::Undefined;
 
     // read in all the title entries
     for (u32 i = 0; i < xdbf->titlesPlayed.entries.size(); i++)
@@ -47,7 +47,7 @@ void DashboardGpd::init()
 
     // find the avatar image
     for (u32 i = 0; i < images.size(); i++)
-        if (images.at(i).entry.id == AvatarImage)
+        if (images.at(i).entry.id == SettingIDs::AvatarImage)
         {
             avatarImage = images.at(i);
             break;
@@ -58,43 +58,43 @@ void DashboardGpd::init()
     {
         switch (settings.at(i).entry.id)
         {
-            case GamercardRegion:
+            case SettingIDs::GamercardRegion:
                 gamercardRegion = settings.at(i);
                 break;
-            case GamercardZone:
+            case SettingIDs::GamercardZone:
                 gamerzone = settings.at(i);
                 break;
-            case GamercardCred:
+            case SettingIDs::GamercardCred:
                 gamerscoreUnlocked = settings.at(i);
                 break;
-            case GamercardAchievementsEarned:
+            case SettingIDs::GamercardAchievementsEarned:
                 achievementsUnlocked = settings.at(i);
                 break;
-            case GamercardRep:
+            case SettingIDs::GamercardRep:
                 reputation = settings.at(i);
                 break;
-            case GamercardMotto:
+            case SettingIDs::GamercardMotto:
                 motto = settings.at(i);
                 break;
-            case GamercardTitlesPlayed:
+            case SettingIDs::GamercardTitlesPlayed:
                 gamePlayedCount = settings.at(i);
                 break;
-            case GamercardPictureKey:
+            case SettingIDs::GamercardPictureKey:
                 gamerPictureKey = settings.at(i);
                 break;
-            case GamercardUserName:
+            case SettingIDs::GamercardUserName:
                 gamerName = settings.at(i);
                 break;
-            case GamercardUserLocation:
+            case SettingIDs::GamercardUserLocation:
                 gamerLocation = settings.at(i);
                 break;
-            case GamercardAvatarInfo1:
+            case SettingIDs::GamercardAvatarInfo1:
                 avatarInformation = settings.at(i);
                 break;
-            case YearsOnLive:
+            case SettingIDs::YearsOnLive:
                 yearsOnLive = settings.at(i);
                 break;
-            case GamercardUserBio:
+            case SettingIDs::GamercardUserBio:
                 gamerBio = settings.at(i);
                 break;
         }
@@ -104,7 +104,7 @@ void DashboardGpd::init()
 TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
 {
     // ensure that the entry is a title entry
-    if (entry.type != Title)
+    if (entry.type != EntryType::Title)
         throw XboxInternals::Error("Gpd: Error reading title entry. Specified entry isn't a title.\n");
 
     TitleEntry toReturn;
@@ -126,7 +126,7 @@ TitleEntry DashboardGpd::readTitleEntry(XdbfEntry entry)
     toReturn.maleAvatarAwardCount = io->ReadByte();
     toReturn.femaleAvatarAwardsEarned = io->ReadByte();
     toReturn.femaleAvatarAwardCount = io->ReadByte();
-    toReturn.flags = io->ReadDword();
+    toReturn.flags = static_cast<TitleEntryFlags>(io->ReadDword());
 
     // read the last time played
     FileTime time = { io->ReadDword(), io->ReadDword() };
@@ -180,7 +180,7 @@ void DashboardGpd::WriteTitleEntry(TitleEntry *entry)
     io->Write(entry->maleAvatarAwardCount);
     io->Write(entry->femaleAvatarAwardsEarned);
     io->Write(entry->femaleAvatarAwardCount);
-    io->Write(entry->flags);
+    io->Write(XboxInternals::ToUnderlying(entry->flags));
 
     // Write the time last played; never is FILETIME 0. It used to skip the
     // field instead, which left whatever the entry's memory held before.
@@ -224,7 +224,7 @@ void DashboardGpd::CreateTitleEntry(TitleEntry *entry)
     entry->initialLength = XdbfHelpers::EntryLength(0x28, {entry->gameName});
 
     // create a new xdbf entry
-    entry->entry = xdbf->CreateEntry(Title, entry->titleID, XdbfHelpers::EntryLength(0x28, {entry->gameName}));
+    entry->entry = xdbf->CreateEntry(EntryType::Title, entry->titleID, XdbfHelpers::EntryLength(0x28, {entry->gameName}));
 
     // add the title entry to the vector
     gamesPlayed.push_back(*entry);

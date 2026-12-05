@@ -1,5 +1,6 @@
 #pragma once
 
+#include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/Gpd/XdbfDefinitions.h>
@@ -14,13 +15,27 @@ struct GdfxHeader
     FileTime creationTime;
 };
 
+enum class GdfxDirentAttributes : u8
+{
+    ReadOnly = 0x01,
+    Hidden = 0x02,
+    System = 0x04,
+    Directory = 0x10,
+    Archive = 0x20,
+    Device = 0x40,
+    Normal = 0x80
+};
+
+template <>
+struct EnableFlags<GdfxDirentAttributes> : std::true_type {};
+
 struct GdfxFileEntry
 {
     // in the file
     u32 unknown;
     u32 sector;
     u32 size;
-    u8 attributes;
+    GdfxDirentAttributes attributes;
     u8 nameLen;
     std::string name;
 
@@ -30,17 +45,6 @@ struct GdfxFileEntry
     u32 address;
     u32 fileIndex;
     u32 magic;  // file type identifier (first 4 bytes)
-};
-
-enum GdfxDirentAttributesutes
-{
-    GdfxReadOnly = 0x01,
-    GdfxHidden = 0x02,
-    GdfxSystem = 0x04,
-    GdfxDirectory = 0x10,
-    GdfxArchive = 0x20,
-    GdfxDevice = 0x40,
-    GdfxNormal = 0x80
 };
 
 // Read the GDFX header, seek io to position of header beforehand

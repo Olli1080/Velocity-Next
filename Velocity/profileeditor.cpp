@@ -201,15 +201,15 @@ void ProfileEditor::onAssetsDoneDownloading()
 
         AvatarAwardData *award = &entry->gpd->avatarAwards.at(static_cast<size_t>(awardRow));
 
-        StfsPackage newAsset(assetSavePath.toStdString(), StfsPackageCreate | StfsPackageFemale);
-        newAsset.metaData->magic = PIRS;
+        StfsPackage newAsset(assetSavePath.toStdString(), StfsPackageFlags::Create | StfsPackageFlags::Female);
+        newAsset.metaData->magic = Magic::PIRS;
         newAsset.metaData->certificate.ownerConsoleType = profile->metaData->certificate.ownerConsoleType;
 
         // unlock the asset
         newAsset.metaData->licenseData[0].bits = 1;
 
         // set all the needed metadata
-        newAsset.metaData->contentType = AvatarItem;
+        newAsset.metaData->contentType = ContentType::AvatarItem;
         newAsset.metaData->titleID = award->titleID;
         newAsset.metaData->displayName = award->name;
 
@@ -228,7 +228,7 @@ void ProfileEditor::onAssetsDoneDownloading()
             throw XboxInternals::Error("The avatar asset download produced no asset files.");
 
         newAsset.metaData->skeletonVersion =
-                (hasV1 && hasV2) ? NxeAndNatal : (hasV2 ? Natal : Nxe);
+                (hasV1 && hasV2) ? SkeletonVersion::NxeAndNatal : (hasV2 ? SkeletonVersion::Natal : SkeletonVersion::Nxe);
         newAsset.metaData->WriteMetaData();
 
         try
@@ -973,7 +973,7 @@ void ProfileEditor::showXuid(const QString &xuid)
 
 QString ProfileEditor::keyVaultPath(bool devKit)
 {
-    return QString::fromStdString(QtHelpers::GetKVPath(devKit ? DevKit : Retail, this));
+    return QString::fromStdString(QtHelpers::GetKVPath(devKit ? ConsoleType::DevKit : ConsoleType::Retail, this));
 }
 
 QString ProfileEditor::askGpdSavePath(const QString &fileName)

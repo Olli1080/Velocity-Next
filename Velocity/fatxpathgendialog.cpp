@@ -10,7 +10,7 @@ FATXPathGenDialog::FATXPathGenDialog(std::unique_ptr<StfsPackage> openedPackage,
     ui->txtPath->setText("Data\\Content\\" +
             QtHelpers::ByteArrayToString(package->metaData->profileID, 8, false) + "\\" +
             QString("%1").arg(package->metaData->titleID, 8, 16, QChar('0')).toUpper() + "\\" +
-            QString("%1").arg(package->metaData->contentType, 8, 16, QChar('0')).toUpper() + "\\");    
+            QString("%1").arg(XboxInternals::ToUnderlying(package->metaData->contentType), 8, 16, QChar('0')).toUpper() + "\\");    
 }
 
 FATXPathGenDialog::~FATXPathGenDialog()
