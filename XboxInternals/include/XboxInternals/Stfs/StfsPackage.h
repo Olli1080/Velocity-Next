@@ -2,11 +2,8 @@
 
 #include <iostream>
 #include <map>
-#include <math.h>
 #include <memory>
 #include <sstream>
-#include <stdlib.h>
-#include <time.h>
 #include <vector>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Stfs/IXContentHeader.h>
@@ -72,15 +69,15 @@ public:
 
     // Description: extract a file to designated file path
     void ExtractFile(std::string pathInPackage, std::string outPath, void(*extractProgress)(void*, u32,
-            u32) = NULL, void *arg = NULL);
+            u32) = nullptr, void *arg = nullptr);
 
     // Description: extract a file (by FileEntry) to a designated file path
     void ExtractFile(StfsFileEntry *entry, std::string outPath, void(*extractProgress)(void*, u32,
-            u32) = NULL, void *arg = NULL);
+            u32) = nullptr, void *arg = nullptr);
 
     // Description: get the file entry of a file's path, sets nameLen to '0' if not found
     StfsFileEntry GetFileEntry(std::string pathInPackage, bool checkFolders = false,
-            StfsFileEntry *newEntry = NULL, bool useWildcards = true);
+            StfsFileEntry *newEntry = nullptr, bool useWildcards = true);
 
     // Description: creates an StfsIO based off of the given path
     std::unique_ptr<StfsIO> GetStfsIO(std::string pathInPackage);
@@ -138,19 +135,19 @@ public:
 
     // Description: inject a file into the package
     StfsFileEntry InjectFile(std::string path, std::string pathInPackage, void(*injectProgress)(void*, u32,
-            u32) = NULL, void *arg = NULL);
+            u32) = nullptr, void *arg = nullptr);
 
     // Description: inject raw data into the package
     StfsFileEntry InjectData(u8 *data, u32 length, std::string pathInPackage,
-            void(*injectProgress)(void*, u32, u32) = NULL, void *arg = NULL);
+            void(*injectProgress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     // Description: replace an existing file into the package
     void ReplaceFile(std::string path, std::string pathInPackage, void(*replaceProgress)(void*, u32,
-            u32) = NULL, void *arg = NULL);
+            u32) = nullptr, void *arg = nullptr);
 
     // Description: replace an existing file into the package
     void ReplaceFile(std::string path, StfsFileEntry *entry, std::string pathInPackage,
-            void(*replaceProgress)(void*, u32, u32) = NULL, void *arg = NULL);
+            void(*replaceProgress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     // Description: rename an existing file in the package
     void RenameFile(std::string newName, std::string pathInPackage);
@@ -247,7 +244,7 @@ private:
 
     // Description: get the file entry from a file's path
     void GetFileEntry(std::vector<std::string> locationOfFile, StfsFileListing *start, StfsFileEntry *out,
-            StfsFileEntry *newEntry = NULL, bool updateEntry = false, bool checkFolders = false,
+            StfsFileEntry *newEntry = nullptr, bool updateEntry = false, bool checkFolders = false,
             bool useWildcards = true);
 
     // Description: get the raw file listing
@@ -279,8 +276,8 @@ private:
     void SetNextBlock(u32 blockNum, u32 nextBlockNum);
 
     // Description: discard the current file listing and reWrite it
-    void WriteFileListing(bool usePassed = false, std::vector<StfsFileEntry> *outFis = NULL,
-            std::vector<StfsFileEntry> *outFos = NULL);
+    void WriteFileListing(bool usePassed = false, std::vector<StfsFileEntry> *outFis = nullptr,
+            std::vector<StfsFileEntry> *outFos = nullptr);
 
     // Description: Write a file entry at the io's current position
     void WriteFileEntry(StfsFileEntry *entry);
@@ -324,5 +321,4 @@ private:
 
         friend class StfsIO;
 };
-
 

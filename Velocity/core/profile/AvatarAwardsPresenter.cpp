@@ -5,6 +5,7 @@
 #include "profile/AvatarAwards.h"
 #include "UserPrompt.h"
 
+#include <ctime>
 #include <exception>
 
 namespace ProfileEditing

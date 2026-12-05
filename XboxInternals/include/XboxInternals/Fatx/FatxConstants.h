@@ -6,6 +6,7 @@
 
 #include <XboxInternals/Types.h>
 
+#include <XboxInternals/Fatx/FatxHelpers.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
@@ -14,27 +15,26 @@
 #include <vector>
 #include <iostream>
 
-#define FAT32 4
-#define FAT16 2
+// Bytes per entry in the cluster chain map.
+inline constexpr int FAT32 = 4;
+inline constexpr int FAT16 = 2;
 
-#define FATX_MAGIC 0x58544146
+inline constexpr int FATX_MAGIC = 0x58544146;    // 'FATX'
 
-#define FATX_ENTRY_SIZE 0x40
-#define FATX_ENTRY_MAX_NAME_LENGTH 0x2A
-#define FATX_ENTRY_DELETED 0xE5
+inline constexpr int FATX_ENTRY_SIZE = 0x40;
+inline constexpr int FATX_ENTRY_MAX_NAME_LENGTH = 0x2A;
+inline constexpr int FATX_ENTRY_DELETED = 0xE5;
 
-#define FAT_SECTOR_SIZE 0x200
+inline constexpr int FATX_HEADER_SIZE = 0x1000;
+inline constexpr int FATX_SECTOR_SIZE = 0x200;
 
-#define FATX_HEADER_SIZE 0x1000
-#define FATX_SECTOR_SIZE 0x200
+inline constexpr u32 FAT_CLUSTER_AVAILABLE = 0x00000000;
+inline constexpr u32 FAT_CLUSTER_RESERVED = 0xfffffff0;
+inline constexpr u32 FAT_CLUSTER_LAST = 0xffffffff;
 
-#define FAT_CLUSTER_AVAILABLE (u32)0x00000000
-#define FAT_CLUSTER_RESERVED (u32)0xfffffff0
-#define FAT_CLUSTER_LAST (u32)0xffffffff
-
-#define FAT_CLUSTER16_AVAILABLE (u16)0x0000
-#define FAT_CLUSTER16_RESERVED (u16)0xfff0
-#define FAT_CLUSTER16_LAST (u16)0xffff
+inline constexpr u16 FAT_CLUSTER16_AVAILABLE = 0x0000;
+inline constexpr u16 FAT_CLUSTER16_RESERVED = 0xfff0;
+inline constexpr u16 FAT_CLUSTER16_LAST = 0xffff;
 
 class FatxDrive;
 struct Partition;

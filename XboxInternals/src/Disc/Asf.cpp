@@ -72,7 +72,7 @@ bool XboxInternals::Asf::IsAsf(BaseIO *io)
 
         std::array<u8, 0x10> header{};
         io->SetPosition(0);
-        io->ReadBytes(header.data(), header.size());
+        io->ReadBytes(header.data(), static_cast<u32>(header.size()));
         return header == kHeaderObject;
     }
     catch (...)
@@ -92,7 +92,7 @@ bool XboxInternals::Asf::IsDrmProtected(BaseIO *io)
 
         std::array<u8, 0x20> prefix{};
         io->SetPosition(0);
-        io->ReadBytes(prefix.data(), prefix.size());
+        io->ReadBytes(prefix.data(), static_cast<u32>(prefix.size()));
 
         const u64 headerSize = ReadLe64(prefix.data() + 0x10);
         if (headerSize < prefix.size())

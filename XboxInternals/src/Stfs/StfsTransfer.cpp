@@ -2,12 +2,15 @@
 
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
+#include <XboxInternals/Narrow.h>
 
 #include <algorithm>
+#include <limits>
 #include <utility>
 #include <unordered_set>
 #include <vector>
 #include <string>
+#include <ctime>
 
 void StfsPackage::ExtractBlock(u32 blockNum, u8* data, u32 length)
 {
@@ -55,7 +58,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
     u32, u32), void* arg)
 {
     if (!entry)
-        throw XboxInternals::Error("STFS: NULL file entry pointer");
+        throw XboxInternals::Error("STFS: nullptr file entry pointer");
     
     if (entry->nameLen == 0)
     {
@@ -101,7 +104,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
         outFile.Close();
 
         // update progress if needed
-        if (extractProgress != NULL)
+        if (extractProgress != nullptr)
             extractProgress(arg, 1, 1);
 
         return;
@@ -156,7 +159,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             - ((startAddress - firstHashTableAddress) >> 0xC);
 
         // pick up the change at the beginning, until we hit a hash table
-        if ((u32)entry->blocksForFile <= blockCount)
+        if (entry->blocksForFile <= blockCount)
         {
             // The buffer holds exactly one hash-table group (0xAA blocks); a
             // larger size here would mean the block-count arithmetic is wrong.
@@ -167,7 +170,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             outFile.Write(buffer.data(), entry->fileSize);
 
             // update progress if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, entry->blocksForFile, entry->blocksForFile);
 
             outFile.Close();
@@ -179,7 +182,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             outFile.Write(buffer.data(), blockCount << 0xC);
 
             // update progress if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, blockCount, entry->blocksForFile);
         }
 
@@ -188,7 +191,8 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
         while (tempSize >= 0xAA000)
         {
             // skip past the hash table(s)
-            u32 currentPos = io->GetPosition();
+            // STFS addresses are 32-bit (see BlockToAddress)
+            u32 currentPos = XboxInternals::Narrow<u32>(io->GetPosition(), "STFS: The package offset");
             io->SetPosition(currentPos + GetHashTableSkipSize(currentPos));
 
             // read in the 0xAA blocks between the tables
@@ -201,7 +205,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             blockCount += 0xAA;
 
             // update progress if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, blockCount, entry->blocksForFile);
         }
 
@@ -209,7 +213,8 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
         if (tempSize != 0)
         {
             // skip past the hash table(s)
-            u32 currentPos = io->GetPosition();
+            // STFS addresses are 32-bit (see BlockToAddress)
+            u32 currentPos = XboxInternals::Narrow<u32>(io->GetPosition(), "STFS: The package offset");
             io->SetPosition(currentPos + GetHashTableSkipSize(currentPos));
 
             // Read trailing data after hash tables
@@ -219,7 +224,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             outFile.Write(buffer.data(), tempSize);
 
             // update progress if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, entry->blocksForFile, entry->blocksForFile);
         }
     }
@@ -255,7 +260,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             block = GetBlockHashEntry(block).nextBlock;
 
             // call the extract progress function if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, i + 1, entry->blocksForFile);
         }
 
@@ -266,7 +271,7 @@ void StfsPackage::ExtractFile(StfsFileEntry* entry, std::string outPath, void (*
             outFile.Write(data, fileSize);
 
             // call the extract progress function if needed
-            if (extractProgress != NULL)
+            if (extractProgress != nullptr)
                 extractProgress(arg, entry->blocksForFile, entry->blocksForFile);
         }
     }
@@ -282,9 +287,9 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
 
     // split the string and open a io
     std::vector<std::string> split = SplitString(pathInPackage, "\\");
-    StfsFileListing* folder = NULL;
+    StfsFileListing* folder = nullptr;
 
-    int size = split.size();
+    const size_t size = split.size();
     std::string fileName;
     if (size > 1)
     {
@@ -294,7 +299,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
 
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
-        if (folder == NULL)
+        if (folder == nullptr)
             throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
@@ -309,7 +314,11 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
     FileIO fileIn(path);
 
     fileIn.SetPosition(0, std::ios_base::end);
-    u32 fileSize = fileIn.GetPosition();
+    // The entry stores the size in 32 bits; a larger file used to be cut to
+    // its size modulo 4 GiB.
+    if (fileIn.GetPosition() > std::numeric_limits<u32>::max())
+        throw XboxInternals::Error("STFS: File too large. Files in a package must be less than 4GB.\n");
+    u32 fileSize = static_cast<u32>(fileIn.GetPosition());
     fileIn.SetPosition(0);
 
     // set up the entry
@@ -321,14 +330,14 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
 
     entry.fileSize = fileSize;
     entry.flags = ConsecutiveBlocks;
-    entry.pathIndicator = folder->folder.entryIndex;
+    entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = kBlockChainTerminator;
     entry.blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
-    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(NULL)));
+    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
     entry.accessTimeStamp = entry.createdTimeStamp;
 
     // update the progress if needed
-    if (injectProgress != NULL)
+    if (injectProgress != nullptr)
         injectProgress(arg, 0, entry.blocksForFile);
 
     u32 block = 0;
@@ -356,7 +365,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
         fileSize -= 0x1000;
 
         // update the progress if needed
-        if (injectProgress != NULL)
+        if (injectProgress != nullptr)
             injectProgress(arg, ++counter, entry.blocksForFile);
     }
 
@@ -370,16 +379,16 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
         if (prevBlock != kBlockChainTerminator)
             SetNextBlock(prevBlock, block);
 
-        std::vector<u8> data(static_cast<size_t>(fileSize));
-        fileIn.ReadBytes(data.data(), fileSize);
+        std::vector<u8> remainder(static_cast<size_t>(fileSize));
+        fileIn.ReadBytes(remainder.data(), fileSize);
         io->SetPosition(BlockToAddress(block));
-        io->Write(data.data(), fileSize);
+        io->Write(remainder.data(), fileSize);
 
         fileSize = 0;
         prevBlock = block;
 
         // update the progress if needed
-        if (injectProgress != NULL)
+        if (injectProgress != nullptr)
             injectProgress(arg, entry.blocksForFile, entry.blocksForFile);
     }
     fileIn.Close();
@@ -405,7 +414,7 @@ StfsFileEntry StfsPackage::InjectFile(std::string path, std::string pathInPackag
             topTable.entries[i].nextBlock = io->ReadInt24();
         }
     }
-    return GetFileEntry(pathInPackage, false, NULL, false);
+    return GetFileEntry(pathInPackage, false, nullptr, false);
 }
 
 StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPackage,
@@ -416,9 +425,9 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
 
     // split the string and open a io
     std::vector<std::string> split = SplitString(pathInPackage, "\\");
-    StfsFileListing* folder = NULL;
+    StfsFileListing* folder = nullptr;
 
-    int size = split.size();
+    const size_t size = split.size();
     std::string fileName;
     if (size > 1)
     {
@@ -428,7 +437,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
 
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
-        if (folder == NULL)
+        if (folder == nullptr)
             throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
@@ -447,7 +456,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
     entry.name = fileName;
     entry.fileSize = fileSize;
     entry.flags = ConsecutiveBlocks;
-    entry.pathIndicator = folder->folder.entryIndex;
+    entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = kBlockChainTerminator;
     entry.blocksForFile = ((fileSize + 0xFFF) & 0xFFFFFFF000) >> 0xC;
 
@@ -475,7 +484,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
         fileSize -= 0x1000;
 
         // update the progress if needed
-        if (injectProgress != NULL)
+        if (injectProgress != nullptr)
             injectProgress(arg, counter, entry.blocksForFile);
     }
 
@@ -497,7 +506,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
         prevBlock = block;
 
         // update the progress if needed
-        if (injectProgress != NULL)
+        if (injectProgress != nullptr)
             injectProgress(arg, entry.blocksForFile, entry.blocksForFile);
     }
 
@@ -522,7 +531,7 @@ StfsFileEntry StfsPackage::InjectData(u8* data, u32 length, std::string pathInPa
         }
     }
 
-    return GetFileEntry(pathInPackage, false, NULL, false);
+    return GetFileEntry(pathInPackage, false, nullptr, false);
 }
 
 void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::string pathInPackage,
@@ -533,7 +542,7 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
 
     FileIO fileIn(path);
 
-    if (fileIn.Length() > UINT32_MAX)
+    if (fileIn.Length() > std::numeric_limits<u32>::max())
         throw XboxInternals::Error("STFS: File size exceeds the 32-bit on-disk limit.\n");
     const u32 fileSize = static_cast<u32>(fileIn.Length());
 
@@ -570,11 +579,11 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
         io->Write(buffer, length);
         previous = block;
 
-        if (replaceProgress != NULL)
+        if (replaceProgress != nullptr)
             replaceProgress(arg, i, entry->blocksForFile);
     }
 
-    if (replaceProgress != NULL)
+    if (replaceProgress != nullptr)
         replaceProgress(arg, entry->blocksForFile, entry->blocksForFile);
 
     if (previous != kBlockChainTerminator)
@@ -592,7 +601,7 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
     entry->flags &= 0x2;
 
     io->SetPosition(entry->fileEntryAddress + 0x28);
-    io->Write((u8)(entry->nameLen | (entry->flags << 6)));
+    io->Write(static_cast<u8>(entry->nameLen | (entry->flags << 6)));
     io->WriteInt24(entry->blocksForFile, LittleEndian);
     io->WriteInt24(entry->blocksForFile, LittleEndian);
 
@@ -619,6 +628,6 @@ void StfsPackage::ReplaceFile(std::string path, StfsFileEntry* entry, std::strin
 void StfsPackage::ReplaceFile(std::string path, std::string pathInPackage, void (*replaceProgress)(void*,
     u32, u32), void* arg)
 {
-    StfsFileEntry entry = GetFileEntry(pathInPackage, false, NULL, false);
+    StfsFileEntry entry = GetFileEntry(pathInPackage, false, nullptr, false);
     ReplaceFile(path, &entry, pathInPackage, replaceProgress, arg);
 }

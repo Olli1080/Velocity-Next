@@ -7,15 +7,15 @@
 #include <string>
 #include <vector>
 
-#define XEX_HEADER_MAGIC 					0x58455832 		// 'XEX2'
-#define XEX_HEADER_SIZE  					0x18
-#define XEX_OPTIONAL_HEADER_ENTRY_SIZE		0x8
-#define XEX_STATIC_LIBRARY_ENTRY_SIZE		0x10
-#define XEX_RESOURCE_FILE_ENTRY_SIZE		0x10
-#define XEX_AES_BLOCK_SIZE					0x10
-#define XEX_LAN_KEY_SIZE					0x10
-#define XEX_COMPRESSION_BLOCK_SIZE			0x8
-#define XEX_COPY_BUFFER_SIZE				0x100000
+inline constexpr int XEX_HEADER_MAGIC = 0x58455832;    // 'XEX2'
+inline constexpr int XEX_HEADER_SIZE = 0x18;
+inline constexpr int XEX_OPTIONAL_HEADER_ENTRY_SIZE = 0x8;
+inline constexpr int XEX_STATIC_LIBRARY_ENTRY_SIZE = 0x10;
+inline constexpr int XEX_RESOURCE_FILE_ENTRY_SIZE = 0x10;
+inline constexpr int XEX_AES_BLOCK_SIZE = 0x10;
+inline constexpr int XEX_LAN_KEY_SIZE = 0x10;
+inline constexpr int XEX_COMPRESSION_BLOCK_SIZE = 0x8;
+inline constexpr int XEX_COPY_BUFFER_SIZE = 0x100000;
 
 const u8 XEX_RETAIL_KEY[XEX_AES_BLOCK_SIZE] = { 0x20, 0xB1, 0x85, 0xA5, 0x9D, 0x28, 0xFD, 0xC3,
                                               0x40, 0x58, 0x3F, 0xBB, 0x08, 0x96, 0xBF, 0x91 };

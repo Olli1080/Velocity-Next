@@ -6,6 +6,7 @@
 #include "games/GameCatalog.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
 
 #include <gtest/gtest.h>
 
@@ -69,14 +70,14 @@ namespace
         {
             const fs::path path = directory / ("game" + std::to_string(next++) + ".gpd");
             WriteTitleGpd(path, title.gameName);
-            return path.string();
+            return Utils::PathToUtf8(path);
         }
 
         std::string awardGpd()
         {
             const fs::path path = directory / ("award" + std::to_string(next++) + ".gpd");
             WriteEmptyGpd(path);
-            return path.string();
+            return Utils::PathToUtf8(path);
         }
 
         bool empty() const { return IsEmptyDirectory(directory); }
@@ -258,7 +259,7 @@ TEST(GameAdderSession, UndoesAFailedGameInThePec)
 
     EXPECT_FALSE(profile.contains(GpdName(kNewAwards)));
     const fs::path pecPath = profile.extract("PEC");
-    StfsPackage pec(pecPath.string(), StfsPackagePEC);
+    StfsPackage pec(Utils::PathToUtf8(pecPath), StfsPackagePEC);
     EXPECT_FALSE(pec.FileExists(GpdName(kNewAwards)));
     EXPECT_TRUE(pec.FileExists(GpdName(kHadAwards)));
     pec.Close();
@@ -352,7 +353,7 @@ namespace
             // a file that isn't a keyvault: everything is written, resigning fails
             const fs::path kv = profile.tempRoot().parent_path() / "kv.bin";
             std::ofstream(kv, std::ios::binary) << "not a keyvault";
-            view.keyVault = QString::fromStdString(kv.string());
+            view.keyVault = QString::fromStdString(Utils::PathToUtf8(kv));
 
             EXPECT_TRUE(presenter.open());
             presenter.listingReceived(Listing());

@@ -246,7 +246,7 @@ void ProfileSession::setConsoleType(ConsoleType type)
     {
         target.metaData->certificate.ownerConsoleType = type;
         if (type == Retail)
-            target.metaData->certificate.consoleTypeFlags = static_cast<ConsoleTypeFlags>(0);
+            target.metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
     };
 
     apply(package);

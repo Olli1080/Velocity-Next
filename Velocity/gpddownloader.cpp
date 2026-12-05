@@ -167,8 +167,8 @@ void GpdDownloader::onRequestFinished(QNetworkReply *reply) {
             startDownload();
         } else {
             // If there are no awards, emit the FinishedDownloading signal
-            QString msg = QString("GpdDownloader - Emitting success signal (game only) for %1").arg(QString::number(entry.titleID, 16).toUpper());
-            qDebug() << msg;
+            QString successMessage = QString("GpdDownloader - Emitting success signal (game only) for %1").arg(QString::number(entry.titleID, 16).toUpper());
+            qDebug() << successMessage;
             emit FinishedDownloading(gameGpd, "", entry, false, DownloadError());
         }
     } else {
@@ -229,12 +229,13 @@ void GpdDownloader::onDownloadProgress(qint64 bytesReceived, qint64 bytesTotal) 
     
     if (elapsedMs > 0) {
         qint64 bytesDelta = bytesReceived - lastBytesReceived;
-        double speedBytesPerSec = (bytesDelta * 1000.0) / elapsedMs;
+        // byte counts and times this far below 2^53 are exact in double
+        double speedBytesPerSec = (static_cast<double>(bytesDelta) * 1000.0) / static_cast<double>(elapsedMs);
         
         int secondsRemaining = 0;
         if (speedBytesPerSec > 0) {
             qint64 bytesRemaining = bytesTotal - bytesReceived;
-            secondsRemaining = static_cast<int>(bytesRemaining / speedBytesPerSec);
+            secondsRemaining = static_cast<int>(static_cast<double>(bytesRemaining) / speedBytesPerSec);
         }
         
         emit ProgressUpdated(bytesReceived, bytesTotal, speedBytesPerSec, secondsRemaining);

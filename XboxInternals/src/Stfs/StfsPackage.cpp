@@ -5,6 +5,7 @@
 #include <XboxInternals/IO/StfsIO.h>
 #include "StfsPackageInternal.h"
 
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -31,7 +32,7 @@ StfsPackage::StfsPackage(BaseIO* io, u32 flags) :
 StfsPackage::StfsPackage(std::string packagePath, u32 flags) :
     io(nullptr), flags(flags)
 {
-    ownedIO = std::make_unique<FileIO>(packagePath, (bool)(flags & StfsPackageCreate));
+    ownedIO = std::make_unique<FileIO>(packagePath, (flags & StfsPackageCreate) != 0);
     io = ownedIO.get();
     try
     {
@@ -100,7 +101,7 @@ void StfsPackage::Parse()
         metaData->magic = CON;
         metaData->certificate.publicKeyCertificateSize = 0x1A8;
         metaData->certificate.ownerConsoleType = Retail;
-        metaData->certificate.consoleTypeFlags = (ConsoleTypeFlags)0;
+        metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
 
         memset(metaData->licenseData, 0, sizeof(LicenseEntry) * 0x10);
         metaData->licenseData[0].type = Unrestricted;
@@ -113,7 +114,7 @@ void StfsPackage::Parse()
             headerSize = (flags & StfsPackageFemale) ? 0xAD0E : 0x971A;
 
         metaData->headerSize = headerSize;
-        metaData->contentType = (ContentType)0;
+        metaData->contentType = ContentTypeUnknown;
         metaData->metaDataVersion = 2;
         metaData->contentSize = 0;
         metaData->mediaID = 0;
@@ -156,13 +157,13 @@ void StfsPackage::Parse()
         metaData->WriteMetaData();
 
         io->SetPosition(((headerSize + 0xFFF) & 0xFFFFF000) + 0x14);
-        io->Write((u32)0x80FFFFFF);
+        io->Write(u32{0x80FFFFFF});
     }
 
     if (metaData->fileSystem != FileSystemSTFS && (flags & StfsPackagePEC) == 0)
         throw XboxInternals::Error("STFS: Invalid file system header.\n");
 
-    packageSex = (Sex)((~metaData->stfsVolumeDescriptor.blockSeparation) & 1);
+    packageSex = static_cast<Sex>((~metaData->stfsVolumeDescriptor.blockSeparation) & 1);
 
     if (packageSex == StfsFemale)
     {

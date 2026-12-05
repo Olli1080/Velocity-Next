@@ -3,11 +3,15 @@
 #include <XboxInternals/Utils.h>
 
 #include <cstdlib>
+#include <cstring>
 #include <botan/mac.h>
 #include <botan/stream_cipher.h>
 
 namespace
 {
+    // The gamertag field holds 0x20 bytes of UTF-16, terminator included.
+    constexpr size_t MaxGamertagLength = 15;
+
     // A unique file for the intermediate (de)crypted account payload.
     std::string GenerateTempAccountPath()
     {
@@ -75,27 +79,27 @@ void Account::parseFile()
 
 bool Account::IsPasscodeEnabled()
 {
-    return (bool)(account.reservedFlags & PasswordProtected);
+    return (account.reservedFlags & PasswordProtected) != 0;
 }
 
 bool Account::IsLiveEnabled()
 {
-    return (bool)(account.reservedFlags & LiveEnabled);
+    return (account.reservedFlags & LiveEnabled) != 0;
 }
 
 bool Account::IsRecovering()
 {
-    return (bool)(account.reservedFlags & Recovering);
+    return (account.reservedFlags & Recovering) != 0;
 }
 
 bool Account::IsParentalControlled()
 {
-    return (bool)(account.cachedUserFlags & 0x1000000);
+    return (account.cachedUserFlags & 0x1000000) != 0;
 }
 
 bool Account::IsPaymentInstrumentCreditCard()
 {
-    return (bool)(account.cachedUserFlags & 1);
+    return (account.cachedUserFlags & 1) != 0;
 }
 
 bool Account::IsXUIDOffline()
@@ -201,6 +205,8 @@ void Account::SetLanguage(ConsoleLanguage language)
 
 void Account::SetGamertag(std::wstring gamertag)
 {
+    if (gamertag.length() > MaxGamertagLength)
+        throw XboxInternals::Error("Account: A gamertag can be at most 15 characters long.");
     account.gamertag = gamertag;
 }
 
@@ -214,14 +220,14 @@ void Account::SetOnlineServiceProvider(XboxLiveServiceProvider provider)
     account.serviceProvider = provider;
 }
 
-void Account::Save(ConsoleType type)
+void Account::Save(ConsoleType consoleType)
 {
     WriteFile();
     io->Close();
-    encryptAccount(outPath, type, &path);
+    encryptAccount(outPath, consoleType, &path);
 }
 
-void Account::decryptAccount(std::string encryptedPath, std::string *outPath, ConsoleType type)
+void Account::decryptAccount(std::string encryptedPath, std::string *decryptedPathOut, ConsoleType consoleType)
 {
     // open the encrypted file
     FileIO encIo(encryptedPath);
@@ -234,7 +240,7 @@ void Account::decryptAccount(std::string encryptedPath, std::string *outPath, Co
     auto hmacSha1 = Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
 
     // set the hmac-sha1 key
-    if (type == Retail)
+    if (consoleType == Retail)
         hmacSha1->set_key(RETAIL_KEY, 0x10);
     else
         hmacSha1->set_key(DEVKIT_KEY, 0x10);
@@ -271,12 +277,12 @@ void Account::decryptAccount(std::string encryptedPath, std::string *outPath, Co
 
 
     // Write the payload
-    if (outPath == nullptr)
+    if (decryptedPathOut == nullptr)
         throw XboxInternals::Error("Account: decryptAccount requires an output path.\n");
 
-    *outPath = GenerateTempAccountPath();
+    *decryptedPathOut = GenerateTempAccountPath();
 
-    FileIO decrypted(*outPath, true);
+    FileIO decrypted(*decryptedPathOut, true);
     decrypted.Write(payload, 0x17C);
     decrypted.Flush();
 
@@ -285,7 +291,7 @@ void Account::decryptAccount(std::string encryptedPath, std::string *outPath, Co
     encIo.Close();
 }
 
-void Account::encryptAccount(std::string decryptedPath, ConsoleType type, std::string *outPath)
+void Account::encryptAccount(std::string decryptedPath, ConsoleType consoleType, std::string *encryptedPathOut)
 {
     FileIO decIo(decryptedPath);
     u8 decryptedData[0x184];
@@ -300,7 +306,7 @@ void Account::encryptAccount(std::string decryptedPath, ConsoleType type, std::s
     auto hmacSha1 = Botan::MessageAuthenticationCode::create_or_throw("HMAC(SHA-1)");
 
     // set the hmac-sha1 key
-    if (type == Retail)
+    if (consoleType == Retail)
         hmacSha1->set_key(RETAIL_KEY, 0x10);
     else
         hmacSha1->set_key(DEVKIT_KEY, 0x10);
@@ -313,14 +319,14 @@ void Account::encryptAccount(std::string decryptedPath, ConsoleType type, std::s
     // Where to write the encrypted account. A caller that passes no destination
     // gets a temporary file; the previous code dereferenced the null pointer.
     std::string generatedPath;
-    if (outPath == nullptr)
+    if (encryptedPathOut == nullptr)
     {
         generatedPath = GenerateTempAccountPath();
-        outPath = &generatedPath;
+        encryptedPathOut = &generatedPath;
     }
 
     decIo.Close();
-    FileIO encrypted(*outPath, true);
+    FileIO encrypted(*encryptedPathOut, true);
     encrypted.Write(hmacHash, 0x10);
 
     // generate the rc4 key
@@ -350,17 +356,22 @@ void Account::WriteFile()
     // Write the information
     io->Write(account.reservedFlags);
     io->Write(account.liveFlags);
+    // The gamertag field is 0x20 bytes: up to 15 UTF-16 characters and the
+    // terminator. A longer one made the padding length below wrap around.
+    if (account.gamertag.length() > MaxGamertagLength)
+        throw XboxInternals::Error("Account: A gamertag can be at most 15 characters long.");
     io->Write(account.gamertag);
 
     // null the bytes out after the gamertag
-    io->SetPosition(8 + (account.gamertag.length() * 2));
+    const u32 gamertagBytes = static_cast<u32>(account.gamertag.length() * 2);
+    io->SetPosition(8 + gamertagBytes);
     u8 temp[0x20] = {0};
-    io->Write(temp, 0x20 - (account.gamertag.length() * 2));
+    io->Write(temp, 0x20 - gamertagBytes);
 
     io->SetPosition(0x28);
     io->Write(account.xuid);
     io->Write(account.cachedUserFlags);
-    io->Write((u32)account.serviceProvider);
+    io->Write(static_cast<u32>(account.serviceProvider));
 
     io->SetPosition(0x38);
 
@@ -380,17 +391,17 @@ void Account::WriteFile()
 
 SubscriptionTier Account::GetSubscriptionTier()
 {
-    return (SubscriptionTier)((account.cachedUserFlags & 0xF0000) >> 16);
+    return static_cast<SubscriptionTier>((account.cachedUserFlags & 0xF0000) >> 16);
 }
 
 XboxLiveCountry Account::GetCountry()
 {
-    return (XboxLiveCountry)((account.cachedUserFlags & 0xFF00) >> 8);
+    return static_cast<XboxLiveCountry>((account.cachedUserFlags & 0xFF00) >> 8);
 }
 
 ConsoleLanguage Account::GetLanguage()
 {
-    return (ConsoleLanguage)((account.cachedUserFlags & 0x3E000000) >> 25);
+    return static_cast<ConsoleLanguage>((account.cachedUserFlags & 0x3E000000) >> 25);
 }
 
 XboxLiveServiceProvider Account::GetServiceProvider()

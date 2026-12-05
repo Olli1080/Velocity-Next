@@ -3,6 +3,7 @@
 
 #include "profile/ProfilePresenter.h"
 #include "profile/Regions.h"
+#include <XboxInternals/Utils.h>
 
 #include <gtest/gtest.h>
 
@@ -249,7 +250,7 @@ TEST(ProfilePresenter, ReportsFailedResigning)
         std::ofstream out(keyVault, std::ios::binary);
         out << "not a keyvault";
     }
-    f.view.keyVault = QString::fromStdString(keyVault.string());
+    f.view.keyVault = QString::fromStdString(Utils::PathToUtf8(keyVault));
 
     EXPECT_TRUE(f.presenter.save());
     EXPECT_FALSE(f.view.keyVaultAskedForDevKit);
@@ -291,7 +292,7 @@ TEST(ProfilePresenter, ExtractsGpds)
     EXPECT_EQ(f.view.askedFileNames, QStringList({"41560001.gpd"}));
     EXPECT_TRUE(f.prompt.information.isEmpty());
 
-    f.view.savePath = QString::fromStdString(out.string());
+    f.view.savePath = QString::fromStdString(Utils::PathToUtf8(out));
     f.presenter.extractAwardGpd(0);
     EXPECT_EQ(f.view.askedFileNames.last(), "41560002.gpd");
     EXPECT_EQ(f.prompt.information,

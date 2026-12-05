@@ -52,6 +52,7 @@ bool VideoPlayback::Open(QWidget *parent, std::unique_ptr<QIODevice> device,
         const QString &sourceUrlHint, const QString &title)
 {
 #ifndef VELOCITY_HAS_VIDEO
+    Q_UNUSED(device);
     Q_UNUSED(sourceUrlHint);
     Q_UNUSED(title);
 

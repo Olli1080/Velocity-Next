@@ -13,6 +13,11 @@ public:
     XContentDeviceItem();
     XContentDeviceItem(FatxFileEntry *fileEntry, std::shared_ptr<IXContentHeader> content, std::vector<std::string> contentFilePaths=std::vector<std::string>());
     XContentDeviceItem(std::string pathOnDevice, std::string rawName, std::shared_ptr<IXContentHeader> content, u64 fileSize = 0, std::vector<std::string> contentFilePaths=std::vector<std::string>());
+    virtual ~XContentDeviceItem() = default;
+    XContentDeviceItem(const XContentDeviceItem &) = default;
+    XContentDeviceItem &operator=(const XContentDeviceItem &) = default;
+    XContentDeviceItem(XContentDeviceItem &&) = default;
+    XContentDeviceItem &operator=(XContentDeviceItem &&) = default;
 
     std::shared_ptr<IXContentHeader> content;
 

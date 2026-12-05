@@ -257,7 +257,7 @@ void OpenStreamed(Source &source, const Context &context, MakeDialog makeDialog)
     if (!source.localPath.isEmpty())
     {
         auto parser = std::make_unique<Parser>(source.localPath.toStdString());
-        Present(makeDialog(parser.release()), context);
+        Present(makeDialog(std::move(parser)), context);
         return;
     }
 
@@ -265,12 +265,12 @@ void OpenStreamed(Source &source, const Context &context, MakeDialog makeDialog)
     auto parser = std::make_unique<Parser>(io.get());
     if (source.readersEndWithCall)
     {
-        std::unique_ptr<QDialog> dialog(makeDialog(parser.release()));
+        std::unique_ptr<QDialog> dialog(makeDialog(std::move(parser)));
         dialog->exec();
         return;
     }
 
-    QDialog *dialog = makeDialog(parser.release());
+    QDialog *dialog = makeDialog(std::move(parser));
     KeepWith(dialog, std::move(io));
     Present(dialog, context);
 }
@@ -329,13 +329,10 @@ void OpenIso(Source &source, const Context &context)
 {
     if (!source.localPath.isEmpty())
     {
-        auto *dialog = new IsoDialog(context.statusBar, context.parent);
+        auto dialog = std::make_unique<IsoDialog>(context.statusBar, context.parent);
         if (!dialog->loadIsoContents(source.localPath))
-        {
-            delete dialog;
             return;
-        }
-        Present(dialog, context);
+        Present(dialog.release(), context);
         return;
     }
 
@@ -351,13 +348,10 @@ void OpenIso(Source &source, const Context &context)
         return;
     }
 
-    auto *dialog = new IsoDialog(context.statusBar, context.parent);
+    auto dialog = std::make_unique<IsoDialog>(context.statusBar, context.parent);
     if (!dialog->loadIsoContents(std::move(io), source.name))
-    {
-        delete dialog;
         return;
-    }
-    Present(dialog, context);
+    Present(dialog.release(), context);
 }
 
 void Open(Type type, Source &source, const Context &context)
@@ -393,12 +387,12 @@ void Open(Type type, Source &source, const Context &context)
 
         case Type::Xex:
             OpenStreamed<Xex>(source, context,
-                    [parent](Xex *xex) { return new XexDialog(xex, parent); });
+                    [parent](std::unique_ptr<Xex> xex) { return new XexDialog(std::move(xex), parent); });
             return;
 
         case Type::Xuiz:
-            OpenStreamed<Xuiz>(source, context, [parent, &context](Xuiz *xuiz)
-                    { return new XuizDialog(context.statusBar, xuiz, parent); });
+            OpenStreamed<Xuiz>(source, context, [parent, &context](std::unique_ptr<Xuiz> xuiz)
+                    { return new XuizDialog(context.statusBar, std::move(xuiz), parent); });
             return;
 
         case Type::Xdbf:
@@ -416,9 +410,9 @@ void Open(Type type, Source &source, const Context &context)
 
             QWidget *viewer;
             if (type == Type::Strb)
-                viewer = new StrbDialog(new AvatarAsset(copy.path.toStdString()), parent);
+                viewer = new StrbDialog(std::make_unique<AvatarAsset>(copy.path.toStdString()), parent);
             else if (type == Type::Ytgr)
-                viewer = new YtgrDialog(new Ytgr(copy.path.toStdString()), context.statusBar, parent);
+                viewer = new YtgrDialog(std::make_unique<Ytgr>(copy.path.toStdString()), context.statusBar, parent);
             else
                 viewer = new ArchiveViewer(copy.path, source.name, parent);
 

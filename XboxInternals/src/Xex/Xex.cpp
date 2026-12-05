@@ -9,6 +9,7 @@
 #include <botan/hash.h>
 
 #include <algorithm>
+#include <limits>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -254,12 +255,12 @@ u32 Xex::GetAllowedMediaTypes() const
 
 void Xex::ExtractBaseImageFile(std::string outPath)
 {
-    BaseIO *rawDataIO = GetRawDataIO();
+    BaseIO *rawIO = GetRawDataIO();
     // GetRawDataIO returns the original file positioned at the header for a
     // plain image, but a temp file starting at 0 for a compressed/encrypted
     // one. Subtracting dataAddress from the temp length truncates the output.
-    const u64 dataStart = (rawDataIO == io) ? header.dataAddress : 0;
-    const u64 rawLength = rawDataIO->Length();
+    const u64 dataStart = (rawIO == io) ? header.dataAddress : 0;
+    const u64 rawLength = rawIO->Length();
     const u64 available = rawLength > dataStart ? rawLength - dataStart : 0;
 
     // The logical image size is authoritative; never read past the raw data.
@@ -279,7 +280,7 @@ void Xex::ExtractBaseImageFile(std::string outPath)
         baseImageSize = firstResourceFileDataOffset;
     }
 
-    if (baseImageSize > UINT32_MAX)
+    if (baseImageSize > std::numeric_limits<u32>::max())
         throw XboxInternals::Error("XEX: Base image is too large to extract.");
 
     ExtractFromRawData(outPath, 0, static_cast<u32>(baseImageSize));
@@ -308,12 +309,12 @@ void Xex::ExtractResource(std::string resourceName, std::string outPath)
         throw XboxInternals::Error("XEX: Resource address is below the image base.");
     const u64 resourceOffset = entry.address - imageBase;
 
-    BaseIO *rawDataIO = GetRawDataIO();
-    const u64 dataStart = (rawDataIO == io) ? header.dataAddress : 0;
-    const u64 rawLength = rawDataIO->Length();
+    BaseIO *rawIO = GetRawDataIO();
+    const u64 dataStart = (rawIO == io) ? header.dataAddress : 0;
+    const u64 rawLength = rawIO->Length();
     const u64 available = rawLength > dataStart ? rawLength - dataStart : 0;
     if (resourceOffset > available || entry.size > available - resourceOffset ||
-        resourceOffset > UINT32_MAX || entry.size > UINT32_MAX)
+        resourceOffset > std::numeric_limits<u32>::max() || entry.size > std::numeric_limits<u32>::max())
         throw XboxInternals::Error("XEX: Resource is outside the image.");
 
     ExtractFromRawData(outPath, static_cast<u32>(resourceOffset), entry.size);
@@ -340,7 +341,7 @@ void Xex::ExtractData(std::string path)
             throw XboxInternals::Error("XEX: Data starts past the end of the file.\n");
 
         const u64 dataSize = fileLength - dataStart;
-        if (dataSize > UINT32_MAX)
+        if (dataSize > std::numeric_limits<u32>::max())
             throw XboxInternals::Error("XEX: Extracted data is too large.\n");
 
         ExtractFromRawData(path, 0, static_cast<u32>(dataSize));
@@ -960,10 +961,10 @@ void Xex::ParseExecutionInfo(u32 address)
 
 void Xex::ExtractFromRawData(std::string outPath, u32 address, u32 size)
 {
-    BaseIO *rawDataIO = GetRawDataIO();
-    const u64 offset = rawDataIO->GetPosition();
+    BaseIO *rawIO = GetRawDataIO();
+    const u64 offset = rawIO->GetPosition();
 
-    rawDataIO->SetPosition(offset + address);
+    rawIO->SetPosition(offset + address);
 
     // extract the data
     std::vector<u8> copyBuffer(XEX_COPY_BUFFER_SIZE);
@@ -981,7 +982,7 @@ void Xex::ExtractFromRawData(std::string outPath, u32 address, u32 size)
         if (i + 1 == copyIterations && size % XEX_COPY_BUFFER_SIZE != 0)
             bytesToCopy = size % XEX_COPY_BUFFER_SIZE;
 
-    rawDataIO->ReadBytes(copyBuffer.data(), bytesToCopy);
+    rawIO->ReadBytes(copyBuffer.data(), bytesToCopy);
     outFile.WriteBytes(copyBuffer.data(), bytesToCopy);
     }
 

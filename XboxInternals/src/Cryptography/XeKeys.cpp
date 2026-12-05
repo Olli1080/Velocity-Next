@@ -14,7 +14,7 @@ bool XeKeys::VerifyRSASignature(XeKeysRsaKeys key, u8 *pbMessage, u32 cbMessage,
     {
         case PIRSKey:
             modulus1 = const_cast<u8*>(PirsModulus1);
-            modulus2 = NULL;
+            modulus2 = nullptr;
             exponent1 = 3;
             exponent2 = 0;
             break;

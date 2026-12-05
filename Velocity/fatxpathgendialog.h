@@ -10,6 +10,8 @@
 // xbox360
 #include <XboxInternals/Stfs/StfsPackage.h>
 
+#include <memory>
+
 namespace Ui
 {
 class FATXPathGenDialog;
@@ -20,7 +22,7 @@ class FATXPathGenDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit FATXPathGenDialog(StfsPackage *package, QWidget *parent = 0);
+    explicit FATXPathGenDialog(std::unique_ptr<StfsPackage> package, QWidget *parent = nullptr);
     ~FATXPathGenDialog();
 
 private slots:
@@ -29,7 +31,7 @@ private slots:
 private:
     Ui::FATXPathGenDialog *ui;
 
-    StfsPackage *package;
+    std::unique_ptr<StfsPackage> package;
 };
 
 #endif // FATXPATHGENDIALOG_H

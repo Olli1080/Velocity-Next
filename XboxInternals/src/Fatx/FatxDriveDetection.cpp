@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <filesystem>
 #include <system_error>
 
@@ -162,7 +163,7 @@ std::vector<std::wstring> FatxDriveDetection::GetPhysicalDiskPaths()
     }
 #else
     DIR *dir = opendir("/dev/");
-    if (dir != NULL)
+    if (dir != nullptr)
     {
         while (dirent *ent = readdir(dir))
         {

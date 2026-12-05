@@ -41,12 +41,14 @@ void XexAesIO::ReadBytes(u8 *outBuffer, u32 readLength)
     {
         // calculate the number of bytes to read, clamped to the request and the
         // cached block
-        u32 bytesToRead = (curAesBlockAddress + XEX_AES_BLOCK_SIZE) - position;
+        // (position lies inside that block, so both values below
+        // are at most XEX_AES_BLOCK_SIZE)
+        u32 bytesToRead = static_cast<u32>((curAesBlockAddress + XEX_AES_BLOCK_SIZE) - position);
         if (bytesToRead > bytesLeft)
             bytesToRead = bytesLeft;
 
         // calculate the offset into the decrypted block to start 'reading' from
-        u32 offset = position - curAesBlockAddress;
+        u32 offset = static_cast<u32>(position - curAesBlockAddress);
 
         // read them into the buffer
         memcpy(outBuffer, curDecryptedBlock + offset, bytesToRead);

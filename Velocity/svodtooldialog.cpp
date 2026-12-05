@@ -8,7 +8,7 @@
 #include <XboxInternals/Disc/SvodLayout.h>
 
 #include <algorithm>
-#include <climits>
+#include <limits>
 #include <exception>
 #include <string>
 
@@ -29,8 +29,9 @@ SvodToolDialog::SvodToolDialog(SVOD *svod, QWidget *parent) :
     // short. A u32 sector count can also exceed QSpinBox's int range.
     const u64 minSector = dataOffset * 2;
     const u64 maxSector = sectorCount == 0 ? 0 : sectorCount - 1;
-    const int maxValue = maxSector > static_cast<u64>(INT_MAX)
-            ? INT_MAX : static_cast<int>(maxSector);
+    constexpr int intMax = std::numeric_limits<int>::max();
+    const int maxValue = maxSector > static_cast<u64>(intMax)
+            ? intMax : static_cast<int>(maxSector);
     const int minValue = minSector > static_cast<u64>(maxValue)
             ? maxValue : static_cast<int>(minSector);
 

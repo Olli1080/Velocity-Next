@@ -55,8 +55,9 @@ void TitleIdFinderDialog::onRequestFinished(QList<TitleData> matches)
     {
         QTreeWidgetItem *item = new QTreeWidgetItem(ui->treeWidget);
 
-        QString newStr = ((QString*)&matches.at(i).titleName)->replace("&#174;", "®").replace("&#39;",
-                "'").replace("&amp;","&").replace("&gt;",">").replace("&lt;","<").replace("â", "").replace("¢", "");
+        // a copy: matches.at() is const, and the list may share its data
+        QString newStr = matches.at(i).titleName;
+        newStr.replace("&#174;", "®").replace("&#39;", "'").replace("&amp;","&").replace("&gt;",">").replace("&lt;","<").replace("â", "").replace("¢", "");
         item->setText(0, newStr);
         // Format Title ID as 8-character uppercase hex with leading zeros
         item->setText(1, QString("%1").arg(matches.at(i).titleID, 8, 16, QChar('0')).toUpper());

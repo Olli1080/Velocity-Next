@@ -169,7 +169,7 @@ void CreationWizard::onFinished(int status)
         // set the metadata
         package.metaData->magic = magic;
         package.metaData->certificate.ownerConsoleType = consoleType;
-        package.metaData->contentType = (ContentType)getContentType();
+        package.metaData->contentType = static_cast<ContentType>(getContentType());
         package.metaData->titleID = QtHelpers::ParseHexString(ui->txtTitleID->text());
         package.metaData->displayName = ui->txtDisplayName->text().toStdWString();
         package.metaData->titleName = ui->txtTitleName->text().toStdWString();

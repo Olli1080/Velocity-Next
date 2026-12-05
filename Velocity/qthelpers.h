@@ -21,6 +21,8 @@
 #include <QMessageBox>
 
 #include <exception>
+#include <optional>
+#include <utility>
 
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
@@ -32,7 +34,6 @@
 // other
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Stfs/StfsConstants.h>
-#include <ctype.h>
 
 enum VelocityDropAction
 {
@@ -48,15 +49,35 @@ public:
 
     static QString ByteArrayToHexQString(u8 *buffer, u32 len);
 
+    // The value of hex digits (a "0x" is dropped). Throws XboxInternals::Error
+    // when the text is no hex number or does not fit 32 bits.
     static u32 ParseHexString(QString string);
+
+    // The value of the hex digits in text (a "0x" is dropped), or nullopt when
+    // text is no hex number or its value does not fit T. Use this for fields
+    // the user edits, so a value too large for the field is reported instead
+    // of being cut to its low bits.
+    template <typename T>
+    static std::optional<T> ParseHexAs(QString text)
+    {
+        text.replace("0x", "");
+        return ParseAs<T>(text, 16);
+    }
+
+    // The same for decimal digits.
+    template <typename T>
+    static std::optional<T> ParseDecimalAs(const QString &text)
+    {
+        return ParseAs<T>(text, 10);
+    }
 
     static void ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len);
 
     static QString DefaultLocation();
 
-    // Report an exception that escaped C++ code into a UI handler. Backend
-    // code throws std::string, but containers throw std::exception types
-    // (std::out_of_range and friends) that a std::string handler misses.
+    // Report an exception that escaped C++ code into a UI handler: an
+    // XboxInternals::Error from the backend or a std::exception from a
+    // container (std::out_of_range and friends).
     static void ShowUnexpectedError(QWidget *parent, const std::exception &error);
 
     static bool VerifyHexString(QString str);
@@ -69,7 +90,7 @@ public:
 
     // Asks for a keyvault and runs `resign` with it. Warns when nothing is
     // selected and shows an error when resigning fails, so a backend
-    // std::string can never escape into the Qt event loop.
+    // exception can never escape into the Qt event loop.
     template <typename ResignFn>
     static bool ResignWithKV(ConsoleType type, QWidget *parent, ResignFn &&resign)
     {
@@ -129,16 +150,25 @@ public:
     static void ClearErrorStyle(QWidget *widget);
 
 private:
+    template <typename T>
+    static std::optional<T> ParseAs(const QString &text, int base)
+    {
+        bool ok = false;
+        const qulonglong value = text.trimmed().toULongLong(&ok, base);
+        if (!ok || !std::in_range<T>(value))
+            return std::nullopt;
+        return static_cast<T>(value);
+    }
+
     class SubWindowEvents : public QObject
     {
     public:
         SubWindowEvents(QObject* parent);
 
     protected:
-        bool eventFilter(QObject *obj, QEvent *event);
+        bool eventFilter(QObject *obj, QEvent *event) override;
     };
 };
 
 #endif // QTHELPERS_H
-
 

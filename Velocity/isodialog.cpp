@@ -5,6 +5,9 @@
 #include <XboxInternals/Error.h>
 #include "XboxInternals/IO/IsoIO.h"
 #include "XboxInternals/Stfs/StfsConstants.h"
+
+#include <algorithm>
+
 #include <QPushButton>
 #include <QTreeWidget>
 #include <QLineEdit>
@@ -59,11 +62,11 @@ static QString formatSize(quint64 size) {
     const quint64 GB = MB * 1024;
     
     if (size >= GB) {
-        return QString::number(size / static_cast<double>(GB), 'f', 2) + " GB";
+        return QString::number(static_cast<double>(size) / static_cast<double>(GB), 'f', 2) + " GB";
     } else if (size >= MB) {
-        return QString::number(size / static_cast<double>(MB), 'f', 2) + " MB";
+        return QString::number(static_cast<double>(size) / static_cast<double>(MB), 'f', 2) + " MB";
     } else if (size >= KB) {
-        return QString::number(size / static_cast<double>(KB), 'f', 2) + " KB";
+        return QString::number(static_cast<double>(size) / static_cast<double>(KB), 'f', 2) + " KB";
     } else {
         return QString::number(size) + " bytes";
     }
@@ -326,7 +329,7 @@ void IsoDialog::buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent,
     // Store metadata using custom data roles like Gualdimar does
     QString fullPath = QString::fromStdString(entry.filePath + entry.name);
     item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataPathInISO, fullPath);
-    item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic, (quint32)entry.magic);
+    item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemDataMagic, entry.magic);
     
     bool isDirectory = entry.attributes & GdfxDirectory;
     item->setData(0, static_cast<int>(Qt::UserRole) + IsoTreeWidgetItemIsDirectory, isDirectory);
@@ -378,7 +381,7 @@ void IsoDialog::onExtractSelected() {
             
             // Get the parent path to strip (everything before the selected folder)
             QString folderName = itemPath;
-            int lastSlash = itemPath.lastIndexOf('/');
+            const qsizetype lastSlash = itemPath.lastIndexOf('/');
             QString parentPath = (lastSlash >= 0) ? itemPath.left(lastSlash + 1) : "";
             
             for (const auto& entry : entries) {
@@ -633,20 +636,28 @@ void IsoDialog::showContextMenu(const QPoint& point) {
                         return;
                     }
                     
-                    // Read the entire file
-                    u64 fileSize = io->Length();
-                    std::vector<u8> buffer(fileSize);
-                    io->SetPosition(0);
-                    io->ReadBytes(buffer.data(), fileSize);
-                    
-                    // Write to output file
                     QFile outFile(savePath);
                     if (!outFile.open(QIODevice::WriteOnly)) {
                         QMessageBox::warning(this, tr("Error"), tr("Failed to create output file"));
                         return;
                     }
-                    
-                    outFile.write(reinterpret_cast<const char*>(buffer.data()), fileSize);
+
+                    // Copy in 1 MiB pieces. Reading the file in one go cut a
+                    // file of 4 GiB or more to its size modulo 4 GiB, since
+                    // ReadBytes takes a 32-bit length.
+                    const u64 fileSize = io->Length();
+                    std::vector<u8> buffer(0x100000);
+                    io->SetPosition(0);
+                    for (u64 copied = 0; copied < fileSize;) {
+                        // at most the buffer size
+                        const u32 chunk = static_cast<u32>(std::min<u64>(fileSize - copied, buffer.size()));
+                        io->ReadBytes(buffer.data(), chunk);
+                        if (outFile.write(reinterpret_cast<const char*>(buffer.data()), chunk) != chunk) {
+                            QMessageBox::warning(this, tr("Error"), tr("Failed to write the output file"));
+                            return;
+                        }
+                        copied += chunk;
+                    }
                     outFile.close();
                     
                     if (statusBar_) {

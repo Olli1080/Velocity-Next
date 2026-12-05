@@ -1,6 +1,7 @@
 #ifndef Ytgr_H
 #define Ytgr_H
 
+#include <ctime>
 #include <iostream>
 #include <memory>
 

@@ -13,19 +13,17 @@ class Xex;
 // defines the destructor, so users of this header need no Botan include path.
 namespace Botan { class BlockCipher; }
 
-#define XEX_NULL_BUFFER_SIZE 	0x10000
-
 class XexAesIO : public XexBaseIO
 {
 public:
     XexAesIO(BaseIO *io, Xex *xex, const u8 *key);
     ~XexAesIO();
 
-    void ReadBytes(u8 *outBuffer, u32 readLength);
+    void ReadBytes(u8 *outBuffer, u32 readLength) override;
 
-    void WriteBytes(u8 *buffer, u32 len);
+    void WriteBytes(u8 *buffer, u32 len) override;
 
-    u64 Length();
+    u64 Length() override;
 
 private:
     u8 curIV[XEX_AES_BLOCK_SIZE];

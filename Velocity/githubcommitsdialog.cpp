@@ -1,6 +1,8 @@
 #include "githubcommitsdialog.h"
 #include "ui_githubcommitsdialog.h"
 
+#include <algorithm>
+
 GitHubCommitsDialog::GitHubCommitsDialog(QWidget *parent) :
     QDialog(parent), ui(new Ui::GitHubCommitsDialog), branchCount(0), retrievedCount(0)
 {
@@ -161,8 +163,8 @@ void GitHubCommitsDialog::onCommitsReply(QNetworkReply *reply)
         std::sort(allCommits.begin(), allCommits.end(), commitCompare);
 
         // Display up to 20 commits
-        int iterations = (allCommits.size() > 20) ? 20 : allCommits.size();
-        for (int i = 0; i < iterations; ++i)
+        const qsizetype iterations = std::min<qsizetype>(allCommits.size(), 20);
+        for (qsizetype i = 0; i < iterations; ++i)
         {
             // Update the label with commit details
             label->setText(

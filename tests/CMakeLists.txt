@@ -91,6 +91,7 @@ gtest_discover_tests(xbi_tests
 # so no QApplication and no display.
 add_executable(velocity_tests
   velocity/gpd_fixture.cpp
+  velocity/gpd_sync_test.cpp
   velocity/achievements_test.cpp
   velocity/avatar_awards_test.cpp
   velocity/achievements_presenter_test.cpp

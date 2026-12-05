@@ -47,7 +47,7 @@ const QString kSharedRoot = kContentRoot + QStringLiteral("0000000000000000\\");
 
 QString ParentFolder(const QString &filePath)
 {
-    const int slash = filePath.lastIndexOf('\\');
+    const qsizetype slash = filePath.lastIndexOf('\\');
     return slash < 0 ? QString() : filePath.left(slash + 1);
 }
 
@@ -110,12 +110,12 @@ QString ExportRoot(QTreeWidgetItem *item)
 // on platforms where '\\' is an ordinary file name character.
 QString UniqueName(const QString &path, QSet<QString> &used)
 {
-    const int separator = path.lastIndexOf('\\') > path.lastIndexOf('/')
+    const qsizetype separator = path.lastIndexOf('\\') > path.lastIndexOf('/')
             ? path.lastIndexOf('\\')
             : path.lastIndexOf('/');
     const QString fileName = separator < 0 ? path : path.mid(separator + 1);
 
-    const int dot = fileName.lastIndexOf('.');
+    const qsizetype dot = fileName.lastIndexOf('.');
     const QString base = dot > 0 ? fileName.left(dot) : fileName;
     const QString suffix = dot > 0 ? fileName.mid(dot + 1) : QString();
 
@@ -617,36 +617,26 @@ void DeviceContentViewer::showContextMenu(const QPoint &pos)
 
         const QStringList &relativePaths = (chosen == extractFlat) ? flatPaths : structurePaths;
 
-        // The FATX extractor works on FatxFileEntry copies and a FatxDrive, and it
-        // runs on a worker thread, so the entries must outlive this function.
-        FatxDrive *drive = currentDevice->GetFatxDrive();
-        QList<void *> filesToExtract;
+        // the job keeps copies of the entries for its worker thread
+        FatxExtractJob job{currentDevice->GetFatxDrive(), {}, root, relativePaths};
         try
         {
             for (const QString &path : selectedPaths)
             {
-                FatxFileEntry *entry = drive->GetFileEntry(path.toStdString());
+                FatxFileEntry *entry = job.drive->GetFileEntry(path.toStdString());
                 if (entry == nullptr)
                     throw XboxInternals::Error("Could not find " + path.toStdString() + " on the device.");
-                filesToExtract.push_back(new FatxFileEntry(*entry));
+                job.files.push_back(*entry);
             }
         }
         catch (const XboxInternals::Error &error)
         {
-            for (void *file : filesToExtract)
-                delete static_cast<FatxFileEntry *>(file);
             QMessageBox::critical(this, "Error", QString::fromUtf8(error.what()));
             return;
         }
 
-        auto *dialog = new MultiProgressDialog(OpExtract, FileSystemFATX,
-                drive, saveDir + "/", filesToExtract, this, root, nullptr, relativePaths);
+        auto *dialog = new MultiProgressDialog(std::move(job), saveDir + "/", this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
-        // the dialog's destructor waits for its worker, so the entries are no longer in use
-        connect(dialog, &QObject::destroyed, this, [filesToExtract]() {
-            for (void *file : filesToExtract)
-                delete static_cast<FatxFileEntry *>(file);
-        });
         dialog->setModal(true);
         dialog->show();
         dialog->start();
@@ -791,7 +781,7 @@ void DeviceContentViewer::CopyFilesToDevice(XContentDevice *device, const QStrin
     // wrong destination even when the types happened to line up).
     for (const QString &file : files)
     {
-        SingleProgressDialog dialog(device, file, this);
+        SingleProgressDialog dialog(DeviceCopyJob{device, file}, this);
         dialog.setModal(true);
         dialog.show();
         dialog.start();
@@ -908,17 +898,17 @@ void DeviceContentViewer::startContentLoad(const QList<XContentDevice *> &candid
     }));
 }
 
-void DeviceContentViewer::setScanning(bool scanning)
+void DeviceContentViewer::setScanning(bool active)
 {
     // Track the state ourselves: while the dialog is hidden or minimised
     // scanOverlay->isVisible() is false even after show(), so comparing
     // against it could skip the matching hide() and leave the bar running.
-    if (scanning == this->scanning)
+    if (active == this->scanning)
         return;
 
-    this->scanning = scanning;
+    this->scanning = active;
 
-    if (scanning)
+    if (active)
     {
         ui->treeWidget->setEnabled(false);
 

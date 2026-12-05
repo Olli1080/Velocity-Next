@@ -10,6 +10,8 @@
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 #include <XboxInternals/AvatarAsset/AvatarAssetDefinitions.h>
 
+#include <memory>
+
 namespace Ui
 {
 class StrbDialog;
@@ -20,12 +22,12 @@ class StrbDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit StrbDialog(AvatarAsset *asset, QWidget *parent = 0);
+    explicit StrbDialog(std::unique_ptr<AvatarAsset> asset, QWidget *parent = nullptr);
     ~StrbDialog();
 
 private:
     Ui::StrbDialog *ui;
-    AvatarAsset *asset;
+    std::unique_ptr<AvatarAsset> asset;
 };
 
 #endif // STRBDIALOG_H

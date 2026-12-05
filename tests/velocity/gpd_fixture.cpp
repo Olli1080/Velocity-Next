@@ -1,6 +1,7 @@
 #include "gpd_fixture.h"
 
 #include "profile/GpdCounters.h"
+#include <XboxInternals/Utils.h>
 
 #include <fstream>
 #include <random>
@@ -121,7 +122,7 @@ void WriteEmptyGpd(const fs::path &path)
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char *>(file.data()), static_cast<std::streamsize>(file.size()));
     if (!out)
-        throw std::runtime_error("could not write " + path.string());
+        throw std::runtime_error("could not write " + Utils::PathToUtf8(path));
 }
 
 void WriteTitleGpd(const fs::path &path, const std::wstring &title)
@@ -152,7 +153,7 @@ void WriteTitleGpd(const fs::path &path, const std::wstring &title)
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char *>(file.data()), static_cast<std::streamsize>(file.size()));
     if (!out)
-        throw std::runtime_error("could not write " + path.string());
+        throw std::runtime_error("could not write " + Utils::PathToUtf8(path));
 }
 
 std::vector<u8> FakePng(size_t size)
@@ -198,7 +199,7 @@ void TestProfile::build()
 {
     WriteEmptyGpd(dashboardPath());
 
-    DashboardGpd dashboard(dashboardPath().string());
+    DashboardGpd dashboard(Utils::PathToUtf8(dashboardPath()));
     u32 profileAchievements = 0;
     u32 profileGamerscore = 0;
 
@@ -244,7 +245,7 @@ void TestProfile::build()
         // The game GPD.
         WriteEmptyGpd(gamePath(i));
         {
-            GameGpd gpd(gamePath(i).string());
+            GameGpd gpd(Utils::PathToUtf8(gamePath(i)));
             GameGpdWriter writer(gpd);
             u32 index = 0;
             for (const AchievementSpec &achievement : spec.achievements)
@@ -267,7 +268,7 @@ void TestProfile::build()
         if (!spec.awards.empty())
         {
             WriteEmptyGpd(awardPath(i));
-            AvatarAwardGpd gpd(awardPath(i).string());
+            AvatarAwardGpd gpd(Utils::PathToUtf8(awardPath(i)));
             u32 index = 0;
             for (const AwardSpec &award : spec.awards)
             {
@@ -312,7 +313,7 @@ void TestProfile::reopen()
 {
     close();
 
-    dashboardGpd = std::make_unique<DashboardGpd>(dashboardPath().string());
+    dashboardGpd = std::make_unique<DashboardGpd>(Utils::PathToUtf8(dashboardPath()));
     profileTitles.dashboard = dashboardGpd.get();
 
     gameGpds.resize(specs.size());
@@ -326,16 +327,16 @@ void TestProfile::reopen()
         if (title == nullptr)
             throw std::runtime_error("title entry missing after reopening");
 
-        gameGpds[i] = std::make_unique<GameGpd>(gamePath(i).string());
+        gameGpds[i] = std::make_unique<GameGpd>(Utils::PathToUtf8(gamePath(i)));
         if (!specs[i].achievements.empty())
-            profileTitles.games.push_back({ gameGpds[i].get(), title, false, gamePath(i).string(),
+            profileTitles.games.push_back({ gameGpds[i].get(), title, false, Utils::PathToUtf8(gamePath(i)),
                                             "game.gpd" });
 
         if (!specs[i].awards.empty())
         {
-            awardGpds[i] = std::make_unique<AvatarAwardGpd>(awardPath(i).string());
+            awardGpds[i] = std::make_unique<AvatarAwardGpd>(Utils::PathToUtf8(awardPath(i)));
             profileTitles.awardGames.push_back({ gameGpds[i].get(), title, awardGpds[i].get(), false,
-                                                 awardPath(i).string(), "award.gpd" });
+                                                 Utils::PathToUtf8(awardPath(i)), "award.gpd" });
         }
     }
 }

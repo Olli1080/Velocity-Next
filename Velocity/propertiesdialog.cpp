@@ -26,7 +26,7 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
     // if it's a file, remove the filename
     if (!folder)
     {
-        int index = location.lastIndexOf('\\');
+        const qsizetype index = location.lastIndexOf('\\');
         if (index != -1)
             location = location.mid(0, index);
         else
@@ -102,8 +102,8 @@ PropertiesDialog::PropertiesDialog(StfsFileEntry *entry, QString location, bool 
         dateStr = "<i>N/A</i>";
     ui->lblAccessed->setText(dateStr);
 
-    ui->cbConsecutive->setCheckState((Qt::CheckState)((entry->flags & 1) << 1));
-    ui->cbFolder->setCheckState((Qt::CheckState)(folder << 1));
+    ui->cbConsecutive->setChecked((entry->flags & 1) != 0);
+    ui->cbFolder->setChecked(folder);
 
     if (hasChildren)
         ui->cbFolder->setEnabled(false);
@@ -129,13 +129,13 @@ void PropertiesDialog::on_leName_textChanged(const QString &arg1)
 
 void PropertiesDialog::on_cbConsecutive_toggled(bool checked)
 {
-    if (checked != (entry->flags & 1) && !ui->btnApply->isEnabled())
+    if (checked != ((entry->flags & 1) != 0) && !ui->btnApply->isEnabled())
         ui->btnApply->setEnabled(true);
 }
 
 void PropertiesDialog::on_cbFolder_toggled(bool checked)
 {
-    if (checked != static_cast<bool>((entry->flags & 2) >> 1) && !ui->btnApply->isEnabled())
+    if (checked != ((entry->flags & 2) != 0) && !ui->btnApply->isEnabled())
         ui->btnApply->setEnabled(true);
 }
 
@@ -143,10 +143,9 @@ void PropertiesDialog::updateEntry()
 {
     entry->name = ui->leName->text().toStdString();
 
-    int consecState = ui->cbConsecutive->checkState();
-    int folderState = ui->cbFolder->checkState();
-
-    entry->flags = (consecState >> 1) | folderState;
+    // bit 0: blocks are consecutive, bit 1: folder
+    entry->flags = static_cast<u8>((ui->cbConsecutive->isChecked() ? 1 : 0) |
+            (ui->cbFolder->isChecked() ? 2 : 0));
 
     *changed = true;
 }

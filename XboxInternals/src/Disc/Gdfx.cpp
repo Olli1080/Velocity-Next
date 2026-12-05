@@ -8,7 +8,7 @@ void GdfxReadHeader(BaseIO *io, GdfxHeader *header)
     io->SetEndian(LittleEndian);
 
     // verify the magic
-    io->ReadBytes((u8*)header->magic, 0x14);
+    io->ReadBytes(reinterpret_cast<u8*>(header->magic), 0x14);
     if (memcmp(header->magic, "MICROSOFT*XBOX*MEDIA", 0x14) != 0)
         throw XboxInternals::Error("GDFX: Invalid header magic\n");
 

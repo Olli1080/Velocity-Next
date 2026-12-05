@@ -7,20 +7,22 @@
 
 #include "content/ContentType.h"
 
+#include <cctype>
+
 QString QtHelpers::ByteArrayToString(u8 *buffer, u32 len, bool spacesBetween)
 {
     if (spacesBetween)
     {
         QString builder = "";
         for (u32 i = 0; i < len; i++)
-            builder += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper() + " ";
+            builder += QString("%1").arg(buffer[i], 2, 16, QChar('0')).toUpper() + " ";
         return builder;
     }
     else
     {
         QString builder = "";
         for (u32 i = 0; i < len; i++)
-            builder += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper();
+            builder += QString("%1").arg(buffer[i], 2, 16, QChar('0')).toUpper();
         return builder;
     }
 }
@@ -29,14 +31,16 @@ QString QtHelpers::ByteArrayToHexQString(u8 *buffer, u32 len)
 {
     QString result = "";
     for (u32 i = 0; i < len; i++)
-        result += QString("%1").arg((u8)buffer[i], 2, 16, QChar('0')).toUpper();
+        result += QString("%1").arg(buffer[i], 2, 16, QChar('0')).toUpper();
     return result;
 }
 
 u32 QtHelpers::ParseHexString(QString string)
 {
-    string.replace("0x", "");
-    return string.toULong(0, 16);
+    const std::optional<u32> value = ParseHexAs<u32>(string);
+    if (!value)
+        throw XboxInternals::Error("\"" + string.toStdString() + "\" is not a 32-bit hexadecimal value.");
+    return *value;
 }
 
 void QtHelpers::ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len)
@@ -49,7 +53,12 @@ void QtHelpers::ParseHexStringBuffer(QString bytes, u8 *outBuffer, int len)
     for (int i = 0; i < len; i++)
     {
         QString temp = bytes.mid(i * 2, 2);
-        outBuffer[i] = temp.toInt(0, 16);
+        bool ok = false;
+        const uint value = temp.toUInt(&ok, 16);
+        if (!ok)
+            throw XboxInternals::Error("QT: Error converting hex string to byte array, \"" +
+                    temp.toStdString() + "\" is not hexadecimal.\n");
+        outBuffer[i] = static_cast<u8>(value);     // two hex digits
     }
 }
 

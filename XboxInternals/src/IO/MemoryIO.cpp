@@ -1,6 +1,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MemoryIO.h>
 
+#include <cstring>
+
 MemoryIO::MemoryIO(u8 *data, size_t length) :
     BaseIO(), memory(data), length(length), pos(0)
 {
@@ -12,19 +14,19 @@ MemoryIO::~MemoryIO()
     // Destructors must not throw; no seek is needed on teardown.
 }
 
-void MemoryIO::SetPosition(u64 pos, std::ios_base::seekdir dir)
+void MemoryIO::SetPosition(u64 position, std::ios_base::seekdir dir)
 {
     u64 newPos;
     switch (dir)
     {
         case std::ios_base::beg:
-            newPos = pos;
+            newPos = position;
             break;
         case std::ios_base::cur:
-            newPos = this->pos + pos;
+            newPos = this->pos + position;
             break;
         case std::ios_base::end:
-            newPos = length + pos;
+            newPos = length + position;
             break;
         default:
             throw XboxInternals::Error("MemoryIO: Unsupported seek direction\n");

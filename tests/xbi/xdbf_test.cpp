@@ -5,6 +5,7 @@
 #include <XboxInternals/Gpd/Xdbf.h>
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
+#include <XboxInternals/Utils.h>
 
 #include "test_helpers.h"
 
@@ -39,7 +40,7 @@ TEST(Xdbf, Corrupt)
     // Unknown entry types are legal; the contract is "no UB, no crash".
     try
     {
-        Xdbf xdbf(path.string());
+        Xdbf xdbf(Utils::PathToUtf8(path));
         (void)xdbf;
     }
     catch (const XboxInternals::Error &)
@@ -135,7 +136,7 @@ TEST(Xdbf, SettingTypesMatchTheStoredByte)
     const std::filesystem::path path = TempPath("settings.gpd");
     ASSERT_TRUE(writeTestFile(path, file));
     {
-        GpdBase gpd(path.string());
+        GpdBase gpd(Utils::PathToUtf8(path));
         ASSERT_EQ(gpd.settings.size(), 2u);
         EXPECT_EQ(gpd.settings[0].type, Int32);
         EXPECT_EQ(gpd.settings[0].int32, 1234u);

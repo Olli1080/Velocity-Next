@@ -16,7 +16,7 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) :
     setFixedSize(size);
 #endif
 
-    settings = new QSettings("Exetelek", "Velocity");
+    settings = new QSettings("Exetelek", "Velocity", this);
 
     ui->comboBox->setCurrentIndex(settings->value("PackageDropAction").toInt());
     ui->comboBox_2->setCurrentIndex(settings->value("ProfileDropAction").toInt());
@@ -28,7 +28,6 @@ PreferencesDialog::PreferencesDialog(QWidget *parent) :
 
 PreferencesDialog::~PreferencesDialog()
 {
-    delete settings;
     delete ui;
 }
 

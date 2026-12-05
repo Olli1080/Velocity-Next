@@ -172,7 +172,7 @@ size_t DeviceIO::RoundUpToSector(size_t length) const
 void DeviceIO::ReadRaw(u8 *buffer, u32 length)
 {
 #ifdef _WIN32
-    size_t done = 0;
+    u32 done = 0;
     while (done < length)
     {
         DWORD count = 0;
@@ -196,7 +196,7 @@ void DeviceIO::ReadRaw(u8 *buffer, u32 length)
 void DeviceIO::WriteRaw(const u8 *buffer, u32 length)
 {
 #ifdef _WIN32
-    size_t done = 0;
+    u32 done = 0;
     while (done < length)
     {
         DWORD count = 0;
@@ -372,12 +372,12 @@ u64 DeviceIO::Length()
         const BOOL geometryOk = DeviceIoControl(
             impl->deviceHandle,			// Device to get the geometry from
             IOCTL_DISK_GET_DRIVE_GEOMETRY,	// Action we're taking (getting the geometry)
-            NULL,							// Not used since this requires no input data
+            nullptr,							// Not used since this requires no input data
             0,								// No data
             &geometry,						// Output struct
             sizeof(DISK_GEOMETRY),			// Output buffer size
             &bytesReturned,					// Number of bytes returned
-            NULL);							// Not used
+            nullptr);							// Not used
 
         if (geometryOk)
         {
@@ -408,7 +408,7 @@ u64 DeviceIO::Length()
     {
         struct stat st;
         if (fstat(impl->device, &st) == 0 && S_ISREG(st.st_mode))
-            length = (u64)st.st_size;
+            length = static_cast<u64>(st.st_size);
     }
 #else
     u64 numberOfSectors = 0;
@@ -518,10 +518,10 @@ void DeviceIO::loadDevice(std::wstring devicePath, DeviceErrorCode *error)
                 devicePath.c_str(),
                 GENERIC_READ | GENERIC_WRITE,
                 FILE_SHARE_READ | FILE_SHARE_WRITE,
-                NULL,
+                nullptr,
                 OPEN_EXISTING,
                 FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH | FILE_ATTRIBUTE_DEVICE,
-                NULL);
+                nullptr);
 
     if (impl->deviceHandle == INVALID_HANDLE_VALUE && GetLastError() == ERROR_ACCESS_DENIED)
     {
@@ -529,10 +529,10 @@ void DeviceIO::loadDevice(std::wstring devicePath, DeviceErrorCode *error)
                     devicePath.c_str(),
                     GENERIC_READ,
                     FILE_SHARE_READ | FILE_SHARE_WRITE,
-                    NULL,
+                    nullptr,
                     OPEN_EXISTING,
                     FILE_FLAG_NO_BUFFERING | FILE_ATTRIBUTE_DEVICE,
-                    NULL);
+                    nullptr);
 
         if (impl->deviceHandle != INVALID_HANDLE_VALUE)
             readOnly = true;

@@ -4,151 +4,100 @@
 #include <QFileInfo>
 #include <QEventLoop>
 
+#include <algorithm>
+#include <limits>
 #include <exception>
+#include <type_traits>
 
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/XContentDevice.h>
 
-static void SvodRehashProgress(u32 cur, u32 total, void *arg)
+namespace
 {
-    UpdateProgress(arg, cur, total);
+    template <typename... Ts>
+    struct Overloaded : Ts...
+    {
+        using Ts::operator()...;
+    };
+    template <typename... Ts>
+    Overloaded(Ts...) -> Overloaded<Ts...>;
+
+    void SvodRehashProgress(u32 cur, u32 total, void *arg)
+    {
+        UpdateProgress(arg, cur, total);
+    }
 }
 
-SingleProgressDialog::SingleProgressDialog(FileSystem system, void *device, Operation op,
-        QString internalPath, QString externalPath, void *outEntry, QWidget *parent) :
-    QDialog(parent), ui(new Ui::SingleProgressDialog), op(op), system(system), device(device),
-    outEntry(outEntry), internalPath(internalPath), externalPath(externalPath)
+SingleProgressDialog::SingleProgressDialog(SingleJob job, QWidget *parent) :
+    QDialog(parent), ui(new Ui::SingleProgressDialog), job(std::move(job))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
     QtHelpers::GenAdjustWidgetAppearanceToOS(this);
 
-    switch (op)
-    {
-        case OpExtract:
-            break;
-        case OpReplace:
+    std::visit(Overloaded{
+        [this](const StfsReplaceJob &) {
             setWindowTitle("Replacing File");
             ui->lblIcon->setPixmap(QPixmap(":/Images/replace.png"));
-            break;
-        case OpInject:
+        },
+        [this](const SvodReplaceJob &) {
+            setWindowTitle("Replacing File");
+            ui->lblIcon->setPixmap(QPixmap(":/Images/replace.png"));
+        },
+        [this](const StfsInjectJob &) {
             setWindowTitle("Injecting File");
             ui->lblIcon->setPixmap(QPixmap(":/Images/add.png"));
-            break;
-        case OpBackup:
+        },
+        [this](const FatxBackupJob &) {
             setWindowTitle("Creating Backup");
             ui->lblIcon->setPixmap(QPixmap(":/Images/save.png"));
-            break;
-        case OpRestore:
+        },
+        [this](const FatxRestoreJob &) {
             setWindowTitle("Restoring from Backup");
             ui->lblIcon->setPixmap(QPixmap(":/Images/restore.png"));
-            break;
-    }
+        },
+        [this](const DeviceCopyJob &copy) {
+            setWindowTitle("Copying " + QFileInfo(copy.localFile).fileName());
+            ui->lblIcon->setPixmap(QPixmap(":/Images/add.png"));
+        },
+    }, this->job);
 }
 
-SingleProgressDialog::SingleProgressDialog(XContentDevice *device, const QString &sourcePath,
-        QWidget *parent) :
-    SingleProgressDialog(FileSystemFATX, device, OpInject, QString(), sourcePath, nullptr, parent)
+void SingleProgressDialog::run()
 {
-    copyToDevice_ = true;
-    setWindowTitle("Copying " + QFileInfo(sourcePath).fileName());
+    std::visit(Overloaded{
+        [this](const StfsReplaceJob &replace) {
+            replace.package->ReplaceFile(replace.localFile.toStdString(), replace.pathInPackage.toStdString(),
+                    UpdateProgress, this);
+        },
+        [this](const StfsInjectJob &inject) {
+            inject.package->InjectFile(inject.localFile.toStdString(), inject.pathInPackage.toStdString(),
+                    UpdateProgress, this);
+        },
+        [this](const SvodReplaceJob &replace) {
+            SvodIO io = replace.svod->GetSvodIO(replace.pathInSvod.toStdString());
+            io.OverWriteFile(replace.localFile.toStdString(), UpdateProgress, this);
+
+            // The new data invalidates the level-0, master and root hashes.
+            replace.svod->Rehash(SvodRehashProgress, this);
+        },
+        [this](const FatxBackupJob &backup) {
+            backup.drive->CreateBackup(backup.backupFile.toStdString(), UpdateProgress, this);
+        },
+        [this](const FatxRestoreJob &restore) {
+            restore.drive->RestoreFromBackup(restore.backupFile.toStdString(), UpdateProgress, this);
+        },
+        [this](const DeviceCopyJob &copy) {
+            copy.device->CopyFileToDevice(copy.localFile.toStdString(), UpdateProgress, this);
+        },
+    }, job);
 }
 
 void SingleProgressDialog::start()
 {
     try
     {
-        if (copyToDevice_)
-        {
-            XContentDevice *contentDevice = reinterpret_cast<XContentDevice *>(device);
-            contentDevice->CopyFileToDevice(externalPath.toStdString(), UpdateProgress, this);
-            return;
-        }
-
-        switch (system)
-        {
-            default: break;
-            case FileSystemSTFS:
-            {
-                StfsPackage *package = reinterpret_cast<StfsPackage*>(device);
-                if (op == OpReplace)
-                    package->ReplaceFile(externalPath.toStdString(), internalPath.toStdString(), UpdateProgress, this);
-                else if (op == OpInject)
-                {
-                    StfsFileEntry *entry = reinterpret_cast<StfsFileEntry*>(outEntry);
-                    *entry = package->InjectFile(externalPath.toStdString(), internalPath.toStdString(), UpdateProgress,
-                             this);
-                }
-                break;
-            }
-            case FileSystemSVOD:
-            {
-                if (op != OpReplace)
-                    throw XboxInternals::Error("Invalid SVOD operation.\n");
-                else
-                {
-                    SVOD *svod = reinterpret_cast<SVOD*>(device);
-                    SvodIO io = svod->GetSvodIO(internalPath.toStdString());
-
-                    io.OverWriteFile(externalPath.toStdString(), UpdateProgress, this);
-
-                    // The new data invalidates the level-0, master and root hashes.
-                    svod->Rehash(SvodRehashProgress, this);
-                }
-                break;
-            }
-            case FileSystemFATX:
-            {
-                FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-                if (op == OpInject)
-                {
-                    try
-                    {
-                        FatxFileEntry *parent = reinterpret_cast<FatxFileEntry*>(outEntry);
-                        drive->InjectFile(parent, internalPath.toStdString(), externalPath.toStdString(), UpdateProgress,
-                                this);
-                    }
-                    catch (const XboxInternals::Error &error)
-                    {
-                        QMessageBox::critical(this, "",
-                                "An error occurred while copy the file to your device.\n\n" + QString::fromUtf8(error.what()));
-                    }
-                }
-                else if (op == OpBackup)
-                {
-                    try
-                    {
-                        FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-                        drive->CreateBackup(externalPath.toStdString(), UpdateProgress, this);
-                    }
-                    catch (const XboxInternals::Error &error)
-                    {
-                        QMessageBox::critical(this, "",
-                                "An error occurred while creating a backup for your device.\n\n" + QString::fromUtf8(error.what()));
-                    }
-                }
-                else if (op == OpRestore)
-                {
-                    try
-                    {
-                        FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-                        drive->RestoreFromBackup(externalPath.toStdString(), UpdateProgress, this);
-                    }
-                    catch (const XboxInternals::Error &error)
-                    {
-                        QMessageBox::critical(this, "",
-                                "An error occurred while restoring your device from a backup.\n\n" + QString::fromUtf8(error.what()));
-                    }
-                }
-                break;
-            }
-        }
-    }
-    catch (const XboxInternals::Error &error)
-    {
-        QMessageBox::critical(this, "Error",
-                "An error occurred during the operation.\n\n" + QString::fromUtf8(error.what()));
-        close();
+        run();
     }
     catch (const std::exception &error)
     {
@@ -171,9 +120,19 @@ SingleProgressDialog::~SingleProgressDialog()
 
 void UpdateProgress(void *arg, u32 cur, u32 total)
 {
-    SingleProgressDialog *dialog = reinterpret_cast<SingleProgressDialog*>(arg);
-    dialog->ui->progressBar->setMaximum(total);
-    dialog->ui->progressBar->setValue(cur);
+    // every job above passes the dialog as the argument
+    SingleProgressDialog *dialog = static_cast<SingleProgressDialog*>(arg);
+
+    // a progress bar counts in int; larger totals are scaled down
+    u64 value = cur;
+    u64 maximum = total;
+    while (maximum > static_cast<u64>(std::numeric_limits<int>::max()))
+    {
+        maximum >>= 1;
+        value >>= 1;
+    }
+    dialog->ui->progressBar->setMaximum(static_cast<int>(maximum));     // fits int
+    dialog->ui->progressBar->setValue(static_cast<int>(std::min(value, maximum)));
 
     if (cur == total)
         dialog->close();
@@ -182,5 +141,3 @@ void UpdateProgress(void *arg, u32 cur, u32 total)
     // is currently using the package/device.
     QApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
 }
-
-

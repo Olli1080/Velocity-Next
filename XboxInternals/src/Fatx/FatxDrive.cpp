@@ -4,10 +4,16 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 #include <XboxInternals/AsciiCase.h>
+#include <XboxInternals/Narrow.h>
+#include <XboxInternals/Utils.h>
 
 #include <algorithm>
-#include <cerrno>
+#include <limits>
 #include <cctype>
+#include <cerrno>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
 #include <unordered_set>
 #include <vector>
 
@@ -144,9 +150,16 @@ void FatxDrive::processBootSector(Partition *part)
     // https://docs.google.com/presentation/d/1LJLFRMAbCm9RBPg0l241GjwWdjGWROlihVgrC7pzLwg/edit?usp=sharing
     // go to slide 11 for a good visual to make sense of this
     u64 chainmapSize = Utils::RoundToNearestHex1000((part->size / part->clusterSize + 1) * part->clusterEntrySize);
+    if (part->size <= FATX_HEADER_SIZE + chainmapSize)
+        throw XboxInternals::Error("FATX: The partition is too small for its header and cluster map.\n");
     u64 totalDataSize = (part->size - FATX_HEADER_SIZE - chainmapSize);
 
-    part->clusterCount = totalDataSize / part->clusterSize;
+    // Cluster numbers are 32-bit in the chain map, and the top values are
+    // reserved markers.
+    const u64 clusterCount = totalDataSize / part->clusterSize;
+    if (clusterCount >= FAT_CLUSTER_RESERVED)
+        throw XboxInternals::Error("FATX: The partition has more clusters than the file system can address.\n");
+    part->clusterCount = static_cast<u32>(clusterCount);
     part->chainmapSize = chainmapSize;
     part->clusterStartingAddress = part->address + FATX_HEADER_SIZE + chainmapSize;
     part->lastFreeClusterFound = 1;
@@ -238,7 +251,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
     newEntry->path = parent->path + parent->name + "\\";
 
     // set the times
-    u32 currentTime = MSTimeToDWORD(TimetToMSTime(time(NULL)));
+    u32 currentTime = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
     newEntry->creationDate = currentTime;
     newEntry->lastAccessDate = currentTime;
     newEntry->lastWriteDate = currentTime;
@@ -263,26 +276,28 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
                     throw XboxInternals::Error(errorText.str());
                 }
                 else
-                    return NULL;
+                    return nullptr;
             }
 
             newEntry->address = parent->cachedFiles.at(i).address;
         }
 
-    // set the name length
-    newEntry->nameLen = newEntry->name.length();
+    // set the name length; the entry has room for FATX_ENTRY_MAX_NAME_LENGTH bytes
+    if (newEntry->name.empty() || newEntry->name.length() > FATX_ENTRY_MAX_NAME_LENGTH)
+        throw XboxInternals::Error("FATX: Entry name must be 1 to 42 characters long.\n");
+    newEntry->nameLen = static_cast<u8>(newEntry->name.length());
 
     if (newEntry->address == 0)
     {
         u64 freeEntryAddress = parent->cachedFiles.size() * FATX_ENTRY_SIZE;
         FatxIO parentIO = GetFatxIO(parent);
 
-        parent->fileSize = parent->cachedFiles.size() * FATX_ENTRY_SIZE;
+        parent->fileSize = XboxInternals::Narrow<u32>(parent->cachedFiles.size() * FATX_ENTRY_SIZE, "FATX: The directory size");
         if (parent->clusterChain.size() < 1 || parent->fileSize >= parent->partition->clusterSize)
         {
             parentIO.AllocateMemory(FATX_ENTRY_SIZE);
             parentIO.SetPosition(parent->fileSize);
-            parentIO.Write((u8)0xFF);
+            parentIO.Write(u8{0xFF});
         }
 
         parentIO.SetPosition(freeEntryAddress);
@@ -321,7 +336,7 @@ FatxFileEntry* FatxDrive::CreateFolder(FatxFileEntry *parent, std::string folder
 FatxFileEntry* FatxDrive::CreatePath(std::string folderPath)
 {
     FatxFileEntry *lastEntry = GetFileEntry(folderPath);
-    if (lastEntry != NULL)
+    if (lastEntry != nullptr)
         return lastEntry;
 
     std::vector<std::string> elems;
@@ -337,7 +352,7 @@ FatxFileEntry* FatxDrive::CreatePath(std::string folderPath)
 
     for (size_t i = 2; i < elems.size(); i++)
     {
-        if (GetFileEntry(currentPath + "\\" + elems.at(i)) == NULL)
+        if (GetFileEntry(currentPath + "\\" + elems.at(i)) == nullptr)
             lastEntry = CreateFolder(GetFileEntry(currentPath), elems.at(i));
         currentPath += "\\" + elems.at(i);
     }
@@ -387,7 +402,7 @@ void FatxDrive::RemoveFile(FatxFileEntry *entry, void(*progress)(void*), void *a
 
     // update the entry file name lenght to deleted
     io->SetPosition(entry->address);
-    io->Write((u8)FATX_ENTRY_DELETED);
+    io->Write(static_cast<u8>(FATX_ENTRY_DELETED));
     io->Flush();
 
     if (progress)
@@ -396,23 +411,6 @@ void FatxDrive::RemoveFile(FatxFileEntry *entry, void(*progress)(void*), void *a
 
 void FatxDrive::InjectFile(FatxFileEntry *parent, std::string name, std::string filePath, void (*progress)(void *, u32, u32), void *arg)
 {
-    u64 fileLength = 0;
-
-#ifdef _WIN32
-    WIN32_FILE_ATTRIBUTE_DATA fileInfo;
-    if (!GetFileAttributesExA(filePath.c_str(), GetFileExInfoStandard, &fileInfo))
-        throw XboxInternals::Error("FATX: Error opening the file.\n");
-    fileLength = ((u64)fileInfo.nFileSizeHigh << 32) | fileInfo.nFileSizeLow;
-#else
-    struct stat fileInfo;
-    if (stat(filePath.c_str(), &fileInfo) != 0)
-        throw XboxInternals::Error("FATX: Error opening the file.\n");
-    fileLength = fileInfo.st_size;
-#endif
-
-    if (fileLength >= 4294967296)
-        throw XboxInternals::Error("FATX: File too large. All files in this file system must be less than 4GB.\n");
-
     FatxFileEntry entry;
     entry.name = name;
 
@@ -420,9 +418,11 @@ void FatxDrive::InjectFile(FatxFileEntry *parent, std::string name, std::string 
     FileIO inFile(filePath);
     inFile.SetPosition(0, std::ios_base::end);
 
-    // get the file size
+    // get the file size; the entry stores it in 32 bits
     u64 fileSize = inFile.GetPosition();
-    entry.fileSize = fileSize;
+    if (fileSize > std::numeric_limits<u32>::max())
+        throw XboxInternals::Error("FATX: File too large. All files in this file system must be less than 4GB.\n");
+    entry.fileSize = static_cast<u32>(fileSize);
 
     // set other stuff
     entry.fileAttributes = 0;
@@ -500,7 +500,7 @@ void FatxDrive::GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*,
             // read the name (0xFF is the null terminator)
             bool subtract = true;
             if (newEntry.nameLen == FATX_ENTRY_DELETED)
-                newEntry.name = io->ReadString(-1, 0xFF, true, FATX_ENTRY_MAX_NAME_LENGTH);
+                newEntry.name = io->ReadString(-1, static_cast<char>(0xFF), true, FATX_ENTRY_MAX_NAME_LENGTH);
             else
             {
                 newEntry.name = io->ReadString(newEntry.nameLen);
@@ -547,7 +547,7 @@ void FatxDrive::GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*,
     if (progress)
         progress(arg, true);
 
-    entry->fileSize = (entry->cachedFiles.size() * FATX_ENTRY_SIZE);
+    entry->fileSize = XboxInternals::Narrow<u32>(entry->cachedFiles.size() * FATX_ENTRY_SIZE, "FATX: The directory size");
     entry->readDirectories = true;
 }
 
@@ -682,8 +682,9 @@ void FatxDrive::CreateBackup(std::string outPath, void (*progress)(void *, u32, 
     std::vector<u8> buffer(0x100000);
 
     // start writing the drive contents to the local disk
+    // One progress step per MiB: a u32 counts up to 4 PiB.
     u32 i = 0;
-    u64 totalProgress = driveLen / 0x100000;
+    const u32 totalProgress = static_cast<u32>(driveLen / 0x100000);
     while (driveLen >= 0x100000)
     {
         io->ReadBytes(buffer.data(), 0x100000);
@@ -717,10 +718,10 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
     const u64 deviceLength = io->Length();
 
 #ifdef _WIN32
-    std::wstring wBackupPath;
-    wBackupPath.assign(backupPath.begin(), backupPath.end());
-    HANDLE hFile = CreateFileW(wBackupPath.c_str(), GENERIC_READ, FILE_SHARE_READ, NULL,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    // backupPath is UTF-8; widening it byte by byte garbled any non-ASCII name.
+    const std::filesystem::path nativeBackupPath = Utils::Utf8ToPath(backupPath);
+    HANDLE hFile = CreateFileW(nativeBackupPath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE)
         throw XboxInternals::Error("FATX: Could not open drive backup.");
 
@@ -739,7 +740,8 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
     }
 
     io->SetPosition(0);
-    const u64 totalProgress = bytesLeftTotal / 0x100000;
+    // One progress step per MiB: a u32 counts up to 4 PiB.
+    const u32 totalProgress = static_cast<u32>(bytesLeftTotal / 0x100000);
     u64 bytesLeft = bytesLeftTotal;
     u32 i = 0;
 
@@ -753,7 +755,7 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
             while (totalRead < toRead)
             {
                 DWORD got = 0;
-                if (!ReadFile(hFile, buffer.data() + totalRead, toRead - totalRead, &got, NULL) ||
+                if (!ReadFile(hFile, buffer.data() + totalRead, toRead - totalRead, &got, nullptr) ||
                     got == 0)
                     throw XboxInternals::Error("FATX: Error reading from the backup file.");
                 totalRead += got;
@@ -788,7 +790,8 @@ void FatxDrive::RestoreFromBackup(std::string backupPath, void (*progress)(void 
         throw XboxInternals::Error("FATX: Could not open drive backup.");
 
     io->SetPosition(0);
-    const u64 totalProgress = bytesLeftTotal / 0x100000;
+    // One progress step per MiB: a u32 counts up to 4 PiB.
+    const u32 totalProgress = static_cast<u32>(bytesLeftTotal / 0x100000);
     u64 bytesLeft = bytesLeftTotal;
     u32 i = 0;
 
@@ -951,7 +954,7 @@ void FatxDrive::loadProfiles()
 {
     // the general path for profiles is Drive:\Content\Content\OFFLINE_XUID\FFFE07D1\00010000\OFFLINE_XUID
 
-    FatxFileEntry *contentRoot = NULL;
+    FatxFileEntry *contentRoot = nullptr;
 
     // get the content partition's root
     for (u32 i = 0; i < partitions.size(); i++)
@@ -961,7 +964,7 @@ void FatxDrive::loadProfiles()
     }
 
     // if the content partition doesn't exist, then return
-    if (contentRoot == NULL)
+    if (contentRoot == nullptr)
         return;
 
     // get the content folder in the content partition
@@ -970,26 +973,21 @@ void FatxDrive::loadProfiles()
 
 void FatxDrive::injectRange(std::vector<u32> &clusters, Range &range)
 {
-    // do a binary search to find the position to inject the clusters
-    int start = 0, end = clusters.size() - 1, pos = 0;
-    while (start < end)
-    {
-        pos = (start + end) / 2;
-        if (clusters.at(pos) < range.start)
-            start = pos + 1;
-        else if (clusters.at(pos) > range.start)
-            end = pos - 1;
-        else if (clusters.at(pos) == range.start)
-            throw XboxInternals::Error("FATX: Error freeing cluster, cluster already free.\n");
-    }
+    // The free list is sorted; keep it that way. The hand-written binary search
+    // this replaces could stop one element off and insert before a smaller
+    // cluster, which left the list out of order.
+    const u32 first = XboxInternals::Narrow<u32>(range.start, "FATX: The cluster number");
+    const u32 count = XboxInternals::Narrow<u32>(range.len, "FATX: The cluster count");
+    if (count > std::numeric_limits<u32>::max() - first)
+        throw XboxInternals::Error("FATX: The cluster range is out of range.\n");
+    const auto position = std::lower_bound(clusters.begin(), clusters.end(), first);
+    if (position != clusters.end() && *position < first + count)
+        throw XboxInternals::Error("FATX: Error freeing cluster, cluster already free.\n");
 
-    // generate the range of clusters to inject
-    std::vector<u32> sillyRange;
-    for (u32 i = 0; i < range.len; i++)
-        sillyRange.push_back(range.start + i);
-
-    // insert that range, yo
-    clusters.insert(clusters.begin() + start, sillyRange.begin(), sillyRange.end());
+    std::vector<u32> freed(count);
+    for (u32 i = 0; i < count; i++)
+        freed[i] = first + i;
+    clusters.insert(position, freed.begin(), freed.end());
 }
 
 void FatxDrive::loadFatxDrive(std::wstring drivePath)
@@ -1078,13 +1076,13 @@ void FatxDrive::loadFatxDrive()
     if (lastFormatRecoveryVersion.major == 2 && lastFormatRecoveryVersion.build >= 1525 && lastFormatRecoveryVersion.revision >= 1)
     {
         auto content = std::make_unique<Partition>();
-        content->address = (u64)io->ReadDword() * FAT_SECTOR_SIZE;
-        content->size = (u64)io->ReadDword() * FAT_SECTOR_SIZE;
+        content->address = static_cast<u64>(io->ReadDword()) * FAT_SECTOR_SIZE;
+        content->size = static_cast<u64>(io->ReadDword()) * FAT_SECTOR_SIZE;
         content->name = "Content";
 
         auto dashboard = std::make_unique<Partition>();
-        dashboard->address = (u64)io->ReadDword() * FAT_SECTOR_SIZE;
-        dashboard->size = (u64)io->ReadDword() * FAT_SECTOR_SIZE;
+        dashboard->address = static_cast<u64>(io->ReadDword()) * FAT_SECTOR_SIZE;
+        dashboard->size = static_cast<u64>(io->ReadDword()) * FAT_SECTOR_SIZE;
         dashboard->name = "Xbox 360 Dashboard";
 
         partitions.push_back(std::move(content));
@@ -1154,7 +1152,7 @@ u64 FatxDrive::GetFreeMemory(Partition *part, void(*progress)(void*, bool), void
     {
         // The field doubles as the "already scanned" flag; keep it live so a
         // session that injected or removed files reports the right free space.
-        part->freeMemory = (u64)part->freeClusters.size() * (u64)part->clusterSize;
+        part->freeMemory = static_cast<u64>(part->freeClusters.size()) * static_cast<u64>(part->clusterSize);
         return part->freeMemory;
     }
 
@@ -1167,13 +1165,13 @@ u64 FatxDrive::GetFreeMemory(Partition *part, void(*progress)(void*, bool), void
     // check if it's FAT16
     bool clusterSizeIs2 = (part->clusterEntrySize == FAT16);
 
-    u64 bytesLeft = (u64)part->clusterCount * (u64)part->clusterEntrySize;
+    u64 bytesLeft = static_cast<u64>(part->clusterCount) * static_cast<u64>(part->clusterEntrySize);
     u32 readSize;
     u32 x = 0;
     while (bytesLeft > 0)
     {
         // calculate the read size
-        readSize = (bytesLeft > 0x50000) ? 0x50000 : bytesLeft;
+        readSize = static_cast<u32>(std::min<u64>(bytesLeft, 0x50000));
         bytesLeft -= readSize;
 
         // read in the segment
@@ -1208,7 +1206,7 @@ u64 FatxDrive::GetFreeMemory(Partition *part, void(*progress)(void*, bool), void
     }
 
     // calculate the amount of free memory
-    part->freeMemory = (u64)part->freeClusters.size() * (u64)part->clusterSize;
+    part->freeMemory = static_cast<u64>(part->freeClusters.size()) * static_cast<u64>(part->clusterSize);
 
     if (progress)
         progress(arg, finish);
@@ -1287,7 +1285,7 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
     else
         filePath = filePath.substr(filePath.find('\\') + 1);
 
-    Partition *part = NULL;
+    Partition *part = nullptr;
     for (u32 i = 0; i < partitions.size(); i++)
     {
         if (partitions.at(i)->name == partitionName)
@@ -1298,11 +1296,11 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
     }
 
     // if there is no corresponding partition, then the path is invalid
-    if (part == NULL)
-        return NULL;
+    if (part == nullptr)
+        return nullptr;
 
     FatxFileEntry *parent = &part->root;
-    while ((int)filePath.find('\\') >= 0 || filePath.size() > 0)
+    while (!filePath.empty())
     {
         // load all the entries children (not recursively)
         GetChildFileEntries(parent);
@@ -1316,7 +1314,7 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
             filePath = filePath.substr(filePath.find('\\') + 1);
 
         // check and see if the sub-directory exists
-        FatxFileEntry *foundEntry = NULL;
+        FatxFileEntry *foundEntry = nullptr;
         for (u32 i = 0; i < parent->cachedFiles.size(); i++)
         {
             if (NamesEqual(parent->cachedFiles.at(i).name, fileName) && parent->cachedFiles.at(i).nameLen != FATX_ENTRY_DELETED)
@@ -1326,8 +1324,8 @@ FatxFileEntry* FatxDrive::GetFileEntry(std::string filePath)
             }
         }
 
-        if (foundEntry == NULL)
-            return NULL;
+        if (foundEntry == nullptr)
+            return nullptr;
 
         parent = foundEntry;
     }
@@ -1340,7 +1338,7 @@ void FatxDrive::SetDriveName(std::wstring name)
     FatxFileEntry *nameEntry = GetFileEntry("Drive:\\Content\\name.txt");
 
     // if the file doesn't exist, then we need to create it
-    if (nameEntry == NULL)
+    if (nameEntry == nullptr)
     {
         CreateFileX(GetFileEntry("Drive:\\Content"), "name.txt");
         nameEntry = GetFileEntry("Drive:\\Content\\name.txt");
@@ -1349,7 +1347,7 @@ void FatxDrive::SetDriveName(std::wstring name)
     FatxIO nameIO = GetFatxIO(nameEntry);
 
     // update the entry size
-    int count = (name.length() * 2) + 2;
+    const size_t count = (name.length() * 2) + 2;
 
     if (count > 0x36)
         throw XboxInternals::Error("FATX: Drive name cannot be larger than 26 characters.\n");
@@ -1359,14 +1357,14 @@ void FatxDrive::SetDriveName(std::wstring name)
     if (nameEntry->clusterChain.empty())
         nameIO.AllocateMemory(static_cast<u32>(count));
 
-    nameIO.entry->fileSize = count;
+    nameIO.entry->fileSize = static_cast<u32>(count);    // at most 0x36, checked above
     nameIO.WriteEntryToDisk();
 
     // set the postition
     nameIO.SetPosition(0);
 
     // the xbox requires that these 2 bytes are at the beginning of the file for whatever reason
-    nameIO.Write((u16)0xFEFF);
+    nameIO.Write(u16{0xFEFF});
     nameIO.Write(name);
 }
 

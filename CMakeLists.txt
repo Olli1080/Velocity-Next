@@ -68,9 +68,31 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(velocity_compiler_flags INTERFACE)
 
 # Warnings are opt-out only for consumers that cannot tolerate them; the
-# project targets stay warning-clean on GCC, Clang/AppleClang and MinGW.
+# project targets stay warning-clean on GCC, Clang/AppleClang, MinGW and MSVC.
+# -Wsuggest-override asks for `override` wherever a function overrides one;
+# /W4 is MSVC's counterpart of -Wall -Wextra.
+# -Wconversion flags implicit narrowing (u64 to u32 and the like), which in
+# file-format and drive code truncates sizes and offsets without a word; MSVC's
+# /W4 reports the same as C4244/C4267. Narrow with XboxInternals::Narrow (it
+# throws when the value does not fit) or with a commented static_cast where
+# the range is known.
+# -Wold-style-cast keeps C-style casts out: each one is a static_cast,
+# reinterpret_cast or const_cast that does not say which. MSVC has no
+# counterpart, so the GCC and Clang builds guard it.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-    target_compile_options(velocity_compiler_flags INTERFACE -Wall -Wextra)
+    target_compile_options(velocity_compiler_flags INTERFACE -Wall -Wextra -Wsuggest-override -Wconversion
+            -Wold-style-cast)
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        # Clang's -Wconversion also covers signed/unsigned changes of the same
+        # width, which GCC leaves out for C++ and MSVC does not report at /W4.
+        target_compile_options(velocity_compiler_flags INTERFACE -Wno-sign-conversion)
+    endif()
+elseif(MSVC)
+    # C4251 ("needs a DLL interface") fires for every std:: member of an
+    # exported class when XboxInternals is a DLL. Velocity and the library are
+    # always built together, with the same compiler and runtime, so the warning
+    # names no real mismatch.
+    target_compile_options(velocity_compiler_flags INTERFACE /W4 /wd4251)
 endif()
 
 # Sources are UTF-8. GCC and Clang assume that already; MSVC (and clang-cl)

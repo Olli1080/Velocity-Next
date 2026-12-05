@@ -9,6 +9,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ctime>
+
 using namespace ProfileEditing;
 using namespace VelocityTest;
 

@@ -14,32 +14,32 @@ class XBOXINTERNALS_EXPORT MultiFileIO : public BaseIO
 public:
     MultiFileIO(std::vector<std::string> filePaths);
     MultiFileIO(std::vector<BaseIO*> files);
-    virtual ~MultiFileIO();
+    ~MultiFileIO() override;
     
     // Delete copy operations (unique_ptr is not copyable)
     MultiFileIO(const MultiFileIO&) = delete;
     MultiFileIO& operator=(const MultiFileIO&) = delete;
 
     // seek to a position in a file
-    void SetPosition(u64 position, std::ios_base::seekdir dir = std::ios_base::beg);
+    void SetPosition(u64 position, std::ios_base::seekdir dir = std::ios_base::beg) override;
 
     // get current address in the file
-    u64 GetPosition();
+    u64 GetPosition() override;
 
     // get the length of all the files
-    u64 Length();
+    u64 Length() override;
 
     // read len bytes from the current file at the current position into buffer
-    void ReadBytes(u8 *outBuffer, u32 len);
+    void ReadBytes(u8 *outBuffer, u32 len) override;
 
     // Write len bytes from the current file at the current position into buffer
-    void WriteBytes(u8 *buffer, u32 len);
+    void WriteBytes(u8 *buffer, u32 len) override;
 
     // flushes the stream
-    void Flush();
+    void Flush() override;
 
     // closes all the files
-    void Close();
+    void Close() override;
 
 private:
     u64 pos, lengthOfFiles;

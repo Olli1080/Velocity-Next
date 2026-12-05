@@ -1,4 +1,5 @@
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "XboxInternals/Disc/ISO.h"
 #include "XboxInternals/IO/FileIO.h"
 #include "XboxInternals/IO/IsoIO.h"
@@ -16,10 +17,10 @@
 
 namespace fs = std::filesystem;
 
-#define ISO_SECTOR_SIZE     0x800
-#define ISO_XGD1_ADDRESS    0x10000
-#define ISO_XGD2_ADDRESS    0xFDA0000
-#define ISO_XGD3_ADDRESS    0x2090000
+constexpr int ISO_SECTOR_SIZE = 0x800;
+constexpr int ISO_XGD1_ADDRESS = 0x10000;
+constexpr int ISO_XGD2_ADDRESS = 0xFDA0000;
+constexpr int ISO_XGD3_ADDRESS = 0x2090000;
 
 namespace XboxInternals::Iso {
 
@@ -425,11 +426,11 @@ bool IsoImage::open(std::unique_ptr<BaseIO> io) {
         
         return true;
     }
-    catch (const XboxInternals::Error &ex) {
+    catch (const XboxInternals::Error &) {
         close();
         return false;
     }
-    catch (const std::exception& ex) {
+    catch (const std::exception &) {
         close();
         return false;
     }
@@ -522,7 +523,7 @@ bool IsoImage::extractFile(const GdfxFileEntry& entry, const std::string& output
 
     try {
         while (remaining > 0) {
-            size_t toRead = static_cast<size_t>(std::min<uint64_t>(remaining, bufferSize));
+            const u32 toRead = static_cast<u32>(std::min<uint64_t>(remaining, bufferSize));
             io->ReadBytes(buffer.data(), toRead);
             
             of.write(reinterpret_cast<char*>(buffer.data()), toRead);
@@ -558,8 +559,9 @@ bool IsoImage::extractFile(const IsoEntry& entry, const std::string& outputDir,
         gdfxEntry.filePath = "";
     }
     gdfxEntry.sector = entry.startSector;
-    gdfxEntry.size = entry.size;
-    gdfxEntry.attributes = (entry.type == IsoEntryType::Directory) ? GdfxDirectory : GdfxNormal;
+    // GDFX stores file sizes in 32 bits.
+    gdfxEntry.size = XboxInternals::Narrow<u32>(entry.size, "ISO: The file size");
+    gdfxEntry.attributes = static_cast<u8>((entry.type == IsoEntryType::Directory) ? GdfxDirectory : GdfxNormal);
     
     return extractFile(gdfxEntry, outputDir, progress, arg);
 }

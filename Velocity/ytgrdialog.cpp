@@ -1,8 +1,8 @@
 #include "ytgrdialog.h"
 #include "ui_ytgrdialog.h"
 
-YtgrDialog::YtgrDialog(Ytgr *ytgr, QStatusBar *statusBar, QWidget *parent) :
-    QDialog(parent), ui(new Ui::YtgrDialog), ytgr(ytgr)
+YtgrDialog::YtgrDialog(std::unique_ptr<Ytgr> header, QStatusBar *statusBar, QWidget *parent) :
+    QDialog(parent), ui(new Ui::YtgrDialog), ytgr(std::move(header))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -25,7 +25,6 @@ YtgrDialog::YtgrDialog(Ytgr *ytgr, QStatusBar *statusBar, QWidget *parent) :
 
 YtgrDialog::~YtgrDialog()
 {
-    delete ytgr;
     delete ui;
 }
 

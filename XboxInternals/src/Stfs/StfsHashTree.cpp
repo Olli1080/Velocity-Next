@@ -8,6 +8,7 @@
 
 #include <botan/hash.h>
 
+#include <cstring>
 #include <vector>
 
 namespace
@@ -22,6 +23,14 @@ u32 FinalHashTableEntryCount(u32 totalEntries)
 
     const u32 remainder = totalEntries % 0xAA;
     return remainder == 0 ? 0xAA : remainder;
+}
+
+// Stores, big-endian at 0xFF0 of a 0x1000-byte hash table, the number of
+// blocks the table hashes.
+void WriteBlocksHashed(u8 *table, u32 blocksHashed)
+{
+    const u32 bigEndian = ByteOrder::Swap(blocksHashed);
+    std::memcpy(table + 0xFF0, &bigEndian, sizeof bigEndian);
 }
 }
 
@@ -39,13 +48,13 @@ Level StfsPackage::CalcualateTopLevel()
 
 u32 StfsPackage::ComputeBackingDataBlockNumber(u32 blockNum)
 {
-    u32 toReturn = (((blockNum + 0xAA) / 0xAA) << (u8)packageSex) + blockNum;
+    u32 toReturn = (((blockNum + 0xAA) / 0xAA) << static_cast<u8>(packageSex)) + blockNum;
     if (blockNum < 0xAA)
         return toReturn;
     else if (blockNum < 0x70E4)
-        return toReturn + (((blockNum + 0x70E4) / 0x70E4) << (u8)packageSex);
+        return toReturn + (((blockNum + 0x70E4) / 0x70E4) << static_cast<u8>(packageSex));
     else
-        return (1 << (u8)packageSex) + (toReturn + (((blockNum + 0x70E4) / 0x70E4) << (u8)packageSex));
+        return (1 << static_cast<u8>(packageSex)) + (toReturn + (((blockNum + 0x70E4) / 0x70E4) << static_cast<u8>(packageSex)));
 }
 
 u32 StfsPackage::BlockToAddress(u32 blockNum)
@@ -88,19 +97,19 @@ u32 StfsPackage::ComputeLevel0BackingHashBlockNumber(u32 blockNum)
         return 0;
 
     u32 num = (blockNum / 0xAA) * blockStep[0];
-    num += ((blockNum / 0x70E4) + 1) << ((u8)packageSex);
+    num += ((blockNum / 0x70E4) + 1) << (static_cast<u8>(packageSex));
 
     if (blockNum / 0x70E4 == 0)
         return num;
 
-    return num + (1 << (u8)packageSex);
+    return num + (1 << static_cast<u8>(packageSex));
 }
 
 u32 StfsPackage::ComputeLevel1BackingHashBlockNumber(u32 blockNum)
 {
     if (blockNum < 0x70E4)
         return blockStep[0];
-    return (1 << (u8)packageSex) + (blockNum / 0x70E4) * blockStep[1];
+    return (1 << static_cast<u8>(packageSex)) + (blockNum / 0x70E4) * blockStep[1];
 }
 
 u32 StfsPackage::ComputeLevel2BackingHashBlockNumber(u32 /*blockNum*/)
@@ -394,7 +403,7 @@ void StfsPackage::RebuildHashes()
                 metaData->stfsVolumeDescriptor.allocatedBlockCount % 0x70E4;
             else
                 blocksHashed = 0x70E4;
-            ((u32*)&blockBuffer)[0x3FC] = ByteOrder::Swap(blocksHashed);
+            WriteBlocksHashed(blockBuffer, blocksHashed);
 
             // Write the hash table back to the file
             io->SetPosition(level1Table.addressInFile);
@@ -412,8 +421,7 @@ void StfsPackage::RebuildHashes()
     // Write the number of blocks the table hashes at the bottom of the hash table, MS why?
     if (topTable.level >= One)
     {
-        ((u32*)&blockBuffer)[0x3FC] =
-                ByteOrder::Swap(metaData->stfsVolumeDescriptor.allocatedBlockCount);
+        WriteBlocksHashed(blockBuffer, metaData->stfsVolumeDescriptor.allocatedBlockCount);
     }
 
     // hash the top table
@@ -599,7 +607,7 @@ u32 StfsPackage::GetTableHashAddress(u32 index, Level lvl)
         throw XboxInternals::Error("STFS: Level is invalid. No parent hash address accessible.\n");
 
     // compute base address of the hash table
-    u32 baseHashAddress = GetBaseHashTableAddress(index / 0xAA, (Level)(lvl + 1));
+    u32 baseHashAddress = GetBaseHashTableAddress(index / 0xAA, static_cast<Level>(lvl + 1));
 
     // add the hash offset to the base address so we use the correct table
     if (lvl + 1 == topLevel)

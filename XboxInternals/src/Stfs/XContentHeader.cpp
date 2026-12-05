@@ -14,7 +14,7 @@
 
 using namespace std;
 
-XContentHeader::XContentHeader(BaseIO *io, u32 flags) : installerType((InstallerType)0),
+XContentHeader::XContentHeader(BaseIO *io, u32 flags) : installerType(InstallerType::None),
     flags(flags)
 {
     // set the io
@@ -352,16 +352,16 @@ void XContentHeader::readMetadata()
             case TitleUpdate:
             {
                 u32 tempbv = io->ReadDword();
-                installerBaseVersion.major = tempbv >> 28;
-                installerBaseVersion.minor = (tempbv >> 24) & 0xF;
-                installerBaseVersion.build = (tempbv >> 8) & 0xFFFF;
-                installerBaseVersion.revision = tempbv & 0xFF;
+                installerBaseVersion.major = static_cast<u16>(tempbv >> 28);     // top 4 bits
+                installerBaseVersion.minor = static_cast<u16>((tempbv >> 24) & 0xF);
+                installerBaseVersion.build = static_cast<u16>((tempbv >> 8) & 0xFFFF);
+                installerBaseVersion.revision = static_cast<u16>(tempbv & 0xFF);
 
                 u32 tempv = io->ReadDword();
-                installerVersion.major = tempv >> 28;
-                installerVersion.minor = (tempv >> 24) & 0xF;
-                installerVersion.build = (tempv >> 8) & 0xFFFF;
-                installerVersion.revision = tempv & 0xFF;
+                installerVersion.major = static_cast<u16>(tempv >> 28);     // top 4 bits
+                installerVersion.minor = static_cast<u16>((tempv >> 24) & 0xF);
+                installerVersion.build = static_cast<u16>((tempv >> 8) & 0xFFFF);
+                installerVersion.revision = static_cast<u16>(tempv & 0xFF);
 
                 break;
             }
@@ -403,7 +403,7 @@ void XContentHeader::readMetadata()
         // *skip missing int*
         io->SetPosition(0x26C);
         io->ReadBytes(profileID, 8);
-        enabled = (bool)io->ReadByte();
+        enabled = io->ReadByte() != 0;
         io->ReadBytes(consoleID, 5);
 
         // anything between 1 and 0x1000 works, inclusive
@@ -426,7 +426,7 @@ void XContentHeader::FixHeaderHash()
     // calculate header size / first hash table address
     u32 calculated = ((headerSize + 0xFFF) & 0xFFFFF000);
     io->SetPosition(0, std::ios_base::end);
-    calculated = (io->GetPosition() < calculated) ? (u32)io->GetPosition() : calculated;
+    calculated = (io->GetPosition() < calculated) ? static_cast<u32>(io->GetPosition()) : calculated;
     u32 realHeaderSize = calculated - headerStart;
 
     std::vector<u8> data(realHeaderSize);
@@ -454,7 +454,7 @@ void XContentHeader::WriteMetaData()
     if ((flags & MetadataIsPEC) == 0)
     {
 
-        io->Write((u32)magic);
+        io->Write(static_cast<u32>(magic));
 
         if (magic == CON)
             WriteCertificate();
@@ -463,7 +463,7 @@ void XContentHeader::WriteMetaData()
         else
         {
             std::stringstream except;
-            except << "XContentHeader: Content signature type 0x" << std::hex << (u32)magic << " is invalid.\n";
+            except << "XContentHeader: Content signature type 0x" << std::hex << static_cast<u32>(magic) << " is invalid.\n";
             throw XboxInternals::Error(except.str());
         }
 
@@ -471,25 +471,25 @@ void XContentHeader::WriteMetaData()
         io->SetPosition(0x22C);
         for (u32 i = 0; i < 0x10; i++)
         {
-            io->Write(((u64)licenseData[i].type << 48) | (u64)licenseData[i].data);
+            io->Write((static_cast<u64>(licenseData[i].type) << 48) | static_cast<u64>(licenseData[i].data));
             io->Write(licenseData[i].bits);
             io->Write(licenseData[i].flags);
         }
 
         io->Write(headerHash, 0x14);
         io->Write(headerSize);
-        io->Write((u32)contentType);
-        io->Write((u32)metaDataVersion);
-        io->Write((u64)contentSize);
+        io->Write(static_cast<u32>(contentType));
+        io->Write(static_cast<u32>(metaDataVersion));
+        io->Write(static_cast<u64>(contentSize));
         io->Write(mediaID);
         io->Write(version);
         io->Write(baseVersion);
         io->Write(titleID);
-        io->Write((u8)platform);
-        io->Write((u8)executableType);
-        io->Write((u8)discNumber);
-        io->Write((u8)discInSet);
-        io->Write((u32)savegameID);
+        io->Write(static_cast<u8>(platform));
+        io->Write(static_cast<u8>(executableType));
+        io->Write(static_cast<u8>(discNumber));
+        io->Write(static_cast<u8>(discInSet));
+        io->Write(static_cast<u32>(savegameID));
         io->Write(consoleID, 5);
         io->Write(profileID, 8);
 
@@ -506,13 +506,13 @@ void XContentHeader::WriteMetaData()
             io->SetPosition(0x3D9);
             io->SwapEndian();
 
-            io->Write((u32)subCategory);
-            io->Write((u32)colorizable);
+            io->Write(static_cast<u32>(subCategory));
+            io->Write(static_cast<u32>(colorizable));
 
             io->SwapEndian();
 
             io->Write(guid, 0x10);
-            io->Write((u8)skeletonVersion);
+            io->Write(static_cast<u8>(skeletonVersion));
         }
         else if (contentType == Video)
         {
@@ -541,7 +541,7 @@ void XContentHeader::WriteMetaData()
         io->Write(titleName);
 
         io->SetPosition(0x1711);
-        io->Write((u8)transferFlags);
+        io->Write(static_cast<u8>(transferFlags));
 
         io->Write(thumbnailImageSize);
         io->Write(titleThumbnailImageSize);
@@ -558,7 +558,7 @@ void XContentHeader::WriteMetaData()
         // The installer data follows the title thumbnail's fixed 0x4000 bytes,
         // where the reader looks for it.
         io->SetPosition(0x971A);
-        io->Write((u32)installerType);
+        io->Write(static_cast<u32>(installerType));
         switch (installerType)
         {
             default: break;
@@ -586,7 +586,7 @@ void XContentHeader::WriteMetaData()
             case TitleUpdateProgressCache:
             case TitleContentProgressCache:
             {
-                io->Write((u32)resumeState);
+                io->Write(static_cast<u32>(resumeState));
                 io->Write(currentFileIndex);
                 io->Write(currentFileOffset);
                 io->Write(bytesProcessed);
@@ -615,7 +615,7 @@ void XContentHeader::WriteMetaData()
         // *skip missing int*
         io->SetPosition(0x26C);
         io->Write(profileID, 8);
-        io->Write((u8)enabled);
+        io->Write(static_cast<u8>(enabled));
         io->Write(consoleID, 5);
     }
     io->Flush();
@@ -688,7 +688,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     // calculate header size / first hash table address
     u32 calculated = ((headerSize + 0xFFF) & 0xFFFFF000);
     io->SetPosition(0, std::ios_base::end);
-    calculated = (io->GetPosition() < calculated) ? (u32)io->GetPosition() : calculated;
+    calculated = (io->GetPosition() < calculated) ? static_cast<u32>(io->GetPosition()) : calculated;
     u32 realHeaderSize = calculated - headerStart;
 
     // Parse the keyvault into locals. Nothing here may touch the package or
@@ -702,7 +702,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
     kvIo.ReadBytes(kvCertificate.ownerConsoleID, 5);
 
     char tempPartNum[0x15] = {0};
-    kvIo.ReadBytes((u8*)tempPartNum, 0x11);
+    kvIo.ReadBytes(reinterpret_cast<u8*>(tempPartNum), 0x11);
     kvCertificate.ownerConsolePartNumber.assign(tempPartNum, 0x11);
 
     // console type is a big-endian dword at certificate offset 0x18
@@ -716,7 +716,7 @@ void XContentHeader::ResignHeader(BaseIO& kvIo)
 
     kvIo.SetPosition(0x9B8 + adder + 0x1C);
     char tempGenDate[9] = {0};
-    kvIo.ReadBytes((u8*)tempGenDate, 8);
+    kvIo.ReadBytes(reinterpret_cast<u8*>(tempGenDate), 8);
     kvCertificate.dateGeneration = std::string(tempGenDate);
 
     kvCertificate.publicExponent = kvIo.ReadDword();

@@ -1,5 +1,6 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/SvodMultiFileIO.h>
+#include <XboxInternals/Narrow.h>
 #include <XboxInternals/Utils.h>
 
 #include <filesystem>
@@ -54,45 +55,46 @@ void SvodMultiFileIO::loadDirectories(std::string path)
     }
 }
 
-void SvodMultiFileIO::SetPosition(u32 addressInFile, u32 fileIndex)
+void SvodMultiFileIO::SetPosition(u32 address, u32 index)
 {
     // check if we're in the current file
-    if (fileIndex == (u32)-1 || fileIndex == this->fileIndex)
+    if (index == CurrentFile || index == this->fileIndex)
     {
-        if (addressInFile >= CurrentFileLength())
+        if (address >= CurrentFileLength())
             throw XboxInternals::Error("MultiFileIO: Cannot seek beyond the end of the file\n");
 
-        currentIO->SetPosition(addressInFile);
+        currentIO->SetPosition(address);
 
-        this->addressInFile = addressInFile;
+        this->addressInFile = address;
     }
     else
     {
-        if (fileIndex >= files.size())
+        if (index >= files.size())
             throw XboxInternals::Error("MultiFileIO: Specified file index is out of range\n");
 
         // open a new IO on the file
     currentIO->Close();
-    currentIO = std::make_unique<FileIO>(files.at(fileIndex));
+    currentIO = std::make_unique<FileIO>(files.at(index));
 
-        if (addressInFile >= CurrentFileLength())
+        if (address >= CurrentFileLength())
             throw XboxInternals::Error("MultiFileIO: Cannot seek beyond the end of the file\n");
 
-        this->addressInFile = addressInFile;
-        this->fileIndex = fileIndex;
+        this->addressInFile = address;
+        this->fileIndex = index;
     }
 }
 
-void SvodMultiFileIO::GetPosition(u32 *addressInFile, u32 *fileIndex)
+void SvodMultiFileIO::GetPosition(u32 *addressOut, u32 *indexOut)
 {
-    *addressInFile = this->addressInFile;
-    *fileIndex = this->fileIndex;
+    *addressOut = this->addressInFile;
+    *indexOut = this->fileIndex;
 }
 
 u32 SvodMultiFileIO::CurrentFileLength()
 {
     currentIO->SetPosition(0, std::ios_base::end);
-    u32 fileLen = currentIO->GetPosition();
+    // SVOD addresses data files with 32-bit offsets.
+    u32 fileLen = XboxInternals::Narrow<u32>(currentIO->GetPosition(), "SVOD: The data file length");
     currentIO->SetPosition(addressInFile);
 
     return fileLen;
@@ -110,9 +112,9 @@ void SvodMultiFileIO::ReadBytes(u8 *outBuffer, u32 len)
 
         // seek to the next file if there's more to read
         if (len >= bytesLeft && (fileIndex + 1) < FileCount())
-            SetPosition((u32)0, fileIndex + 1);
+            SetPosition(u32{0}, fileIndex + 1);
         else if (len < bytesLeft)
-            SetPosition((u32)(this->addressInFile + len));
+            SetPosition(this->addressInFile + len);       // len < bytesLeft
 
         // update values for next iteration
         len -= amountToRead;
@@ -132,9 +134,9 @@ void SvodMultiFileIO::WriteBytes(u8 *buffer, u32 len)
 
         // seek to the next file if there's more to read
         if (len >= bytesLeft)
-            SetPosition((u32)0, fileIndex + 1);
+            SetPosition(u32{0}, fileIndex + 1);
         else
-            SetPosition((u32)(this->addressInFile + len));
+            SetPosition(this->addressInFile + len);       // len < bytesLeft
 
         // update values for next iteration
         len -= amountToRead;
@@ -149,7 +151,8 @@ void SvodMultiFileIO::Close()
 
 u32 SvodMultiFileIO::FileCount()
 {
-    return files.size();
+    // one file per data file, and the header counts those in a u32
+    return static_cast<u32>(files.size());
 }
 
 void SvodMultiFileIO::SetPosition([[maybe_unused]] u64 position, [[maybe_unused]] std::ios_base::seekdir dir)

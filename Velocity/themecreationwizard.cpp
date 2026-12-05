@@ -1,6 +1,7 @@
 #include "themecreationwizard.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "ui_themecreationwizard.h"
 
 ThemeCreationWizard::ThemeCreationWizard(QStatusBar *statusBar, QWidget *parent) :
@@ -49,7 +50,7 @@ void ThemeCreationWizard::onFinished(int status)
         // create a new file
         theme->metaData->magic = CON;
         theme->metaData->certificate.ownerConsoleType = consoleType;
-        theme->metaData->certificate.consoleTypeFlags = (ConsoleTypeFlags)0;
+        theme->metaData->certificate.consoleTypeFlags = ConsoleTypeFlags{};
 
         theme->metaData->contentType = Theme;
         theme->metaData->metaDataVersion = 2;
@@ -109,7 +110,7 @@ void ThemeCreationWizard::onFinished(int status)
         QString dashStyleFilePath = QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
                 "").replace("}", "").replace("-", "");
         FileIO ioD(dashStyleFilePath.toStdString(), true);
-        ioD.Write((u32)0);
+        ioD.Write(u32{0});
         ioD.Close();
 
         // inject the file
@@ -140,7 +141,8 @@ void ThemeCreationWizard::injectImage(StfsPackage *theme, QImage *image, QString
     buffer.open(QIODevice::WriteOnly);
     image->scaled(1280, 720).save(&buffer, "JPG");
 
-    theme->InjectData((u8*)ba.data(), ba.length(), fileName.toStdString());
+    theme->InjectData(reinterpret_cast<u8*>(ba.data()), XboxInternals::Narrow<u32>(ba.length(), "The image"),
+            fileName.toStdString());
 }
 
 void ThemeCreationWizard::onCurrentIdChanged(int index)
@@ -208,7 +210,8 @@ void ThemeCreationWizard::openWallpaper(QLabel *imageViewer, QImage *saveImage)
 
     imageViewer->setPixmap(thumbnail);
     imageViewer->setScaledContents(true);
-    imagesLoaded |= (1 << (this->currentId() - 4));
+    // the image pages are 4 to 7, one bit each
+    imagesLoaded = static_cast<u8>(imagesLoaded | (1 << (this->currentId() - 4)));
     button(QWizard::NextButton)->setEnabled(true);
 }
 

@@ -163,7 +163,7 @@ void TextDialog::updateTextWithEncoding(int encodingIndex)
         textContent = decoder->decode(rawData_);
         
         // Check for decoding issues
-        int replacementCount = textContent.count(QChar::ReplacementCharacter);
+        const qsizetype replacementCount = textContent.count(QChar::ReplacementCharacter);
         if (replacementCount > 0 && replacementCount > textContent.length() / 10) {
             // More than 10% replacement characters suggests wrong encoding
             QString currentStatus = ui->statusLabel->text();

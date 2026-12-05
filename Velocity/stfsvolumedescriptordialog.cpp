@@ -50,9 +50,7 @@ StfsVolumeDescriptorDialog::StfsVolumeDescriptorDialog(QStatusBar *statusBar,
 
 StfsVolumeDescriptorDialog::~StfsVolumeDescriptorDialog()
 {
-    delete cmbxHashTable;
-    delete cmbxPackageType;
-    delete ui;
+    delete ui;     // the combo boxes are children of this dialog
 }
 
 void StfsVolumeDescriptorDialog::on_pushButton_2_clicked()
@@ -73,20 +71,26 @@ void StfsVolumeDescriptorDialog::packageTypeChanged(int index)
 
 void StfsVolumeDescriptorDialog::on_pushButton_clicked()
 {
-    // verfiy everything
-    if (!QtHelpers::VerifyHexString(ui->tableWidget->item(0, 0)->text()))
+    // verify everything; each value has to fit its field in the descriptor
+    const std::optional<u8> size = QtHelpers::ParseHexAs<u8>(ui->tableWidget->item(0, 0)->text());
+    if (!size)
     {
-        QMessageBox::warning(this, "Invalid Value", "The Struct Size must be all hexadecimal digits.\n");
+        QMessageBox::warning(this, "Invalid Value", "The Struct Size must be a hexadecimal value up to 0xFF.\n");
         return;
     }
-    if (!QtHelpers::VerifyDecimalString(ui->tableWidget->item(3, 0)->text()))
+    const std::optional<u16> fileTableBlockCount =
+            QtHelpers::ParseDecimalAs<u16>(ui->tableWidget->item(3, 0)->text());
+    if (!fileTableBlockCount)
     {
-        QMessageBox::warning(this, "Invalid Value", "The File Table Block Count must be all digits.\n");
+        QMessageBox::warning(this, "Invalid Value", "The File Table Block Count must be a number up to 65535.\n");
         return;
     }
-    if (!QtHelpers::VerifyDecimalString(ui->tableWidget->item(4, 0)->text()))
+    const std::optional<u32> fileTableBlockNum =
+            QtHelpers::ParseDecimalAs<u32>(ui->tableWidget->item(4, 0)->text());
+    if (!fileTableBlockNum || *fileTableBlockNum > 0xFFFFFF)
     {
-        QMessageBox::warning(this, "Invalid Value", "The File Table Block Number must be all digits.\n");
+        QMessageBox::warning(this, "Invalid Value",
+                "The File Table Block Number must be a number up to 16777215.\n");
         return;
     }
     if (ui->tableWidget->item(5, 0)->text().length() != 40 ||
@@ -96,36 +100,41 @@ void StfsVolumeDescriptorDialog::on_pushButton_clicked()
                 "The Top Hash Table Hash must be 40 hexadecimal digits.\n");
         return;
     }
-    if (!QtHelpers::VerifyDecimalString(ui->tableWidget->item(6, 0)->text()))
+    const std::optional<u32> allocatedBlockCount =
+            QtHelpers::ParseDecimalAs<u32>(ui->tableWidget->item(6, 0)->text());
+    if (!allocatedBlockCount)
     {
         QMessageBox::warning(this, "Invalid Value",
-                "The Total Allocated Block Count must be all digits.\n");
+                "The Total Allocated Block Count must be a number up to 4294967295.\n");
         return;
     }
-    if (!QtHelpers::VerifyDecimalString(ui->tableWidget->item(7, 0)->text()))
+    const std::optional<u32> unallocatedBlockCount =
+            QtHelpers::ParseDecimalAs<u32>(ui->tableWidget->item(7, 0)->text());
+    if (!unallocatedBlockCount)
     {
         QMessageBox::warning(this, "Invalid Value",
-                "The Total Unallocated Block Count must be all digits.\n");
+                "The Total Unallocated Block Count must be a number up to 4294967295.\n");
         return;
     }
 
     // update the struct size
-    desc->size = QtHelpers::ParseHexString(ui->tableWidget->item(0, 0)->text());
+    desc->size = *size;
 
-    // update the block seperation
-    desc->blockSeparation = (cmbxHashTable->currentIndex() << 1) | ((~cmbxPackageType->currentIndex()) &
-            1);
+    // update the block separation: bit 1 is the hash table, bit 0 is set for female
+    // packages (index 0); both combo boxes have two entries
+    desc->blockSeparation = static_cast<u8>(((cmbxHashTable->currentIndex() & 1) << 1) |
+            (cmbxPackageType->currentIndex() == 0 ? 1 : 0));
 
     // update the file block stuff
-    desc->fileTableBlockCount = ui->tableWidget->item(3, 0)->text().toULong();
-    desc->fileTableBlockNum = ui->tableWidget->item(4, 0)->text().toULong();
+    desc->fileTableBlockCount = *fileTableBlockCount;
+    desc->fileTableBlockNum = *fileTableBlockNum;
 
     // update the top hash table hash
     QtHelpers::ParseHexStringBuffer(ui->tableWidget->item(5, 0)->text(), desc->topHashTableHash, 20);
 
     // update the block counts
-    desc->allocatedBlockCount = ui->tableWidget->item(6, 0)->text().toULong();
-    desc->unallocatedBlockCount = ui->tableWidget->item(7, 0)->text().toULong();
+    desc->allocatedBlockCount = *allocatedBlockCount;
+    desc->unallocatedBlockCount = *unallocatedBlockCount;
 
     statusBar->showMessage("Volume Descriptor saved successfully", 3000);
 

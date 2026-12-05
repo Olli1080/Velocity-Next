@@ -63,10 +63,10 @@ private:
     TitleIdFinder *titleIDFinder;
     QString currentSearchName;
 
-    QList<TitleData> *currentTitles;
-    QList<QString> *searchedIDs;
-    QList<QString> *addedIDs;
-    QList<u32> *searchedTitleIDs;
+    QList<TitleData> currentTitles;
+    QList<QString> searchedIDs;
+    QList<QString> addedIDs;
+    QList<u32> searchedTitleIDs;
     QStatusBar *statusBar;
     QNetworkAccessManager *gpManager;
     
@@ -77,17 +77,17 @@ private:
     int completedRequests;
     int foundPictures;
     QString currentSearchTitleID;
-    int totalQueuedSearches;
+    qsizetype totalQueuedSearches;
     int completedSearches;
     int requestsSinceLastFind;
     bool searchTerminatedEarly;
 
     void findGamerPictures(QString titleID);
     void switchImage(QListWidgetItem *currentItem, QListWidget *current, QListWidget *toAddTo,
-            QList<QString> *currentStrs, QList<QString> *toAddToStrs);
+            QList<QString> &currentStrs, QList<QString> &toAddToStrs);
     QString getImageName(QString id, bool big);
     void showContextMenu(QPoint p, QListWidget *current, QListWidget *toAddTo,
-            QList<QString> *currentStrs, QList<QString> *toAddToStrs);
+            QList<QString> &currentStrs, QList<QString> &toAddToStrs);
     bool isValidTitleID(const QString &text);
     void processNextSearch();
 };

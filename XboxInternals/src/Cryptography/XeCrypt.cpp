@@ -5,6 +5,8 @@
 #include <botan/pubkey.h>
 #include <botan/rsa.h>
 
+#include <cstring>
+
 void XeCrypt::BnQw_SwapDwQwLeBe(u8 *data, u32 length)
 {
     if (length % 8 != 0)

@@ -1,10 +1,8 @@
 #pragma once
 
-#include <errno.h>
 #include <fstream>
 #include <iostream>
 #include <memory>
-#include <string.h>
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
@@ -12,19 +10,19 @@ class XBOXINTERNALS_EXPORT FileIO : public BaseIO
 {
 public:
     FileIO(std::string path, bool truncate = false);
-    void SetPosition(u64 pos, std::ios_base::seekdir dir = std::ios_base::beg);
-    u64 GetPosition();
-    u64 Length();
+    void SetPosition(u64 pos, std::ios_base::seekdir dir = std::ios_base::beg) override;
+    u64 GetPosition() override;
+    u64 Length() override;
 
-    void ReadBytes(u8 *outBuffer, u32 len);
-    void WriteBytes(u8 *buffer, u32 len);
+    void ReadBytes(u8 *outBuffer, u32 len) override;
+    void WriteBytes(u8 *buffer, u32 len) override;
 
-    void Close();
-    void Flush();
+    void Close() override;
+    void Flush() override;
 
     std::string GetFilePath();
 
-    virtual ~FileIO();
+    ~FileIO() override;
 private:
     EndianType endian;
     u64 length;
@@ -37,6 +35,4 @@ private:
     std::unique_ptr<std::fstream> fstr;
     const std::string filePath;
 };
-
-
 

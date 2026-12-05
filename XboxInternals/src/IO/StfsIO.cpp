@@ -2,7 +2,7 @@
 #include <XboxInternals/IO/StfsIO.h>
 
 #include <algorithm>
-#include <cstdint>
+#include <limits>
 
 #include <XboxInternals/Stfs/StfsPackage.h>
 
@@ -107,7 +107,7 @@ void StfsIO::WriteBytes(u8 *buffer, u32 len)
     const u64 startPosition = GetPosition();
     // A seek before 0 wraps GetPosition(); start + len can then wrap back below
     // Length() and write at a stale offset.
-    if (startPosition > UINT32_MAX || len > UINT32_MAX - startPosition)
+    if (startPosition > std::numeric_limits<u32>::max() || len > std::numeric_limits<u32>::max() - startPosition)
         throw XboxInternals::Error("STFS: File size exceeds the 32-bit on-disk limit.\n");
     const u64 endingPosition = startPosition + len;
 
@@ -225,7 +225,7 @@ void StfsIO::Resize(u64 size)
     if (size == this->entry.fileSize)
         return;
 
-    if (size > UINT32_MAX)
+    if (size > std::numeric_limits<u32>::max())
         throw XboxInternals::Error("STFS: File size exceeds the 32-bit on-disk limit.\n");
 
     if (this->entry.blockChain.size() != (static_cast<u64>(this->entry.fileSize) + 0xFFF) / 0x1000)

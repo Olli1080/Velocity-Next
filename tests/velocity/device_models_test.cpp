@@ -6,10 +6,13 @@
 #include "device/FatxPaths.h"
 #include "device/FolderHistory.h"
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
+#include <XboxInternals/Utils.h>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 
@@ -37,7 +40,7 @@ namespace
         fs::remove(path);
         {
             // the installer fields only fit in the larger header
-            StfsPackage package(path.string(), StfsPackageCreate | (spec.titleUpdate ? StfsPackageFemale : 0));
+            StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate | (spec.titleUpdate ? StfsPackageFemale : 0));
             XContentHeader &header = *package.metaData;
             header.contentType = spec.titleUpdate ? Installer : SavedGame;
             header.titleID = spec.titleId;
@@ -292,4 +295,154 @@ TEST(ContentLabels, NamesGpdsAfterTheirFirstString)
     // an edited GPD is read again
     labels.forget(*file);
     EXPECT_NE(labels.gpd(image.drive(), *file), nullptr);
+}
+
+// Freeing clusters keeps the partition's free list sorted. The binary search
+// injectRange used to do stopped on the last element it looked at and
+// inserted before it, even when that element was smaller.
+TEST(FatxClusters, FreeListStaysSorted)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    image.addFile(root, "low.bin", {1});
+
+    // fill the rest of the partition, so freeing low.bin leaves one free cluster
+    Partition &content = image.content();
+    const size_t freeBytes = content.freeClusters.size() * content.clusterSize;
+    image.addFile(root, "rest.bin", std::vector<u8>(freeBytes, 0x33));
+    ASSERT_TRUE(content.freeClusters.empty());
+
+    image.drive().RemoveFile(Child(image, root, "low.bin"));
+    image.drive().RemoveFile(Child(image, root, "rest.bin"));
+
+    EXPECT_TRUE(std::is_sorted(content.freeClusters.begin(), content.freeClusters.end()));
+    EXPECT_EQ(std::adjacent_find(content.freeClusters.begin(), content.freeClusters.end()),
+              content.freeClusters.end());
+}
+
+// An entry stores its name length in one byte. A 258-character name used to
+// be narrowed to 2 before the length check, so it passed the check and the
+// entry's length byte was overwritten before anything noticed the name.
+TEST(FatxClusters, RejectsNamesLongerThanTheEntry)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    image.addFile(root, "short.bin", {1});
+    FatxFileEntry *entry = Child(image, root, "short.bin");
+
+    entry->name = std::string(258, 'a');
+    FatxIO io = image.drive().GetFatxIO(entry);
+    EXPECT_THROW(io.WriteEntryToDisk(), XboxInternals::Error);
+
+    // nothing of the rejected entry reached the disk
+    image.reopen();
+    EXPECT_EQ(image.read("Drive:\\Content\\short.bin"), std::vector<u8>({1}));
+}
+
+// Growing a file allocates the clusters its new size needs. AllocateMemory
+// added the unused tail of the last cluster to the request instead of taking
+// it off, so growth that fit the tail took one cluster too many, and growth
+// past a tail longer than the growth itself took none.
+TEST(FatxClusters, GrowingAFileAllocatesWhatTheNewSizeNeeds)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    const u32 clusterSize = image.content().clusterSize;
+    std::vector<u8> expected(clusterSize / 4, 0x11);
+    image.addFile(root, "grow.bin", expected);
+    FatxFileEntry *entry = Child(image, root, "grow.bin");
+    FatxIO io = image.drive().GetFatxIO(entry);
+    ASSERT_EQ(entry->clusterChain.size(), 1u);
+
+    // fits the rest of the first cluster
+    std::vector<u8> tail(clusterSize / 2, 0x22);
+    io.SetPosition(entry->fileSize);
+    io.WriteBytes(tail.data(), static_cast<u32>(tail.size()));
+    expected.insert(expected.end(), tail.begin(), tail.end());
+    EXPECT_EQ(entry->clusterChain.size(), 1u);
+
+    // ends half way into the second cluster
+    std::vector<u8> next(clusterSize / 2, 0x33);
+    io.SetPosition(entry->fileSize);
+    io.WriteBytes(next.data(), static_cast<u32>(next.size()));
+    expected.insert(expected.end(), next.begin(), next.end());
+    EXPECT_EQ(entry->clusterChain.size(), 2u);
+
+    image.reopen();
+    EXPECT_EQ(image.read("Drive:\\Content\\grow.bin"), expected);
+}
+
+// A file cannot grow past the 32-bit size its entry stores; the size used to
+// wrap around instead.
+TEST(FatxClusters, RejectsGrowingPast4GiB)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    image.addFile(root, "big.bin", {1});
+    FatxFileEntry *entry = Child(image, root, "big.bin");
+    FatxIO io = image.drive().GetFatxIO(entry);
+
+    EXPECT_THROW(io.AllocateMemory(0xFFFFFFFFull), XboxInternals::Error);
+    EXPECT_EQ(entry->fileSize, 1u);
+    EXPECT_EQ(entry->clusterChain.size(), 1u);
+}
+
+namespace
+{
+    fs::path WriteLocalFile(const FatxImage &image, const std::string &name, const std::vector<u8> &data)
+    {
+        const fs::path path = image.directory() / name;
+        std::ofstream out(path, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
+        return path;
+    }
+}
+
+// Replacing a file with an empty one empties it. ReplaceFile returned early
+// for an empty source and left the old content and clusters in place.
+TEST(FatxClusters, ReplacingWithAnEmptyFileEmptiesIt)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    Partition &content = image.content();
+    const size_t freeBefore = content.freeClusters.size();
+    image.addFile(root, "old.bin", std::vector<u8>(content.clusterSize * 2, 0x44));
+    ASSERT_EQ(content.freeClusters.size(), freeBefore - 2);
+
+    FatxFileEntry *entry = Child(image, root, "old.bin");
+    FatxIO io = image.drive().GetFatxIO(entry);
+    io.ReplaceFile(Utils::PathToUtf8(WriteLocalFile(image, "empty.bin", {})), nullptr, nullptr);
+
+    EXPECT_EQ(entry->fileSize, 0u);
+    EXPECT_EQ(entry->startingCluster, 0u);
+    EXPECT_EQ(content.freeClusters.size(), freeBefore);
+    EXPECT_TRUE(std::is_sorted(content.freeClusters.begin(), content.freeClusters.end()));
+
+    image.reopen();
+    EXPECT_TRUE(image.read("Drive:\\Content\\old.bin").empty());
+}
+
+// The clusters a smaller replacement no longer needs go back into the
+// partition's free list. They were only marked free on disk, so the space
+// stayed lost until the drive was opened again.
+TEST(FatxClusters, ShrinkingAFileReturnsItsClusters)
+{
+    FatxImage image;
+    FatxFileEntry &root = image.contentRoot();
+    Partition &content = image.content();
+    const size_t freeBefore = content.freeClusters.size();
+    image.addFile(root, "big.bin", std::vector<u8>(content.clusterSize * 3, 0x55));
+
+    FatxFileEntry *entry = Child(image, root, "big.bin");
+    FatxIO io = image.drive().GetFatxIO(entry);
+    io.ReplaceFile(Utils::PathToUtf8(WriteLocalFile(image, "small.bin", {7})), nullptr, nullptr);
+
+    EXPECT_EQ(entry->clusterChain.size(), 1u);
+    EXPECT_EQ(content.freeClusters.size(), freeBefore - 1);
+    EXPECT_TRUE(std::is_sorted(content.freeClusters.begin(), content.freeClusters.end()));
+    EXPECT_EQ(std::adjacent_find(content.freeClusters.begin(), content.freeClusters.end()),
+              content.freeClusters.end());
+
+    image.reopen();
+    EXPECT_EQ(image.read("Drive:\\Content\\big.bin"), std::vector<u8>({7}));
 }

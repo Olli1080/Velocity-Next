@@ -73,7 +73,8 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
         {
             // open the award gpd, get the amount of awards
         AvatarAwardGpd agpd(awardPath.toStdString());
-            awards = agpd.avatarAwards.size();
+            // one per XDBF entry, and the XDBF header counts entries in a u32
+            awards = static_cast<u32>(agpd.avatarAwards.size());
 
             for (u32 x = 0; x < agpd.avatarAwards.size(); x++)
             {
@@ -102,14 +103,14 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
 
 
         // remove all setting entries
-        int iterateCount = gpd->settings.size();
-        for (int x = 0; x < iterateCount; x++)
+        size_t iterateCount = gpd->settings.size();
+        for (size_t x = 0; x < iterateCount; x++)
             gpd->DeleteSettingEntry(gpd->settings.at(0));
 
         // remove all images
         iterateCount = gpd->images.size();
-        char hitTitleImage = 0;
-        for (int x = 0; x < iterateCount; x++)
+        size_t hitTitleImage = 0;
+        for (size_t x = 0; x < iterateCount; x++)
         {
             if (gpd->images.at(hitTitleImage).entry.id != TitleInformation)
                 gpd->DeleteImageEntry(gpd->images.at(hitTitleImage));
@@ -135,7 +136,8 @@ void GpdUploader::uploadGpd(QString gamePath, QString awardPath, QString titleID
 
         // get the arguments before deleting the gpd
     QString titleName = QString::fromStdWString(gpd->gameName.ws);
-    u32 achievementCount = gpd->achievements.size();
+    // one per XDBF entry, and the XDBF header counts entries in a u32
+    u32 achievementCount = static_cast<u32>(gpd->achievements.size());
     gpd.reset();
 
         // send the Gpd(s) to the server

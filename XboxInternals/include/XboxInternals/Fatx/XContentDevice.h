@@ -4,7 +4,6 @@
 #include <iostream>
 #include <memory>
 #include <vector>
-#include <ctype.h>
 #include <iomanip>
 
 #include <XboxInternals/Stfs/StfsPackage.h>
@@ -34,17 +33,17 @@ public:
     std::unique_ptr<std::vector<XContentDeviceSharedItem>> updates;
     std::unique_ptr<std::vector<XContentDeviceSharedItem>> systemItems;
 
-    bool LoadDevice(void(*progress)(void*, bool) = NULL, void *arg = NULL);
+    bool LoadDevice(void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
     FatxDriveType GetDeviceType();
-    u64 GetFreeMemory(void(*progress)(void*, bool) = NULL, void *arg = NULL, bool finish = true);
+    u64 GetFreeMemory(void(*progress)(void*, bool) = nullptr, void *arg = nullptr, bool finish = true);
     u64 GetTotalMemory();
     std::wstring GetName();
     void SetName(std::wstring name);
     FatxDrive *GetFatxDrive();
 
-    void CopyFileToLocalDisk(std::string outPath, std::string inPath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
-    void CopyFileToDevice(std::string outPath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
-    void CopyFileToRawDevice(std::string outPath, std::string name, std::string inPath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
+    void CopyFileToLocalDisk(std::string outPath, std::string inPath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
+    void CopyFileToDevice(std::string outPath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
+    void CopyFileToRawDevice(std::string outPath, std::string name, std::string inPath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
     void DeleteFile(IXContentHeader *package, std::string pathOnDevice);
 
 private:
@@ -53,7 +52,7 @@ private:
 
     bool ValidOfflineXuid(std::string xuid);
     bool ValidTitleID(std::string id);
-    void GetAllContentItems(FatxFileEntry &titleFolder, std::vector<XContentDeviceItem> &itemsFound, void(*progress)(void*, bool) = NULL, void *arg = NULL);
+    void GetAllContentItems(FatxFileEntry &titleFolder, std::vector<XContentDeviceItem> &itemsFound, void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
     void CleanupSharedFiles(std::vector<XContentDeviceSharedItem> *category);
 };
 

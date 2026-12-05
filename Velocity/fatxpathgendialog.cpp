@@ -1,8 +1,8 @@
 #include "fatxpathgendialog.h"
 #include "ui_fatxpathgendialog.h"
 
-FATXPathGenDialog::FATXPathGenDialog(StfsPackage *package, QWidget *parent) :
-    QDialog(parent), ui(new Ui::FATXPathGenDialog), package(package)
+FATXPathGenDialog::FATXPathGenDialog(std::unique_ptr<StfsPackage> openedPackage, QWidget *parent) :
+    QDialog(parent), ui(new Ui::FATXPathGenDialog), package(std::move(openedPackage))
 {
     ui->setupUi(this);
 
@@ -16,7 +16,6 @@ FATXPathGenDialog::FATXPathGenDialog(StfsPackage *package, QWidget *parent) :
 FATXPathGenDialog::~FATXPathGenDialog()
 {
     package->Close();
-    delete package;
     delete ui;
 }
 

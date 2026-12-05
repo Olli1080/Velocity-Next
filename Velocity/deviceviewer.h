@@ -155,7 +155,7 @@ private:
     void ApplyTitleIcon(const QString &titleId, const QPixmap &icon);
     bool eventFilter(QObject *watched, QEvent *event) override;
     void LoadFolderTree(QTreeWidgetItem *item);
-    void GetSubFilesLocal(QString parent, QList<void *> &files);
+    void GetSubFilesLocal(QString parent, QStringList &files);
     FatxFileEntry* GetFatxFileEntry(QTreeWidgetItem *item);
     std::vector<FatxFileEntry *> SelectedEntries();
     // Opens a row with the viewer for its detected type. Returns false for
@@ -165,7 +165,7 @@ private:
     // attempted (even if it failed), so callers do not fall through.
     bool OpenEntryAs(QTreeWidgetItem *item, const QString &type);
     static bool IsOpenableType(const QString &type);
-    void InjectFiles(QList<void *> files, QString rootPath);
+    void InjectFiles(const QStringList &files, const QString &rootPath);
     void SetWidgetsEnabled(bool enabled);
 };
 

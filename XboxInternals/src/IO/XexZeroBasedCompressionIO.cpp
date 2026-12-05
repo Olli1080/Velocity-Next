@@ -23,13 +23,14 @@ void XexZeroBasedCompressionIO::ReadBytes(u8 *outBuffer, u32 readLength)
         bool foundBlock = false;
         XexCompressionBlock curBlock{};
         u32 offset = 0;
-        u32 byteCounter = 0;
+        // 64-bit, so block sizes read from the file cannot wrap the sums
+        u64 byteCounter = 0;
 
         // find the location in the zero compression table
         for (size_t i = 0; i < xex->compressionBlocks.size(); i++)
         {
             curBlock = xex->compressionBlocks.at(i);
-            u32 curBlockTotalSize = curBlock.size + curBlock.nullSize;
+            const u64 curBlockTotalSize = static_cast<u64>(curBlock.size) + curBlock.nullSize;
 
             // check to see if the position is in this compression block
             if ((position - byteCounter) < curBlockTotalSize)
@@ -48,7 +49,8 @@ void XexZeroBasedCompressionIO::ReadBytes(u8 *outBuffer, u32 readLength)
                     isData = false;
                 }
 
-                offset = position - byteCounter;
+                // below curBlock.size or curBlock.nullSize, both u32
+                offset = static_cast<u32>(position - byteCounter);
                 foundBlock = true;
                 break;
             }

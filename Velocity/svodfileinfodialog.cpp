@@ -96,15 +96,15 @@ void SvodFileInfoDialog::on_pushButton_2_clicked()
 void SvodFileInfoDialog::on_pushButton_3_clicked()
 {
     entry->name = ui->txtName->text().toStdString();
-    entry->attributes = 0;
-
-    entry->attributes |= static_cast<u8>(ui->chReadOnly->isChecked());
-    entry->attributes |= static_cast<u8>(ui->chHidden->isChecked()) << 1;
-    entry->attributes |= static_cast<u8>(ui->chSystem->isChecked()) << 2;
-    entry->attributes |= static_cast<u8>(ui->chDirectory->isChecked()) << 4;
-    entry->attributes |= static_cast<u8>(ui->chArchive->isChecked()) << 5;
-    entry->attributes |= static_cast<u8>(ui->chDevice->isChecked()) << 6;
-    entry->attributes |= static_cast<u8>(ui->chNormal->isChecked()) << 7;
+    // bit 3 has no check box and is cleared, as before
+    entry->attributes = static_cast<u8>(
+            (ui->chReadOnly->isChecked() ? 0x01 : 0) |
+            (ui->chHidden->isChecked() ? 0x02 : 0) |
+            (ui->chSystem->isChecked() ? 0x04 : 0) |
+            (ui->chDirectory->isChecked() ? 0x10 : 0) |
+            (ui->chArchive->isChecked() ? 0x20 : 0) |
+            (ui->chDevice->isChecked() ? 0x40 : 0) |
+            (ui->chNormal->isChecked() ? 0x80 : 0));
 
     try
     {

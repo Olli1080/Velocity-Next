@@ -4,14 +4,12 @@
 #ifndef DEVICEIO_H
 #define DEVICEIO_H
 
-#define FAT_SECTOR_SIZE 0x200
-
 #include <memory>
 #include <vector>
 
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/IO/DeviceError.h>
-#include "../Fatx/FatxHelpers.h"
+#include <XboxInternals/Fatx/FatxHelpers.h>
 #include <XboxInternals/Export.h>
 
 class XBOXINTERNALS_EXPORT DeviceIO : public BaseIO
@@ -20,21 +18,21 @@ public:
     // Platform-agnostic constructors
     DeviceIO(std::string devicePath, DeviceErrorCode *error = nullptr);
     DeviceIO(std::wstring devicePath, DeviceErrorCode *error = nullptr);
-    virtual ~DeviceIO();
+    ~DeviceIO() override;
 
-    void ReadBytes(u8 *outBuffer, u32 len);
+    void ReadBytes(u8 *outBuffer, u32 len) override;
 
-    void WriteBytes(u8 *buffer, u32 len);
+    void WriteBytes(u8 *buffer, u32 len) override;
 
-    void SetPosition(u64 address, std::ios_base::seekdir dir = std::ios_base::beg);
+    void SetPosition(u64 address, std::ios_base::seekdir dir = std::ios_base::beg) override;
 
-    u64 GetPosition();
+    u64 GetPosition() override;
 
-    u64 Length();
+    u64 Length() override;
 
-    void Close();
+    void Close() override;
 
-    void Flush();
+    void Flush() override;
 
     bool IsReadOnly() const { return readOnly; }
 

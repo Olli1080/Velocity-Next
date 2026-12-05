@@ -32,7 +32,7 @@ void AvatarAwardGpd::init()
 
 AssetGender AvatarAwardGpd::GetAssetGender(AvatarAwardData *award)
 {
-    return (AssetGender)((award->awardFlags & 0x0000000300000000) >> 32);
+    return static_cast<AssetGender>((award->awardFlags & 0x0000000300000000) >> 32);
 }
 
 AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
@@ -71,8 +71,7 @@ AvatarAwardData AvatarAwardGpd::readAvatarAwardEntry(XdbfEntry entry)
     award.lockedDescription = io->ReadWString();
 
     // calculate the initial size of the entry
-    award.initialSize = 0x2C + ((award.name.size() + award.unlockedDescription.size() +
-            award.lockedDescription.size() + 3) * 2);
+    award.initialSize = XdbfHelpers::EntryLength(0x2C, {award.name, award.unlockedDescription, award.lockedDescription});
 
     return award;
 }
@@ -122,8 +121,7 @@ std::string AvatarAwardGpd::GetLargeAwardImageURL(AvatarAwardData *award)
 
 void AvatarAwardGpd::WriteAvatarAward(AvatarAwardData *award)
 {
-    u32 calculatedLength = 0x2C + ((award->name.size() + award->unlockedDescription.size() +
-            award->lockedDescription.size() + 3) * 2);
+    u32 calculatedLength = XdbfHelpers::EntryLength(0x2C, {award->name, award->unlockedDescription, award->lockedDescription});
 
     if (calculatedLength != award->initialSize)
     {
@@ -157,8 +155,8 @@ void AvatarAwardGpd::WriteAvatarAward(AvatarAwardData *award)
     }
 
     // Write the rest of the entry
-    io->Write((u32)award->subcategory);
-    io->Write((u32)award->colorizable);
+    io->Write(static_cast<u32>(award->subcategory));
+    io->Write(static_cast<u32>(award->colorizable));
     io->Write(award->name);
     io->Write(award->unlockedDescription);
     io->Write(award->lockedDescription);
@@ -170,11 +168,10 @@ void AvatarAwardGpd::WriteAvatarAward(AvatarAwardData *award)
 
 void AvatarAwardGpd::CreateAvatarAward(AvatarAwardData *award)
 {
-    award->initialSize = 0x2C + ((award->name.size() + award->unlockedDescription.size() +
-            award->lockedDescription.size() + 3) * 2);
+    award->initialSize = XdbfHelpers::EntryLength(0x2C, {award->name, award->unlockedDescription, award->lockedDescription});
 
     // create a new xdbf entry for the award
-    u64 entryID = ((u64)award->titleID << 32) | ((u32)getNextAwardIndex() << 16) |
+    u64 entryID = (static_cast<u64>(award->titleID) << 32) | (static_cast<u32>(getNextAwardIndex()) << 16) |
             GetAssetGender(award);
     award->entry = xdbf->CreateEntry(AvatarAward, entryID, award->initialSize);
 

@@ -1,11 +1,13 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/AvatarAsset/AvatarAsset.h>
+#include <XboxInternals/Narrow.h>
 
 #include <cmath>
+#include <limits>
 
 AvatarAsset::AvatarAsset(std::string assetPath)
 {
-    metadata.gender = (AssetGender)0;
+    metadata.gender = GenderUnknown;
     customColors.count = 0;
     animation.frameCount = 0;
 
@@ -17,7 +19,7 @@ AvatarAsset::AvatarAsset(std::string assetPath)
 
 AvatarAsset::AvatarAsset(FileIO *io) : io(io)
 {
-    metadata.gender = (AssetGender)0;
+    metadata.gender = GenderUnknown;
     customColors.count = 0;
 
     readHeader();
@@ -35,9 +37,9 @@ void AvatarAsset::readHeader()
         throw XboxInternals::Error("STRB: Invalid magic.\n");
 
     // read in the rest of the header
-    header.blockAlignmentStored = (bool)io->ReadByte();
-    header.littleEndian = (bool)io->ReadByte();
-    io->SetEndian((EndianType)header.littleEndian);
+    header.blockAlignmentStored = io->ReadByte() != 0;
+    header.littleEndian = io->ReadByte() != 0;
+    io->SetEndian(static_cast<EndianType>(header.littleEndian));
 
     io->ReadBytes(header.guid, 16);
 
@@ -57,25 +59,34 @@ void AvatarAsset::readBlocks()
 {
     u32 prevAddress = header.blockStartAddress, prevDataLen = 0;
     io->SetPosition(0, std::ios_base::end);
-    u32 fileSize = io->GetPosition();
+    // block addresses in the asset are 32-bit
+    u32 fileSize = XboxInternals::Narrow<u32>(io->GetPosition(), "Avatar asset: The file length");
 
     for (;;)
     {
-        // seek to the position of the next block
-        u32 curBlockAddress = prevAddress + roundUpToBlockAlignment(prevDataLen);
-        io->SetPosition(curBlockAddress);
-
-        // if the io is at the end of the file, then break out
-        if ((curBlockAddress + header.blockHeaderSize) > fileSize)
+        // if the next block header would end past the file, then break out; in
+        // 64 bits, so that a huge block length cannot wrap back into the file
+        const u64 nextBlockAddress = u64{prevAddress} + roundUpToBlockAlignment(prevDataLen);
+        if (nextBlockAddress + static_cast<u64>(header.blockHeaderSize) > fileSize)
             break;
+
+        // seek to the position of the next block
+        const u32 curBlockAddress = static_cast<u32>(nextBlockAddress);     // <= fileSize
+        io->SetPosition(curBlockAddress);
 
         // create a new block
         STRBBlock block;
 
-        // read the block header
+        // read the block header; both lengths have to fit the int fields
         block.id = io->ReadEnum<STRRBBlockId>(static_cast<int>(header.blockIDSize));
-        block.dataLength = prevDataLen = (int)io->ReadMultiByte(header.blockSpanSize);
-        block.fieldSize = (int)io->ReadMultiByte(header.blockSpanSize);
+        const u64 dataLength = io->ReadMultiByte(header.blockSpanSize);
+        const u64 fieldSize = io->ReadMultiByte(header.blockSpanSize);
+        constexpr u64 maxLength = static_cast<u64>(std::numeric_limits<int>::max());
+        if (dataLength > maxLength || fieldSize > maxLength)
+            throw XboxInternals::Error("STRB: Invalid block header value(s).\n");
+        block.dataLength = static_cast<int>(dataLength);
+        block.fieldSize = static_cast<int>(fieldSize);
+        prevDataLen = static_cast<u32>(dataLength);
 
         if (block.id == STRBAssetMetadata)
             parseMetadataLegacyV1(curBlockAddress + header.blockHeaderSize);
@@ -87,7 +98,7 @@ void AvatarAsset::readBlocks()
             readAnimationInfo(curBlockAddress + header.blockHeaderSize);
 
         // check the values read in
-        if (block.dataLength < 0 || block.fieldSize == 0 || (block.dataLength % block.fieldSize) != 0)
+        if (block.fieldSize == 0 || (block.dataLength % block.fieldSize) != 0)
             throw XboxInternals::Error("STRB: Invalid block header value(s).\n");
 
         prevAddress = curBlockAddress + header.blockHeaderSize;
@@ -219,7 +230,7 @@ void AvatarAsset::readAnimationInfo(u32 pos)
             std::round(animation.framesPerSecond * 100.0f) / 100.0f;
 
     // calculate the duration of the animation
-    animation.duration = (float)animation.frameCount / animation.framesPerSecond;
+    animation.duration = static_cast<float>(animation.frameCount) / animation.framesPerSecond;
 
     io->SetEndian(byteOrder);
 }

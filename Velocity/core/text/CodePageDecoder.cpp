@@ -25,7 +25,7 @@ public:
             return;
         }
 
-        const auto byte = [&data](int index) { return static_cast<quint8>(data[index]); };
+        const auto byte = [&data](qsizetype index) { return static_cast<quint8>(data[index]); };
         leadMin_ = byte(4);
         leadMax_ = byte(5);
         trailMin_ = byte(6);

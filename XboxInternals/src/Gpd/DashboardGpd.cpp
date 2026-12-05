@@ -39,7 +39,7 @@ void DashboardGpd::init()
                                                                         avatarInformation.entry.type =
                                                                                 avatarImage.entry.type =
                                                                                         yearsOnLive.entry.type =
-                                                                                                gamerBio.entry.type = (EntryType)0;
+                                                                                                gamerBio.entry.type = Undefined;
 
     // read in all the title entries
     for (u32 i = 0; i < xdbf->titlesPlayed.entries.size(); i++)
@@ -155,7 +155,7 @@ std::string DashboardGpd::GetLargeBoxArtURL(TitleEntry *entry)
 
 void DashboardGpd::WriteTitleEntry(TitleEntry *entry)
 {
-    u32 calculatedLength = 0x28 + ((entry->gameName.size() + 1) * 2);
+    u32 calculatedLength = XdbfHelpers::EntryLength(0x28, {entry->gameName});
 
     if (calculatedLength != entry->initialLength)
     {
@@ -228,10 +228,10 @@ void DashboardGpd::DeleteTitleEntry(TitleEntry *entry)
 
 void DashboardGpd::CreateTitleEntry(TitleEntry *entry)
 {
-    entry->initialLength = 0x28 + ((entry->gameName.size() + 1) * 2);
+    entry->initialLength = XdbfHelpers::EntryLength(0x28, {entry->gameName});
 
     // create a new xdbf entry
-    entry->entry = xdbf->CreateEntry(Title, entry->titleID, 0x28 + ((entry->gameName.size() + 1) * 2));
+    entry->entry = xdbf->CreateEntry(Title, entry->titleID, XdbfHelpers::EntryLength(0x28, {entry->gameName}));
 
     // add the title entry to the vector
     gamesPlayed.push_back(*entry);

@@ -2,6 +2,7 @@
 #include "stfs_fixture.h"
 
 #include "package/PackagePresenter.h"
+#include <XboxInternals/Utils.h>
 
 #include <gtest/gtest.h>
 
@@ -186,7 +187,7 @@ TEST(PackagePresenter, ConPackagesNeedAKeyVault)
     // not a keyvault
     const auto keyVault = f.test.directory() / "kv.bin";
     std::ofstream(keyVault, std::ios::binary) << "not a keyvault";
-    f.view.keyVault = QString::fromStdString(keyVault.string());
+    f.view.keyVault = QString::fromStdString(Utils::PathToUtf8(keyVault));
     EXPECT_FALSE(f.presenter.rehash("E000000000000000", QString(38, '0') + "CC"));
     ASSERT_EQ(f.prompt.errors.size(), 1);
     EXPECT_TRUE(f.prompt.errors[0].startsWith("Resign Failed: The package could not be resigned."));

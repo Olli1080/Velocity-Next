@@ -178,7 +178,7 @@ QString XeniaSaveExportWizard::contentTypeLabel(const QString &contentTypeHex) c
         try
         {
             return tr("%1 (%2)").arg(contentTypeHex.toUpper(),
-                    QString::fromStdString(ContentTypeToString((ContentType)value)));
+                    QString::fromStdString(ContentTypeToString(static_cast<ContentType>(value))));
         }
         catch (...)
         {
@@ -263,7 +263,7 @@ void XeniaSaveExportWizard::scanSourceFolder(const QString &root)
                 entry.bodyPath = bodyPath;
                 entry.size = QFileInfo(headerPath).size() + QFileInfo(bodyPath).size();
                 discoveredSaves.append(entry);
-                int entryIndex = discoveredSaves.size() - 1;
+                const qsizetype entryIndex = discoveredSaves.size() - 1;
 
                 QTreeWidgetItem *titleNode = titleNodesByTitleId.value(titleId, nullptr);
                 if (!titleNode)

@@ -3,6 +3,8 @@
 
 #include <botan/hash.h>
 
+#include <cstring>
+
 Ytgr::Ytgr(std::string filePath) : ownedIo(std::make_unique<FileIO>(filePath)),
     io(ownedIo.get())
 {
@@ -28,10 +30,10 @@ void Ytgr::Parse()
     // read the version
     io->SetEndian(LittleEndian);
     u32 tempV = io->ReadDword();
-    XSignerMinimumVersion.major = tempV >> 28;
-    XSignerMinimumVersion.minor = (tempV >> 24) & 0xF;
-    XSignerMinimumVersion.build = (tempV >> 8) & 0xFFFF;
-    XSignerMinimumVersion.revision = tempV & 0xFF;
+    XSignerMinimumVersion.major = static_cast<u16>(tempV >> 28);     // top 4 bits
+    XSignerMinimumVersion.minor = static_cast<u16>((tempV >> 24) & 0xF);
+    XSignerMinimumVersion.build = static_cast<u16>((tempV >> 8) & 0xFFFF);
+    XSignerMinimumVersion.revision = static_cast<u16>(tempV & 0xFF);
 
     structSize = io->ReadDword();
     if (structSize != 0x130)

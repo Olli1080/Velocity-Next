@@ -26,9 +26,9 @@ EncodingDetector::Encoding EncodingDetector::detect(const QByteArray& data) {
     }
     
     // Scan for high bytes (non-ASCII)
-    const int scanSize = std::min<int>(data.size(), kMaxScanBytes);
+    const qsizetype scanSize = std::min<qsizetype>(data.size(), kMaxScanBytes);
     bool hasHighBytes = false;
-    for (int i = 0; i < scanSize; ++i) {
+    for (qsizetype i = 0; i < scanSize; ++i) {
         if (static_cast<quint8>(data[i]) >= 0x80) {
             hasHighBytes = true;
             break;

@@ -2,6 +2,7 @@
 
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FileIO.h>
+#include <XboxInternals/Utils.h>
 
 #include <fstream>
 #include <random>
@@ -42,7 +43,7 @@ namespace
         throw std::runtime_error("could not create a temporary directory");
     }
 
-    // XboxInternals throws strings, which GoogleTest cannot print.
+    // Marks errors from the drive with "FATX: " in a failing test's output.
     template <typename F>
     auto Rethrow(F &&f) -> decltype(f())
     {
@@ -106,7 +107,7 @@ FatxImage::FatxImage(u64 contentSize) :
     std::ofstream out(imagePath, std::ios::binary | std::ios::trunc);
     out.write(reinterpret_cast<const char *>(image.data()), static_cast<std::streamsize>(image.size()));
     if (!out)
-        throw std::runtime_error("could not write " + imagePath.string());
+        throw std::runtime_error("could not write " + Utils::PathToUtf8(imagePath));
 }
 
 FatxImage::~FatxImage()
@@ -121,7 +122,7 @@ FatxDrive &FatxImage::drive()
     if (!open)
     {
         open = Rethrow([&] {
-            return std::make_unique<FatxDrive>(std::make_unique<FileIO>(imagePath.string()), FatxHarddrive);
+            return std::make_unique<FatxDrive>(std::make_unique<FileIO>(Utils::PathToUtf8(imagePath)), FatxHarddrive);
         });
         // fills the free cluster list that allocation draws from
         for (Partition *partition : open->GetPartitions())
@@ -155,7 +156,7 @@ void FatxImage::addFile(FatxFileEntry &parent, const std::string &name, const st
         std::ofstream out(source, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char *>(data.data()), static_cast<std::streamsize>(data.size()));
     }
-    Rethrow([&] { drive().InjectFile(&parent, name, source.string()); return 0; });
+    Rethrow([&] { drive().InjectFile(&parent, name, Utils::PathToUtf8(source)); return 0; });
     fs::remove(source);
 }
 

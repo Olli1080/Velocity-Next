@@ -17,22 +17,53 @@
 #include <XboxInternals/Fatx/FatxConstants.h>
 #include <XboxInternals/Fatx/FatxDrive.h>
 
-enum Operation
-{
-    OpExtract,
-    OpReplace,
-    OpInject,
-    OpBackup,
-    OpRestore
-};
+#include <variant>
+#include <vector>
 
 struct StfsExtractEntry
 {
-    // Owned copy: the extraction dialog runs on a worker thread and outlives
-    // the caller's temporary file-entry list.
     StfsFileEntry entry;
+    // the folder below the output directory, with a trailing separator
     QString path;
 };
+
+// What a MultiProgressDialog works on. A job holds its own copies of the
+// entries, because extraction runs on a worker thread and may outlive the
+// caller's lists; the package, SVOD or drive has to outlive the dialog (see
+// cancelProgressDialogs).
+struct StfsExtractJob
+{
+    StfsPackage *package;
+    std::vector<StfsExtractEntry> files;
+};
+
+struct SvodExtractJob
+{
+    SVOD *svod;
+    std::vector<GdfxFileEntry> files;
+};
+
+struct FatxExtractJob
+{
+    FatxDrive *drive;
+    std::vector<FatxFileEntry> files;
+    // File i goes to relativePaths[i] below the output directory when that is
+    // given, otherwise to its FATX path below rootPath.
+    QString rootPath;
+    QStringList relativePaths;
+};
+
+struct FatxInjectJob
+{
+    FatxDrive *drive;
+    QStringList localFiles;
+    FatxFileEntry *parentEntry;
+    // A local file below rootPath keeps its folders below parentEntry; with an
+    // empty rootPath every file goes straight into parentEntry.
+    QString rootPath;
+};
+
+using ProgressJob = std::variant<StfsExtractJob, SvodExtractJob, FatxExtractJob, FatxInjectJob>;
 
 namespace Ui
 {
@@ -61,17 +92,17 @@ public:
     void run() override;
 
 signals:
-    void progressUpdate(int fileIndex, u32 curProgress, u32 total);
-    void fileComplete(int fileIndex);
+    void progressUpdate(qsizetype fileIndex, u32 curProgress, u32 total);
+    void fileComplete(qsizetype fileIndex);
     void extractionComplete(bool success, QString errorMessage);
     void windowTitleUpdate(QString title);
     void groupBoxTitleUpdate(QString title);
 
 private:
     // Each returns the message to show the user, or an empty string on success.
-    QString extractStfsFile(StfsExtractEntry &entry);
-    QString extractSvodFile(GdfxFileEntry &entry);
-    QString copyFatxFile(int index);
+    QString extractStfsFile(StfsExtractJob &job, StfsExtractEntry &entry);
+    QString extractSvodFile(SvodExtractJob &job, GdfxFileEntry &entry);
+    QString copyFatxFile(FatxExtractJob &job, qsizetype index);
 
     MultiProgressDialog *dialog_;
 };
@@ -81,9 +112,8 @@ class MultiProgressDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit MultiProgressDialog(Operation op, FileSystem fileSystem, void *device, QString outDir,
-            QList<void*> internalFiles, QWidget *parent = 0, QString rootPath = "",
-            FatxFileEntry *parentEntry = nullptr, QStringList relativePaths = QStringList());
+    // outDir is where extracted files go; an inject job ignores it.
+    MultiProgressDialog(ProgressJob job, QString outDir, QWidget *parent = nullptr);
     ~MultiProgressDialog();
 
     void start();
@@ -96,37 +126,33 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 private slots:
-    void onProgressUpdate(int fileIndex, u32 curProgress, u32 total);
-    void onFileComplete(int fileIndex);
+    void onProgressUpdate(qsizetype fileIndex, u32 curProgress, u32 total);
+    void onFileComplete(qsizetype fileIndex);
     void onExtractionComplete(bool success, QString errorMessage);
     void onWindowTitleUpdate(QString title);
     void onGroupBoxTitleUpdate(QString title);
 
 private:
     Ui::MultiProgressDialog *ui;
-    FileSystem system;
-    void *device;
+    ProgressJob job;
     QString outDir;
-    QList<void*> internalFiles;
-    int fileIndex;
+    qsizetype fileIndex;
     u32 overallProgress;
     u32 overallProgressTotal;
     u32 prevProgress;
-    QString rootPath;
-    // Parallel to internalFiles when the caller decides the local layout itself;
-    // empty means "derive it from rootPath" (the historical behaviour).
-    QStringList relativePaths;
-    Operation op;
-    FatxFileEntry *parentEntry;
     QMutex progressMutex_;  // Protect progress updates from multiple threads
     ExtractionWorker *worker_;
     // QThread::finished() is emitted before the thread clears its running flag,
     // so closeEvent cannot rely on isRunning() alone for the final close.
     bool workerFinished_ = false;
 
-    // Copies the local files in internalFiles to the drive, then closes.
+    // Copies the local files of the inject job to the drive, then closes.
     void injectFatxFiles();
     void closeLater();
+
+    qsizetype fileCount() const;
+    // FATX jobs show only the current file's progress, not an overall one.
+    bool isFatx() const;
 
     friend void updateProgress(void *form, u32 curProgress, u32 total);
     friend class ExtractionWorker;

@@ -2,6 +2,8 @@
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/AvatarAsset/AssetHelpers.h>
 #include <XboxInternals/Hex.h>
+#include <XboxInternals/Narrow.h>
+#include <ctime>
 #include <sstream>
 
 using std::stringstream;
@@ -14,6 +16,14 @@ namespace
     u64 FileTimeTicks(FileTime time)
     {
         return (static_cast<u64>(time.highDateTime) << 32) | time.lowDateTime;
+    }
+
+    FileTime FileTimeFromTicks(u64 ticks)
+    {
+        FileTime time;
+        time.lowDateTime = static_cast<u32>(ticks);         // the two halves of the 64-bit value
+        time.highDateTime = static_cast<u32>(ticks >> 32);
+        return time;
     }
 }
 
@@ -40,7 +50,7 @@ bool XdbfHelpers::CompareEntries(XdbfEntry a, XdbfEntry b)
     if (a.type != b.type)
         return a.type < b.type;
     else
-        return a.id < b.type;
+        return a.id < b.id;
 }
 
 time_t XdbfHelpers::FILETIMEtoTimeT(FileTime time)
@@ -62,25 +72,17 @@ unsigned int XdbfHelpers::FILETIMEtoMilliseconds(FileTime time)
 
 FileTime XdbfHelpers::TimeTtoFILETIME(time_t time)
 {
-    FileTime toReturn;
-
-    u64 ll = ((u64)(time * (u64)10000000)) + 116444736000000000;
-    toReturn.lowDateTime = (u32)ll;
-    toReturn.highDateTime = ll >> 32;
-    return toReturn;
+    return TimeTtoFILETIME(time, 0);
 }
 
 FileTime XdbfHelpers::TimeTtoFILETIME(time_t time, unsigned int millis)
 {
-    // TODO: Can just have the old function call this with 0ms
     millis = millis % 1000; // make sure 0-999 ms
 
-    FileTime toReturn;
-
-    u64 ll = ((u64)(time * (u64)10000000)) + ((u64)(millis * (u64)10000)) + 116444736000000000;
-    toReturn.lowDateTime = (u32)ll;
-    toReturn.highDateTime = ll >> 32;
-    return toReturn;
+    // A time before 1970 is negative; the unsigned arithmetic wraps it to the
+    // right tick count for any date after 1601.
+    const u64 ticks = static_cast<u64>(time) * kTicksPerSecond + u64{millis} * 10000 + kUnixEpochTicks;
+    return FileTimeFromTicks(ticks);
 }
 
 std::string XdbfHelpers::GetAchievementState(AchievementEntry *entry)
@@ -124,6 +126,33 @@ std::string XdbfHelpers::AssetSubcategoryToString(AssetSubcategory category)
 std::string XdbfHelpers::AssetGenderToString(AssetGender gender)
 {
     return AssetHelpers::AssetGenderToString(gender);
+}
+
+namespace
+{
+    // UTF-16 code units for ws, without the terminator. A wchar_t above
+    // 0xFFFF (Linux, where wchar_t is UTF-32) becomes a surrogate pair.
+    u64 Utf16Units(const std::wstring &ws)
+    {
+        u64 units = 0;
+        for (wchar_t c : ws)
+            units += (static_cast<u32>(c) > 0xFFFF) ? 2 : 1;
+        return units;
+    }
+}
+
+u32 XdbfHelpers::StringBytes(const std::wstring &ws)
+{
+    return XboxInternals::Narrow<u32>((Utf16Units(ws) + 1) * 2, "GPD: The string length");
+}
+
+u32 XdbfHelpers::EntryLength(u32 fixedSize,
+        std::initializer_list<std::reference_wrapper<const std::wstring>> strings)
+{
+    u64 length = fixedSize;
+    for (const std::wstring &ws : strings)
+        length += (Utf16Units(ws) + 1) * 2;
+    return XboxInternals::Narrow<u32>(length, "GPD: The entry length");
 }
 
 std::string XdbfHelpers::IDtoString(u64 id)

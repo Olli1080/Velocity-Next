@@ -967,3 +967,47 @@ TEST(Stfs, InstallerDataRoundTrip)
 
     std::filesystem::remove(path, ignored);
 }
+
+// The file table holds 0x40 entries per block. Writing it once moved to the
+// next block one folder early, so from the 64th folder on every entry sat one
+// slot off and the second block overflowed.
+TEST(Stfs, FileTableSpanningBlocks)
+{
+    std::error_code ignored;
+    const std::filesystem::path path = TempPath("stfs_many_folders.bin");
+    std::filesystem::remove(path, ignored);
+
+    const std::vector<u8> data(0x1800, 0x5A);
+    {
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageCreate);
+        for (int i = 0; i < 70; i++)
+            package.CreateFolder("d" + std::to_string(i));
+        package.InjectData(const_cast<u8*>(data.data()), static_cast<u32>(data.size()),
+                "d68\\inside.bin");
+        package.InjectData(const_cast<u8*>(data.data()), static_cast<u32>(data.size()), "root.bin");
+    }
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path));
+        StfsFileListing listing = package.GetFileListing();
+        EXPECT_EQ(listing.folderEntries.size(), 70u);
+        for (int i = 0; i < 70; i++)
+        {
+            const std::string name = "d" + std::to_string(i);
+            const bool found = std::any_of(listing.folderEntries.begin(), listing.folderEntries.end(),
+                    [&](const StfsFileListing &folder) { return folder.folder.name == name; });
+            CHECK(found, "every folder survives the table rewrite");
+        }
+
+        for (const char *file : {"d68\\inside.bin", "root.bin"})
+        {
+            CHECK(package.FileExists(file), "the file is found in its folder");
+            std::unique_ptr<StfsIO> io(package.GetStfsIO(file));
+            std::vector<u8> got(data.size());
+            io->ReadBytes(got.data(), static_cast<u32>(got.size()));
+            CHECK(got == data, "the file reads back intact");
+        }
+    }
+
+    std::filesystem::remove(path, ignored);
+}

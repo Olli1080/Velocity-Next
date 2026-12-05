@@ -21,9 +21,9 @@ public:
 
     std::vector<XContentDeviceTitle> titles;
 
-    u8* GetProfileID();
+    u8* GetProfileID() override;
 
-    virtual std::wstring GetName();
+    std::wstring GetName() override;
 
 private:
     std::wstring gamertag;

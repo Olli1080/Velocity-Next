@@ -3,15 +3,15 @@
 
 LicenseTypeStruct licenseTypes[] =
 {
-    { "Unused", (LicenseType)0 },
-    { "Unrestricted", (LicenseType)0xFFFF },
-    { "Console Profile", (LicenseType)9 },
-    { "Windows Profile", (LicenseType)3 },
-    { "Console", (LicenseType)0xF000 },
-    { "MediaFlags", (LicenseType)0xE000 },
-    { "KeyVaultPrivileges", (LicenseType)0xD000 },
-    { "HyperVisorFlags", (LicenseType)0xC000 },
-    { "UserPrivileges", (LicenseType)0xB000 },
+    { "Unused", Unused },
+    { "Unrestricted", Unrestricted },
+    { "Console Profile", ConsoleProfileLicense },
+    { "Windows Profile", WindowsProfileLicense },
+    { "Console", ConsoleLicense },
+    { "MediaFlags", MediaFlags },
+    { "KeyVaultPrivileges", KeyVaultPrivileges },
+    { "HyperVisorFlags", HyperVisorFlags },
+    { "UserPrivileges", UserPrivileges },
 };
 
 LicensingDataDialog::LicensingDataDialog(QStatusBar *statusBar, LicenseEntry *entryTable,
@@ -57,36 +57,42 @@ LicensingDataDialog::~LicensingDataDialog()
 
 void LicensingDataDialog::on_pushButton_clicked()
 {
-    // verify all the values
-    for (u32 i = 0; i < 0x10; i++)
+    // verify all the values; each has to fit its field in the entry
+    struct Row { u64 data; u32 bits; u32 flags; };
+    Row rows[0x10];
+    for (int i = 0; i < 0x10; i++)
     {
-        if (!QtHelpers::VerifyHexString(ui->tableWidget->item(i, 1)->text()))
+        const std::optional<u64> licenseId = QtHelpers::ParseHexAs<u64>(ui->tableWidget->item(i, 1)->text());
+        if (!licenseId)
         {
             QMessageBox::warning(this, "Invalid Value",
-                    "The License ID in row " + QString::number(i + 1) + " must be all hexadecimal digits.\n");
+                    "The License ID in row " + QString::number(i + 1) + " must be at most 16 hexadecimal digits.\n");
             return;
         }
-        if (!QtHelpers::VerifyHexString(ui->tableWidget->item(i, 2)->text()))
+        const std::optional<u32> bits = QtHelpers::ParseHexAs<u32>(ui->tableWidget->item(i, 2)->text());
+        if (!bits)
         {
             QMessageBox::warning(this, "Invalid Value",
-                    "The Bits in row " + QString::number(i + 1) + " must be all hexadecimal digits.\n");
+                    "The Bits in row " + QString::number(i + 1) + " must be at most 8 hexadecimal digits.\n");
             return;
         }
-        if (!QtHelpers::VerifyHexString(ui->tableWidget->item(i, 3)->text()))
+        const std::optional<u32> flags = QtHelpers::ParseHexAs<u32>(ui->tableWidget->item(i, 3)->text());
+        if (!flags)
         {
             QMessageBox::warning(this, "Invalid Value",
-                    "The Flags in row " + QString::number(i + 1) + " must be all hexadecimal digits.\n");
+                    "The Flags in row " + QString::number(i + 1) + " must be at most 8 hexadecimal digits.\n");
             return;
         }
+        rows[i] = {*licenseId, *bits, *flags};
     }
 
     // update all the license entries
-    for (u32 i = 0; i < 0x10; i++)
+    for (int i = 0; i < 0x10; i++)
     {
         entryTable[i].type = licenseTypes[cmbxLicenseTypes[i]->currentIndex()].value;
-        entryTable[i].data = ui->tableWidget->item(i, 1)->text().replace("0x", "").toULongLong(0, 16);
-        entryTable[i].bits = QtHelpers::ParseHexString(ui->tableWidget->item(i, 2)->text());
-        entryTable[i].flags = QtHelpers::ParseHexString(ui->tableWidget->item(i, 3)->text());
+        entryTable[i].data = rows[i].data;
+        entryTable[i].bits = rows[i].bits;
+        entryTable[i].flags = rows[i].flags;
     }
 
     statusBar->showMessage("Licenses saved successfully", 3000);
@@ -101,11 +107,11 @@ void LicensingDataDialog::on_pushButton_2_clicked()
 
 void LicensingDataDialog::on_btnUnlock_clicked()
 {
-    int btn = QMessageBox::question(this, "Continue?",
+    const QMessageBox::StandardButton btn = QMessageBox::question(this, "Continue?",
               "Content unlocked this way can only be used on a JTAG/RGH/Dev. If you try and play on a retail, it will show up as corrupt.\n\nAre you sure that you want to unlock this content?",
-              QMessageBox::Yes, QMessageBox::No);
+              QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 
-    if (btn != (int)QMessageBox::Yes)
+    if (btn != QMessageBox::Yes)
         return;
 
     entryTable[0].type = Unrestricted;

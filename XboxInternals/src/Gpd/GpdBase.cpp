@@ -1,5 +1,7 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GpdBase.h>
+#include <XboxInternals/Gpd/XdbfHelpers.h>
+#include <XboxInternals/Narrow.h>
 #include <utility>
 #include <bit>
 
@@ -50,7 +52,8 @@ void GpdBase::init()
         StringEntry entry;
         entry.entry = xdbf->strings.at(i);
         entry.ws = readStringEntry(entry.entry);
-        entry.initialLength = entry.ws.length();
+        // read from an entry whose length is a u32, so it fits one
+        entry.initialLength = static_cast<u32>(entry.ws.length());
 
         // add the entry to the vector
         strings.push_back(entry);
@@ -186,7 +189,7 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
     switch (setting->type)
     {
         case Context:
-            entryLen = static_cast<u32>(setting->binaryData.size());
+            entryLen = XboxInternals::Narrow<u32>(setting->binaryData.size(), "GPD: The setting length");
             break;
         case Int32:
         case Float:
@@ -196,10 +199,10 @@ void GpdBase::CreateSettingEntry(SettingEntry *setting, u64 entryID)
             entryLen = 0x18;
             break;
         case UnicodeString:
-            entryLen = 0x18 + ((setting->str.size() + 1) * 2);
+            entryLen = XdbfHelpers::EntryLength(0x18, {setting->str});
             break;
         case Binary:
-            entryLen = 0x18 + static_cast<u32>(setting->binaryData.size());
+            entryLen = XboxInternals::Narrow<u32>(u64{0x18} + setting->binaryData.size(), "GPD: The setting length");
             break;
         default:
             throw XboxInternals::Error("Gpd: Error creating setting entry. Invalid setting entry type.\n");
@@ -237,9 +240,9 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
 
     // Write the setting entry header
     io->SetPosition(entryAddr);
-    io->Write((u32)setting.entry.id);
+    io->Write(static_cast<u32>(setting.entry.id));
     io->SetPosition(entryAddr + 8);
-    io->Write((u8)setting.type);
+    io->Write(static_cast<u8>(setting.type));
 
     io->SetPosition(entryAddr + 0x10);
     io->Flush();
@@ -250,7 +253,7 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
             default: break;
         case Context:
         {
-            const u32 binaryLength = static_cast<u32>(setting.binaryData.size());
+            const u32 binaryLength = XboxInternals::Narrow<u32>(setting.binaryData.size(), "GPD: The setting length");
             if (setting.entry.length != binaryLength)
             {
                 // adjust the memory if the length changed
@@ -285,7 +288,7 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
         }
         case UnicodeString:
         {
-            u32 calculatedLength = 0x18 + ((setting.str.size() + 1) * 2);
+            u32 calculatedLength = XdbfHelpers::EntryLength(0x18, {setting.str});
             if (setting.entry.length != calculatedLength)
             {
                 // adjust the memory if the length changed
@@ -295,20 +298,20 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
                 setting.entry.addressSpecifier = xdbf->GetSpecifier(entryAddr);
 
                 io->SetPosition(entryAddr);
-                io->Write((u32)setting.entry.id);
-                io->Write((u32)0);
-                io->Write((u8)setting.type);
+                io->Write(static_cast<u32>(setting.entry.id));
+                io->Write(u32{0});
+                io->Write(static_cast<u8>(setting.type));
                 io->SetPosition(entryAddr + 0x10);
             }
-            io->Write(static_cast<u32>((setting.str.size() + 1) * 2));
-            io->Write((u32)0);
+            io->Write(XdbfHelpers::StringBytes(setting.str));
+            io->Write(u32{0});
             io->Write(setting.str);
             break;
         }
         case Binary:
         {
-            const u32 dataLength = static_cast<u32>(setting.binaryData.size());
-            u32 calculatedLength = 0x18 + dataLength;
+            const u32 dataLength = XboxInternals::Narrow<u32>(setting.binaryData.size(), "GPD: The setting length");
+            u32 calculatedLength = XboxInternals::Narrow<u32>(u64{0x18} + dataLength, "GPD: The setting length");
             if (setting.entry.length != calculatedLength)
             {
                 // adjust the memory if the length changed
@@ -318,13 +321,13 @@ void GpdBase::WriteSettingEntry(SettingEntry &setting)
                 setting.entry.addressSpecifier = xdbf->GetSpecifier(entryAddr);
 
                 io->SetPosition(entryAddr);
-                io->Write((u32)setting.entry.id);
+                io->Write(static_cast<u32>(setting.entry.id));
                 io->SetPosition(entryAddr + 8);
-                io->Write((u8)setting.type);
+                io->Write(static_cast<u8>(setting.type));
                 io->SetPosition(entryAddr + 0x10);
             }
             io->Write(dataLength);
-            io->Write((u32)0);
+            io->Write(u32{0});
             if (!setting.binaryData.empty())
                 io->Write(setting.binaryData.data(), dataLength);
             break;

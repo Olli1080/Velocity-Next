@@ -6,7 +6,7 @@
 #include <XboxInternals/IO/FileIO.h>
 #include <iostream>
 #include <sstream>
-#include <time.h>
+#include <ctime>
 
 // STFS block numbers are 24-bit on disk and held in a u32.
 // 0xFFFFFF ends a hash-entry chain and marks an empty file's start block.
@@ -133,7 +133,7 @@ XBOXINTERNALS_EXPORT MSTime DWORDToMSTime(u32 winTime);
 
 XBOXINTERNALS_EXPORT u32 MSTimeToDWORD(MSTime time);
 
-XBOXINTERNALS_EXPORT MSTime TimetToMSTime(time_t time);
+XBOXINTERNALS_EXPORT MSTime TimetToMSTime(std::time_t time);
 
 #endif // STFSDEFINITIONS_H
 

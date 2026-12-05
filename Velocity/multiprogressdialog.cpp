@@ -5,10 +5,13 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QMutexLocker>
+#include <QProgressBar>
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Utils.h>
+#include <algorithm>
+#include <limits>
 #include <exception>
-#include <memory>
+#include <type_traits>
 #include <utility>
 
 namespace
@@ -19,20 +22,6 @@ namespace
     {
         const char *what() const noexcept override { return "Extraction cancelled."; }
     };
-
-    // Run a cleanup on every exit path, including the early `return`s below.
-    template <typename Fn>
-    struct ScopeExit
-    {
-        Fn fn;
-        ~ScopeExit() { fn(); }
-    };
-
-    template <typename Fn>
-    ScopeExit<Fn> makeScopeExit(Fn fn)
-    {
-        return ScopeExit<Fn>{std::move(fn)};
-    }
 
     std::string SafeExtractTarget(const QString &outDir, const QString &relative, const char *what)
     {
@@ -59,6 +48,19 @@ namespace
             relative += '/';
         relative += QString::fromStdString(name);
         return relative;
+    }
+
+    // A progress bar counts in int; larger totals are scaled down. The maximum
+    // goes first, since setValue ignores a value above the current maximum.
+    void SetProgress(QProgressBar *bar, u64 value, u64 total)
+    {
+        while (total > static_cast<u64>(std::numeric_limits<int>::max()))
+        {
+            total >>= 1;
+            value >>= 1;
+        }
+        bar->setMaximum(static_cast<int>(total));                       // fits int
+        bar->setValue(static_cast<int>(std::min(value, total)));
     }
 
     QString CancelledMessage()
@@ -101,25 +103,11 @@ ExtractionWorker::ExtractionWorker(MultiProgressDialog *dialog)
 void ExtractionWorker::run()
 {
     // This runs on the worker thread, not the main GUI thread
-    const bool ownsEntries = dialog_->system == FileSystemSTFS;
-    int deleteFrom = 0;
-    auto cleanupRemaining = makeScopeExit([&]() {
-        if (!ownsEntries)
-            return;
-        for (int j = deleteFrom; j < dialog_->internalFiles.size(); ++j)
-            delete reinterpret_cast<StfsExtractEntry *>(dialog_->internalFiles.at(j));
-    });
-    (void)cleanupRemaining;
-
     try
     {
-        for (int i = 0; i < dialog_->internalFiles.size(); i++)
+        const qsizetype count = dialog_->fileCount();
+        for (qsizetype i = 0; i < count; i++)
         {
-            // Entry i is not owned yet. The STFS branch moves it into a
-            // unique_ptr and then advances deleteFrom; entries at or after
-            // deleteFrom must be released if an error or cancel returns early.
-            deleteFrom = ownsEntries ? i : 0;
-
             if (isInterruptionRequested())
             {
                 emit extractionComplete(false, CancelledMessage());
@@ -129,26 +117,14 @@ void ExtractionWorker::run()
             dialog_->fileIndex = i;
             dialog_->prevProgress = 0;
 
+            const auto index = static_cast<size_t>(i);     // 0 <= i < count
             QString error;
-            switch (dialog_->system)
-            {
-                case FileSystemSTFS:
-                {
-                    std::unique_ptr<StfsExtractEntry> entry(
-                            reinterpret_cast<StfsExtractEntry *>(dialog_->internalFiles.at(i)));
-                    deleteFrom = i + 1;
-                    error = extractStfsFile(*entry);
-                    break;
-                }
-                case FileSystemSVOD:
-                    error = extractSvodFile(*reinterpret_cast<GdfxFileEntry *>(dialog_->internalFiles.at(i)));
-                    break;
-                case FileSystemFATX:
-                    error = copyFatxFile(i);
-                    break;
-                default:
-                    break;
-            }
+            if (auto *stfs = std::get_if<StfsExtractJob>(&dialog_->job))
+                error = extractStfsFile(*stfs, stfs->files.at(index));
+            else if (auto *svod = std::get_if<SvodExtractJob>(&dialog_->job))
+                error = extractSvodFile(*svod, svod->files.at(index));
+            else if (auto *fatx = std::get_if<FatxExtractJob>(&dialog_->job))
+                error = copyFatxFile(*fatx, i);
 
             if (!error.isEmpty())
             {
@@ -173,13 +149,13 @@ void ExtractionWorker::run()
     }
 }
 
-QString ExtractionWorker::extractStfsFile(StfsExtractEntry &entry)
+QString ExtractionWorker::extractStfsFile(StfsExtractJob &job, StfsExtractEntry &entry)
 {
     emit windowTitleUpdate("Extracting " + QString::fromStdString(entry.entry.name));
 
     return TransferFile("extracting", entry.entry.name, [&]() {
         std::string target;
-        if (dialog_->internalFiles.size() != 1)
+        if (job.files.size() != 1)
         {
             target = SafeExtractTarget(dialog_->outDir,
                     entry.path + QString::fromStdString(entry.entry.name), "STFS");
@@ -198,18 +174,16 @@ QString ExtractionWorker::extractStfsFile(StfsExtractEntry &entry)
             target = dialog_->outDir.toStdString();
         }
 
-        StfsPackage *package = reinterpret_cast<StfsPackage*>(dialog_->device);
-        package->ExtractFile(&entry.entry, target, updateProgress, dialog_);
+        job.package->ExtractFile(&entry.entry, target, updateProgress, dialog_);
     });
 }
 
-QString ExtractionWorker::extractSvodFile(GdfxFileEntry &entry)
+QString ExtractionWorker::extractSvodFile(SvodExtractJob &job, GdfxFileEntry &entry)
 {
     emit windowTitleUpdate("Extracting " + QString::fromStdString(entry.name));
 
     return TransferFile("extracting", entry.name, [&]() {
-        SVOD *svod = reinterpret_cast<SVOD*>(dialog_->device);
-        SvodIO io = svod->GetSvodIO(entry);
+        SvodIO io = job.svod->GetSvodIO(entry);
 
         const std::string target = SafeExtractTarget(dialog_->outDir,
             QString::fromStdString(entry.name), "SVOD");
@@ -218,33 +192,32 @@ QString ExtractionWorker::extractSvodFile(GdfxFileEntry &entry)
     });
 }
 
-QString ExtractionWorker::copyFatxFile(int index)
+QString ExtractionWorker::copyFatxFile(FatxExtractJob &job, qsizetype index)
 {
     emit groupBoxTitleUpdate("Overall Progress - " + QString::number(index + 1) + " of " +
-                             QString::number(dialog_->internalFiles.size()));
+                             QString::number(job.files.size()));
 
-    FatxFileEntry *entry = reinterpret_cast<FatxFileEntry*>(dialog_->internalFiles.at(index));
+    FatxFileEntry *entry = &job.files.at(static_cast<size_t>(index));     // 0 <= index < size
     if (entry->fileAttributes & FatxDirectory)
         return QString();
 
     emit windowTitleUpdate("Copying " + QString::fromStdString(entry->name));
 
     const QString error = TransferFile("copying", entry->name, [&]() {
-        FatxDrive *drive = reinterpret_cast<FatxDrive*>(dialog_->device);
-        FatxIO io = drive->GetFatxIO(entry);
+        FatxIO io = job.drive->GetFatxIO(entry);
 
         std::string target;
-        if (index < dialog_->relativePaths.size())
+        if (index < job.relativePaths.size())
         {
             // The caller already chose the local layout.
-            QString relative = dialog_->relativePaths.at(index);
+            QString relative = job.relativePaths.at(index);
             relative.replace('\\', '/');
             target = SafeExtractTarget(dialog_->outDir, relative, "FATX");
         }
         else
         {
             target = SafeExtractTarget(dialog_->outDir,
-                    FatxRelativePath(dialog_->rootPath, entry->path, entry->name),
+                    FatxRelativePath(job.rootPath, entry->path, entry->name),
                     "FATX");
         }
 
@@ -255,33 +228,33 @@ QString ExtractionWorker::copyFatxFile(int index)
     return error;
 }
 
-MultiProgressDialog::MultiProgressDialog(Operation op, FileSystem fileSystem, void *device,
-        QString outDir, QList<void *> internalFiles, QWidget *parent, QString rootPath,
-        FatxFileEntry *parentEntry, QStringList relativePaths) :
-    QDialog(parent),ui(new Ui::MultiProgressDialog), system(fileSystem), device(device), outDir(outDir),
-    internalFiles(internalFiles),
-    fileIndex(0), overallProgress(0), overallProgressTotal(0), prevProgress(0), rootPath(rootPath),
-    relativePaths(relativePaths), op(op), parentEntry(parentEntry), worker_(nullptr)
+MultiProgressDialog::MultiProgressDialog(ProgressJob job, QString outDir, QWidget *parent) :
+    QDialog(parent), ui(new Ui::MultiProgressDialog), job(std::move(job)), outDir(outDir),
+    fileIndex(0), overallProgress(0), overallProgressTotal(0), prevProgress(0), worker_(nullptr)
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
     QtHelpers::GenAdjustWidgetAppearanceToOS(this);
 
-    switch (op)
-    {
-        case OpExtract:
-            ui->lblIcon->setPixmap(QPixmap(":/Images/extract.png"));
-            break;
-        case OpReplace:
-            break;
-        case OpInject:
-            ui->lblIcon->setPixmap(QPixmap(":/Images/inject.png"));
-            break;
-        case OpBackup:
-            break;
-        case OpRestore:
-            break;
-    }
+    if (std::holds_alternative<FatxInjectJob>(this->job))
+        ui->lblIcon->setPixmap(QPixmap(":/Images/inject.png"));
+    else
+        ui->lblIcon->setPixmap(QPixmap(":/Images/extract.png"));
+}
+
+qsizetype MultiProgressDialog::fileCount() const
+{
+    return std::visit([](const auto &current) -> qsizetype {
+        if constexpr (std::is_same_v<std::decay_t<decltype(current)>, FatxInjectJob>)
+            return current.localFiles.size();
+        else
+            return static_cast<qsizetype>(current.files.size());     // a vector's size fits qsizetype
+    }, job);
+}
+
+bool MultiProgressDialog::isFatx() const
+{
+    return std::holds_alternative<FatxExtractJob>(job) || std::holds_alternative<FatxInjectJob>(job);
 }
 
 MultiProgressDialog::~MultiProgressDialog()
@@ -328,36 +301,27 @@ void cancelProgressDialogs(QWidget *owner)
 void MultiProgressDialog::start()
 {
     // calculate the total overall progress
-    switch(system)
+    if (const auto *stfs = std::get_if<StfsExtractJob>(&job))
     {
-            default: break;
-        case FileSystemSTFS:
-            for (int i = 0; i < internalFiles.size(); i++)
-            {
-                StfsExtractEntry *entry = reinterpret_cast<StfsExtractEntry*>(internalFiles.at(i));
-                if (entry->entry.blocksForFile == 0)
-                    overallProgressTotal++;
-                else
-                    overallProgressTotal += entry->entry.blocksForFile;
-            }
-            break;
-        case FileSystemSVOD:
-            for (int i = 0; i < internalFiles.size(); i++)
-            {
-                GdfxFileEntry *entry = reinterpret_cast<GdfxFileEntry*>(internalFiles.at(i));
-                overallProgressTotal += (entry->size + 0xFFFF) / 0x10000;
-            }
-            break;
-        case FileSystemFATX:
-            overallProgressTotal = 0;
-            ui->progressBar_2->setTextVisible(false);
-            break;
+        for (const StfsExtractEntry &entry : stfs->files)
+            overallProgressTotal += entry.entry.blocksForFile == 0 ? 1 : entry.entry.blocksForFile;
+    }
+    else if (const auto *svod = std::get_if<SvodExtractJob>(&job))
+    {
+        for (const GdfxFileEntry &entry : svod->files)
+            overallProgressTotal += (entry.size + 0xFFFF) / 0x10000;
+    }
+    else
+    {
+        overallProgressTotal = 0;
+        ui->progressBar_2->setTextVisible(false);
     }
 
-    ui->progressBar_2->setMaximum(overallProgressTotal);
-    
-    // For extraction operations, use worker thread
-    if (op == OpExtract)
+    SetProgress(ui->progressBar_2, 0, overallProgressTotal);
+
+    // Extraction runs on a worker thread; injecting can ask before replacing a
+    // file, so it runs on the GUI thread.
+    if (!std::holds_alternative<FatxInjectJob>(job))
     {
         worker_ = new ExtractionWorker(this);
         
@@ -379,37 +343,28 @@ void MultiProgressDialog::start()
 
         worker_->start();
     }
-    else if (op == OpInject && system == FileSystemFATX)
-    {
-        // Injecting can ask before replacing a file, so it runs on the GUI thread.
-        injectFatxFiles();
-    }
     else
     {
-        QMessageBox::critical(this, "", "This operation is not supported for this file system.");
-        closeLater();
+        injectFatxFiles();
     }
 }
 
-void MultiProgressDialog::onProgressUpdate(int fileIndex, u32 curProgress, u32 total)
+void MultiProgressDialog::onProgressUpdate(qsizetype, u32 curProgress, u32 total)
 {
-    (void)fileIndex;
     QMutexLocker locker(&progressMutex_);
-    
-    ui->progressBar->setValue(curProgress);
-    ui->progressBar->setMaximum(total);
 
-    if (system != FileSystemFATX)
+    SetProgress(ui->progressBar, curProgress, total);
+
+    if (!isFatx())
     {
         overallProgress += (curProgress - prevProgress);
-        ui->progressBar_2->setValue(overallProgress);
+        SetProgress(ui->progressBar_2, overallProgress, overallProgressTotal);
         prevProgress = curProgress;
     }
 }
 
-void MultiProgressDialog::onFileComplete(int fileIndex)
+void MultiProgressDialog::onFileComplete(qsizetype)
 {
-    (void)fileIndex;
     // File completed, progress update already handled
 }
 
@@ -442,43 +397,40 @@ void MultiProgressDialog::onGroupBoxTitleUpdate(QString title)
 
 void MultiProgressDialog::injectFatxFiles()
 {
+    const FatxInjectJob &inject = std::get<FatxInjectJob>(job);
+    FatxDrive *drive = inject.drive;
+    const QString rootPath = QString(inject.rootPath).replace("/", "\\");
+
     try
     {
-        for (int i = 0; i < internalFiles.size(); i++)
+        for (qsizetype i = 0; i < inject.localFiles.size(); i++)
         {
             // update groupbox text
             ui->groupBox_2->setTitle("Overall Progress - " + QString::number(i + 1) + " of " + QString::number(
-                        internalFiles.size()));
+                        inject.localFiles.size()));
 
-            // get the file from the device
-            FatxDrive *drive = reinterpret_cast<FatxDrive*>(device);
-
-            QString *fileName = reinterpret_cast<QString*>(internalFiles.at(i));
-            QFileInfo fileInfo(*fileName);
-            QString cleanName = *fileName;
+            const QString cleanName = inject.localFiles.at(i);
+            QFileInfo fileInfo(cleanName);
 
             setWindowTitle("Copying " + fileInfo.fileName());
 
             // set up the parent entry
-            FatxFileEntry *pEntry = parentEntry;
-            if (rootPath != "")
+            FatxFileEntry *pEntry = inject.parentEntry;
+            if (!rootPath.isEmpty())
             {
-                // fix the path separators
-                rootPath = rootPath.replace("/", "\\");
-                *fileName = fileName->replace("/", "\\");
-
-                // get the FATX file path
-                QString fatxPath = QString::fromStdString(parentEntry->path + parentEntry->name) +
-                        fileName->replace(rootPath, "").mid(0, fileName->replace(rootPath, "").lastIndexOf("\\"));
+                // the file's folder below rootPath, with FATX separators
+                const QString relative = QString(cleanName).replace("/", "\\").replace(rootPath, "");
+                const QString fatxPath = QString::fromStdString(inject.parentEntry->path + inject.parentEntry->name) +
+                        relative.mid(0, relative.lastIndexOf("\\"));
                 pEntry = drive->CreatePath(fatxPath.toStdString());
             }
 
             // check if the file already exists
             if (drive->FileExists(pEntry, fileInfo.fileName().toStdString()))
             {
-                int button = QMessageBox::question(this, "File Already Exists", "The file " + fileInfo.fileName() +
+                const QMessageBox::StandardButton button = QMessageBox::question(this, "File Already Exists", "The file " + fileInfo.fileName() +
                         " already exists in this directory. Would you like to replace the current one?",
-                        QMessageBox::Yes, QMessageBox::No);
+                        QMessageBox::Yes | QMessageBox::No);
 
                 if (button == QMessageBox::Yes)
                 {
@@ -531,7 +483,8 @@ void MultiProgressDialog::closeLater()
 void updateProgress(void *form, u32 curProgress, u32 total)
 {
     // get the dialog back
-    MultiProgressDialog *dialog = reinterpret_cast<MultiProgressDialog*>(form);
+    // the extraction and injection calls above pass the dialog as their argument
+    MultiProgressDialog *dialog = static_cast<MultiProgressDialog*>(form);
 
     // If worker thread exists, emit signals for thread-safe UI updates
     if (dialog->worker_ && QThread::currentThread() == dialog->worker_)
@@ -544,7 +497,7 @@ void updateProgress(void *form, u32 curProgress, u32 total)
         // We're on the worker thread - use signals
         emit dialog->worker_->progressUpdate(dialog->fileIndex, curProgress, total);
         
-        if (curProgress == total && dialog->system != FileSystemFATX)
+        if (curProgress == total && !dialog->isFatx())
         {
             emit dialog->worker_->fileComplete(dialog->fileIndex);
         }
@@ -553,8 +506,7 @@ void updateProgress(void *form, u32 curProgress, u32 total)
     {
         // We're on the main thread: injectFatxFiles() copies one file after
         // the other and only shows the current file's progress.
-        dialog->ui->progressBar->setValue(curProgress);
-        dialog->ui->progressBar->setMaximum(total);
+        SetProgress(dialog->ui->progressBar, curProgress, total);
 
         // Process events for non-threaded operations
         if (curProgress == total)

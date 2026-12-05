@@ -4,6 +4,7 @@
 #include <botan/hash.h>
 
 #include <algorithm>
+#include <limits>
 #include <cstring>
 #include <format>
 #include <utility>
@@ -234,14 +235,14 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
     const u32 dataBlockOffset = SvodDataBlockOffset(*metaData);
 
     io->SetEndian(LittleEndian);
-    u64 offset = 0;
-    while (offset < size)
+    u64 entryOffset = 0;
+    while (entryOffset < size)
     {
-        if (size - offset < 14)
+        if (size - entryOffset < 14)
             break;
 
-        const u32 sectorIndex = sector + static_cast<u32>(offset / 0x800);
-        const u32 inSector = static_cast<u32>(offset % 0x800);
+        const u32 sectorIndex = sector + static_cast<u32>(entryOffset / 0x800);
+        const u32 inSector = static_cast<u32>(entryOffset % 0x800);
 
         u32 addressInFile = 0, fileIndex = 0;
         if (!XboxInternals::SvodLayout::Map(sectorIndex, dataBlockOffset, enhanced,
@@ -264,7 +265,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
         u32 marker = io->ReadDword();
         if (marker == 0xFFFFFFFF)
         {
-            offset = (offset / 0x800 + 1) * 0x800;
+            entryOffset = (entryOffset / 0x800 + 1) * 0x800;
             continue;
         }
 
@@ -282,7 +283,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
 
         if (current.nameLen == 0)
         {
-            offset += (14 + 3) & ~static_cast<u64>(3);
+            entryOffset += (14 + 3) & ~static_cast<u64>(3);
             continue;
         }
 
@@ -302,7 +303,7 @@ void SVOD::ReadFileListing(std::vector<GdfxFileEntry> *entryList, u32 sector, u6
 
         current.filePath = path;
         entryList->push_back(std::move(current));
-        offset += stride;
+        entryOffset += stride;
     }
 
     finish();
@@ -555,7 +556,7 @@ u32 SVOD::GetSectorCount()
     const u64 blocks = static_cast<u64>(metaData->svodVolumeDescriptor.dataBlockCount) +
             SvodDataBlockOffset(*metaData);
     const u64 sectors = blocks * 2;
-    return sectors > UINT32_MAX ? UINT32_MAX : static_cast<u32>(sectors);
+    return sectors > std::numeric_limits<u32>::max() ? std::numeric_limits<u32>::max() : static_cast<u32>(sectors);
 }
 
 std::string SVOD::GetContentName()

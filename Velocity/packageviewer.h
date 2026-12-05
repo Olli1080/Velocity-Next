@@ -35,7 +35,6 @@
 #include <XboxInternals/AvatarAsset/AvatarAsset.h>
 
 // other
-#include <stdio.h>
 #include <XboxInternals/IO/FileIO.h>
 
 // presenters
@@ -121,5 +120,4 @@ private:
 };
 
 #endif // PACKAGEVIEWER_H
-
 

@@ -5,7 +5,6 @@
 #include <XboxInternals/Gpd/XdbfDefinitions.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <iostream>
-#include <stdlib.h>
 
 #include <XboxInternals/Export.h>
 
@@ -20,6 +19,4 @@ public:
 
     static std::string XboxLiveServiceProviderToString(XboxLiveServiceProvider provider);
 };
-
-
 

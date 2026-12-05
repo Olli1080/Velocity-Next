@@ -50,7 +50,7 @@ public:
     FatxIO GetFatxIO(FatxFileEntry *entry);
 
     // populate entry's cachedFiles vector (only if it's a directory)
-    void GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*, bool) = NULL, void *arg = NULL);
+    void GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
 
     // populate entry's clusterChain with its cluster chain
     void ReadClusterChain(FatxFileEntry *entry);
@@ -83,10 +83,10 @@ public:
     void GetFileEntryMagic(FatxFileEntry *entry);
 
     // deletes the entry and all of it's children
-    void RemoveFile(FatxFileEntry *entry, void(*progress)(void*) = NULL, void *arg = NULL);
+    void RemoveFile(FatxFileEntry *entry, void(*progress)(void*) = nullptr, void *arg = nullptr);
 
     // inject the file
-    void InjectFile(FatxFileEntry *parent, std::string name, std::string filePath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
+    void InjectFile(FatxFileEntry *parent, std::string name, std::string filePath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     // determines if a file at the specified path exists
     bool FileExists(std::string filePath);
@@ -104,13 +104,13 @@ public:
     void Close();
 
     // Write the entire contents of the drive to the local disk
-    void CreateBackup(std::string outPath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
+    void CreateBackup(std::string outPath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     // re-Write the entire contents of the drive using a backup from the local disk
-    void RestoreFromBackup(std::string backupPath, void(*progress)(void*, u32, u32) = NULL, void *arg = NULL);
+    void RestoreFromBackup(std::string backupPath, void(*progress)(void*, u32, u32) = nullptr, void *arg = nullptr);
 
     // get the amount of free bytes on the device
-    u64 GetFreeMemory(Partition *part, void(*progress)(void*, bool) = NULL, void *arg = NULL, bool finish = true);
+    u64 GetFreeMemory(Partition *part, void(*progress)(void*, bool) = nullptr, void *arg = nullptr, bool finish = true);
 
     // get the total amount of bytes that all the partitions occupy
     u64 GetTotalSize();

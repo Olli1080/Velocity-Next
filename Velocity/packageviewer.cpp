@@ -146,7 +146,7 @@ void PackageViewer::showInformation(const QString &title, const QString &message
 
 bool PackageViewer::confirm(const QString &title, const QString &question)
 {
-    return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
+    return QMessageBox::question(this, title, question, QMessageBox::Yes | QMessageBox::No) ==
             QMessageBox::Yes;
 }
 
@@ -184,11 +184,11 @@ void PackageViewer::showHeader(const PackageHeader &header)
             QString());
 }
 
-void PackageViewer::AddRows(const QList<PackageRow> &rows, QTreeWidgetItem *parent)
+void PackageViewer::AddRows(const QList<PackageRow> &rows, QTreeWidgetItem *parentItem)
 {
     for (const PackageRow &row : rows)
     {
-        QTreeWidgetItem *item = parent != nullptr ? new QTreeWidgetItem(parent) :
+        QTreeWidgetItem *item = parentItem != nullptr ? new QTreeWidgetItem(parentItem) :
                 new QTreeWidgetItem(ui->treeWidget);
         item->setData(0, kPathRole, row.path);
         item->setData(0, kFolderRole, row.folder);
@@ -366,19 +366,12 @@ void PackageViewer::Extract(const std::vector<ExtractItem> &files, const QString
     if (files.empty())
         return;
 
-    // the dialog owns the entries
-    QList<void*> entries;
+    StfsExtractJob job{package, {}};
     for (const ExtractItem &file : files)
-    {
-        StfsExtractEntry *entry = new StfsExtractEntry;
-        entry->entry = file.entry;
-        entry->path = QString::fromStdString(file.folder);
-        entries.append(entry);
-    }
+        job.files.push_back({file.entry, QString::fromStdString(file.folder)});
 
     QString target = destination;
-    MultiProgressDialog *dialog = new MultiProgressDialog(OpExtract, FileSystemSTFS, package,
-            target.replace("\\", "/"), entries, this);
+    MultiProgressDialog *dialog = new MultiProgressDialog(std::move(job), target.replace("\\", "/"), this);
     dialog->setModal(true);
     dialog->show();
     dialog->start();
@@ -481,8 +474,7 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
                 return;
 
             {
-                SingleProgressDialog dialog(FileSystemSTFS, package, OpReplace, ItemPath(single), path,
-                        nullptr, this);
+                SingleProgressDialog dialog(StfsReplaceJob{package, ItemPath(single), path}, this);
                 dialog.setModal(true);
                 dialog.show();
                 dialog.start();
@@ -497,9 +489,8 @@ void PackageViewer::showRemoveContextMenu(QPoint point)
 
             const QString folder = single != nullptr ? ItemPath(single) : QString();
             {
-                StfsFileEntry injectedEntry;
-                SingleProgressDialog dialog(FileSystemSTFS, package, OpInject,
-                        presenter->injectPath(folder, path), path, &injectedEntry, this);
+                SingleProgressDialog dialog(StfsInjectJob{package, presenter->injectPath(folder, path), path},
+                        this);
                 dialog.setModal(true);
                 dialog.show();
                 dialog.start();

@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <vector>
+#include <map>
 #include <memory>
 
 // qt
@@ -168,6 +169,12 @@ private:
     QSettings *settings;
     QNetworkAccessManager *manager, *pluginManager;
     QList<QAction*> gpdActions, gameActions;
+
+    // The arguments handed to each open modder, keyed by its dialog. A modder
+    // can report PluginFinished more than once, so they live until the dialog
+    // is destroyed.
+    std::map<QObject *, std::unique_ptr<Arguments>> pluginArguments;
+    void keepPluginArguments(QObject *dialog, std::unique_ptr<Arguments> args);
     bool firstUpdateCheck;
 
     void LoadFiles(QList<QUrl> &filePaths);

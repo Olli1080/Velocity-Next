@@ -6,18 +6,16 @@
 
 class Xex;
 
-#define XEX_NULL_BUFFER_SIZE 	0x10000
-
 class XexZeroBasedCompressionIO : public XexBaseIO
 {
 public:
     XexZeroBasedCompressionIO(BaseIO *io, Xex *xex);
 
-    void ReadBytes(u8 *outBuffer, u32 readLength);
+    void ReadBytes(u8 *outBuffer, u32 readLength) override;
 
-    void WriteBytes(u8 *buffer, u32 len);
+    void WriteBytes(u8 *buffer, u32 len) override;
 
-    u64 Length();
+    u64 Length() override;
 };
 
 #endif // XEXZEROBASEDCOMPRESSIONIO_H

@@ -63,8 +63,7 @@ CertificateDialog::CertificateDialog(QStatusBar *statusBar, Certificate *cert, Q
 
 CertificateDialog::~CertificateDialog()
 {
-    delete cmbxConsoleType;
-    delete ui;
+    delete ui;     // the combo boxes are children of this dialog
 }
 
 void CertificateDialog::on_pushButton_2_clicked()
@@ -75,10 +74,11 @@ void CertificateDialog::on_pushButton_2_clicked()
 void CertificateDialog::on_pushButton_clicked()
 {
     // verify that all of the values are the correct length
-    if (!QtHelpers::VerifyHexString(ui->tableWidget->item(0, 0)->text()))
+    const std::optional<u16> certificateSize = QtHelpers::ParseHexAs<u16>(ui->tableWidget->item(0, 0)->text());
+    if (!certificateSize)
     {
         QMessageBox::warning(this, "Invalid Value",
-                "The Public Key Certificate Size must be all hexadecimal digits.\n");
+                "The Public Key Certificate Size must be at most 4 hexadecimal digits.\n");
         return;
     }
     if (ui->tableWidget->item(1, 0)->text().trimmed().length() != 10 ||
@@ -98,21 +98,22 @@ void CertificateDialog::on_pushButton_clicked()
         QMessageBox::warning(this, "Invalid Value", "The length of the Date of Generation must be 8.\n");
         return;
     }
-    if (!QtHelpers::VerifyHexString(ui->tableWidget->item(7, 0)->text()))
+    const std::optional<u32> publicExponent = QtHelpers::ParseHexAs<u32>(ui->tableWidget->item(7, 0)->text());
+    if (!publicExponent)
     {
         QMessageBox::warning(this, "Invalid Value",
-                "The Public Exponent must be all hexadecimal digits.\n");
+                "The Public Exponent must be at most 8 hexadecimal digits.\n");
         return;
     }
 
-    cert->publicKeyCertificateSize = QtHelpers::ParseHexString(ui->tableWidget->itemAt(0, 0)->text());
+    cert->publicKeyCertificateSize = *certificateSize;
     QtHelpers::ParseHexStringBuffer(ui->tableWidget->item(1, 0)->text(), cert->ownerConsoleID, 5);
     cert->ownerConsolePartNumber = ui->tableWidget->item(2, 0)->text().toStdString();
-    cert->consoleTypeFlags = (ConsoleTypeFlags)((cmbxTestKit->currentIndex() << 30) |
+    cert->consoleTypeFlags = static_cast<ConsoleTypeFlags>((cmbxTestKit->currentIndex() << 30) |
             (cmbxRecoveryGenerated->currentIndex() << 31));
-    cert->ownerConsoleType = (ConsoleType)(cmbxConsoleType->currentIndex() + 1);
+    cert->ownerConsoleType = static_cast<ConsoleType>(cmbxConsoleType->currentIndex() + 1);
     cert->dateGeneration = ui->tableWidget->item(6, 0)->text().toStdString();
-    cert->publicExponent = QtHelpers::ParseHexString(ui->tableWidget->item(7, 0)->text());
+    cert->publicExponent = *publicExponent;
 
     statusBar->showMessage("Certificate saved successfully", 3000);
 

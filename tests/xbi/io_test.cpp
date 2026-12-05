@@ -92,6 +92,12 @@ TEST(Io, BigEndianLayout)
     CHECK(io.ReadInt24() == 0x334455u, "big-endian INT24 read");
     CHECK(io.ReadDword() == 0x66778899u, "big-endian DWORD read");
     CHECK(io.ReadUInt64() == 0x0102030405060708ull, "big-endian UINT64 read");
+
+    // a value of more than 24 bits used to lose its top byte
+    io.SetPosition(2);
+    EXPECT_THROW(io.WriteInt24(0x1000000), XboxInternals::Error);
+    io.SetPosition(2);
+    CHECK(io.ReadInt24() == 0x334455u, "a rejected INT24 leaves the bytes alone");
 }
 
 TEST(Io, FileIOReadWritePosition)

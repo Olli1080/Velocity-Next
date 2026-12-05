@@ -5,6 +5,7 @@
 #include "profile/Achievements.h"
 #include "UserPrompt.h"
 
+#include <ctime>
 #include <exception>
 
 namespace ProfileEditing

@@ -8,6 +8,7 @@
 #include <functional>
 #include <algorithm>
 #include <unordered_set>
+#include <cstring>
 
 void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 {
@@ -16,7 +17,7 @@ void StfsPackage::SetBlockStatus(u32 blockNum, BlockStatusLevelZero status)
 
     u32 statusAddress = GetHashAddressOfBlock(blockNum) + 0x14;
     io->SetPosition(statusAddress);
-    io->Write((u8)status);
+    io->Write(static_cast<u8>(status));
 
     // RebuildHashes rewrites the top table from memory, so a status change that
     // is not mirrored here is lost at the next rehash.
@@ -118,10 +119,11 @@ void StfsPackage::SetNextBlock(u32 blockNum, u32 nextBlockNum)
 
 u32 StfsPackage::AllocateBlock()
 {
-    // reset the cached table
+    // reset the cached table; trueBlockNumber 0xFFFFFFFF is what marks it
+    // empty (its level is never read, and -1 is not a Level)
     cached.addressInFile = 0;
     cached.entryCount = 0;
-    cached.level = (Level)-1;
+    cached.level = Zero;
     cached.trueBlockNumber = 0xFFFFFFFF;
 
     u32 lengthToWrite = 0xFFF;
@@ -164,7 +166,7 @@ u32 StfsPackage::AllocateBlock()
 
     // allocate the necessary memory
     io->SetPosition(lengthToWrite, std::ios_base::end);
-    io->Write((u8)0);
+    io->Write(u8{0});
 
     // if the top level changed, then we need to re-load the top table
     Level newTop = CalcualateTopLevel();
@@ -187,10 +189,11 @@ u32 StfsPackage::AllocateBlock()
         // clear the top table
         memset(topTable.entries, 0, sizeof(HashEntry) * 0xAA);
 
-        topTable.entries[0].status = blockOffset << 5;
+        // blockOffset is 0 or 2, so this is 0 or 0x40
+        topTable.entries[0].status = static_cast<u8>(blockOffset << 5);
         topTable.entries[0].nextBlock = carriedFree & 0x7FFF;
         io->SetPosition(topTable.addressInFile + 0x14);
-        io->Write((u8)topTable.entries[0].status);
+        io->Write(static_cast<u8>(topTable.entries[0].status));
         io->WriteInt24(topTable.entries[0].nextBlock);
 
         // clear the top hash offset
@@ -201,7 +204,7 @@ u32 StfsPackage::AllocateBlock()
     // Write the block status
     io->SetPosition(GetHashAddressOfBlock(metaData->stfsVolumeDescriptor.allocatedBlockCount - 1) +
         0x14);
-    io->Write((u8)Allocated);
+    io->Write(static_cast<u8>(Allocated));
 
     if (topLevel == Zero)
     {
@@ -210,7 +213,7 @@ u32 StfsPackage::AllocateBlock()
             throw XboxInternals::Error("STFS: Illegal top-level block index.\n");
 
         topTable.entryCount++;
-        topTable.entries[lastBlock].status = (u8)Allocated;
+        topTable.entries[lastBlock].status = static_cast<u8>(Allocated);
         topTable.entries[lastBlock].nextBlock = kBlockChainTerminator;
     }
 
@@ -245,7 +248,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
     // allocate the memory in the file
     io->SetPosition((((blockCount <= blocksUntilTable) ? blockCount : blocksUntilTable) << 0xC) - 1,
         std::ios_base::end);
-    io->Write((u8)0);
+    io->Write(u8{0});
 
     // set blocks to allocated in hash table
     io->SetPosition(BlockToAddress((metaData->stfsVolumeDescriptor.allocatedBlockCount -
@@ -260,7 +263,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
     // allocate memory the hash table
     io->SetPosition(GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount) - 1,
         std::ios_base::end);
-    io->Write((u8)0);
+    io->Write(u8{0});
 
     blockCount -= blocksUntilTable;
 
@@ -270,7 +273,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
         // allocate the memory in the file
         io->SetPosition(0xAA000 + GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount +
             0xAA) - 1, std::ios_base::end);
-        io->Write((u8)0);
+        io->Write(u8{0});
 
         // set all the blocks to allocated
         io->SetPosition(BlockToAddress(metaData->stfsVolumeDescriptor.allocatedBlockCount) -
@@ -287,7 +290,7 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
         // allocate the extra
         io->SetPosition(GetHashTableSkipSize(metaData->stfsVolumeDescriptor.allocatedBlockCount + 0xAA) +
             (blockCount << 0xC) - 1, std::ios_base::end);
-        io->Write((u8)0);
+        io->Write(u8{0});
 
         // set all the blocks to allocated
         io->SetPosition(BlockToAddress(metaData->stfsVolumeDescriptor.allocatedBlockCount) -
@@ -312,9 +315,10 @@ u32 StfsPackage::AllocateBlocks(u32 blockCount)
         // clear the top table
         memset(topTable.entries, 0, sizeof(HashEntry) * 0xAA);
 
-        topTable.entries[0].status = blockOffset << 5;
+        // blockOffset is 0 or 2, so this is 0 or 0x40
+        topTable.entries[0].status = static_cast<u8>(blockOffset << 5);
         io->SetPosition(topTable.addressInFile + 0x14);
-        io->Write((u8)topTable.entries[0].status);
+        io->Write(static_cast<u8>(topTable.entries[0].status));
 
         // clear the top hash offset
         metaData->stfsVolumeDescriptor.blockSeparation &= 0xFD;

@@ -5,6 +5,7 @@
 #include "profile/GpdCounters.h"
 
 #include <algorithm>
+#include <ctime>
 
 namespace ProfileEditing
 {

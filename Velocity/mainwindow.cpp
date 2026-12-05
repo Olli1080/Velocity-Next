@@ -119,7 +119,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
 
             action->setIcon(game->GetDialog()->windowIcon());
             action->setData(QVariant(filename));
-            action->setProperty("titleid", QVariant((unsigned int)game->TitleID()));
+            action->setProperty("titleid", QVariant(game->TitleID()));
 
             connect(action, SIGNAL(triggered()), this, SLOT(on_actionModder_triggered()));
 
@@ -165,24 +165,22 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
                     return;
                 }
 
-                Arguments *args = new Arguments;
+                auto args = std::make_unique<Arguments>();
                 args->package = packageHandle;
                 args->fromPackageViewer = fromPackageViewer;
 
                 bool ok = false;
-                game->LoadPackage(package, &ok, static_cast<void*>(args));
+                game->LoadPackage(package, &ok, args.get());
 
                 if (!ok)
                 {
                     QMessageBox::critical(this, "Plugin Error",
                             "The modder failed to load the save game.");
-                    if (!fromPackageViewer)
-                        args->package.reset();
-                    delete args;
                     return;
                 }
 
-                game->Arguments = args;
+                game->Arguments = args.get();
+                keepPluginArguments(widget, std::move(args));
 
                 widget->setAttribute(Qt::WA_DeleteOnClose);
                 QtHelpers::AddSubWindow(ui->mdiArea, widget);
@@ -208,7 +206,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
 
             action->setIcon(gpd->GetDialog()->windowIcon());
             action->setData(QVariant(filename));
-            action->setProperty("titleid", QVariant((unsigned int)gpd->TitleID()));
+            action->setProperty("titleid", QVariant(gpd->TitleID()));
 
             connect(action, SIGNAL(triggered()), this, SLOT(on_actionModder_triggered()));
 
@@ -251,7 +249,7 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
                 QString tempPath = QDir::tempPath() + "/" + QUuid::createUuid().toString().replace("{",
                         "").replace("}", "").replace("-", "");
 
-                Arguments *args = new Arguments;
+                auto args = std::make_unique<Arguments>();
                 args->package = packageHandle;
                 args->tempFilePath = tempPath;
                 args->fromPackageViewer = fromPackageViewer;
@@ -261,23 +259,22 @@ void MainWindow::LoadPlugin(QString filename, bool addToMenu, StfsPackage *packa
 
                 auto gameGpd = std::make_shared<GameGpd>(tempPath.toStdString());
                 bool ok = false;
-                gpd->LoadGPD(gameGpd.get(), &ok, static_cast<void*>(args));
+                gpd->LoadGPD(gameGpd.get(), &ok, args.get());
 
                 if (ok)
                 {
-                    gpd->Arguments = args;
+                    gpd->Arguments = args.get();
+                    keepPluginArguments(widget, std::move(args));
 
                     widget->exec();
                     widget->close();
+                    pluginArguments.erase(widget);
                     qDebug() << loader.unload();
                 }
                 else
                 {
                     QMessageBox::critical(this, "Plugin Error",
                             "The modder failed to load the profile.");
-                    if (!fromPackageViewer)
-                        args->package.reset();
-                    delete args;
                 }
             }
             catch (const XboxInternals::Error &error)
@@ -376,22 +373,35 @@ void MainWindow::on_actionView_Wiki_triggered()
     QDesktopServices::openUrl(QUrl("https://github.com/Mordaur/Velocity-Next/wiki"));
 }
 
+void MainWindow::keepPluginArguments(QObject *dialog, std::unique_ptr<Arguments> args)
+{
+    pluginArguments[dialog] = std::move(args);
+    connect(dialog, &QObject::destroyed, this, [this, dialog]() { pluginArguments.erase(dialog); });
+}
+
 void MainWindow::PluginFinished()
 {
     IGPDModder *gpd = qobject_cast<IGPDModder*>(sender());
     IGameModder *game = qobject_cast<IGameModder*>(sender());
 
-    Arguments *args;
-    QMdiSubWindow *subWin = 0;
+    // a slot must not throw into the event loop
+    const auto found = pluginArguments.find(sender());
+    if (found == pluginArguments.end() || (!gpd && !game))
+    {
+        qWarning() << "PluginFinished from an unknown plugin";
+        return;
+    }
+    Arguments *args = found->second.get();
+    // a modder that reports twice finds its package closed after the first time
+    if (!args->package)
+        return;
+    QMdiSubWindow *subWin = nullptr;
 
     // check if a gpd modder finished
     if (gpd)
     {
         try
         {
-            // get the args
-            args = (Arguments*)gpd->Arguments;
-
             // replace the unmodified with the modified
             args->package->ReplaceFile(args->tempFilePath.toStdString(), QString("%1").arg(gpd->TitleID(), 8,
                     16, QChar('0')).toUpper().toStdString() + ".gpd");
@@ -405,7 +415,7 @@ void MainWindow::PluginFinished()
                     "The Gpd could not be replaced.\n\n" + QString::fromUtf8(error.what()));
             try
             {
-                if (args && !args->fromPackageViewer && args->package)
+                if (!args->fromPackageViewer && args->package)
                 {
                     args->package->Close();
                     args->package.reset();
@@ -415,13 +425,6 @@ void MainWindow::PluginFinished()
             return;
         }
     }
-    else if (game)
-    {
-        // get the args
-        args = (Arguments*)game->Arguments;
-    }
-    else
-        throw XboxInternals::Error("Invalid plugin finished");
 
     // properly close the sub window if it is one
     if (subWin)
@@ -764,9 +767,7 @@ void MainWindow::on_actionSTRB_File_triggered()
         if (fileName.isEmpty())
             return;
 
-        AvatarAsset *asset = new AvatarAsset(fileName.toStdString());
-
-        StrbDialog *dialog = new StrbDialog(asset, this);
+        StrbDialog *dialog = new StrbDialog(std::make_unique<AvatarAsset>(fileName.toStdString()), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
@@ -877,9 +878,8 @@ void MainWindow::on_actionGamer_Picture_Pack_Creator_triggered()
 
 void MainWindow::on_actionModder_triggered()
 {
-    if (sender())
+    if (QAction *menuAction = qobject_cast<QAction*>(sender()))
     {
-        QAction *menuAction = (QAction*)sender();
 
         // get package
         StfsPackage *package = nullptr;
@@ -914,7 +914,7 @@ void MainWindow::on_actionFATX_File_Path_triggered()
     {
         auto package = std::make_unique<StfsPackage>(fileName.toStdString());
 
-        auto dialog = new FATXPathGenDialog(package.release(), this);
+        auto dialog = new FATXPathGenDialog(std::move(package), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
@@ -1088,8 +1088,7 @@ void MainWindow::on_actionYTGR_triggered()
 
     try
     {
-        Ytgr *ytgr = new Ytgr(filePath.toStdString());
-        YtgrDialog *dialog = new YtgrDialog(ytgr, ui->statusBar, this);
+        YtgrDialog *dialog = new YtgrDialog(std::make_unique<Ytgr>(filePath.toStdString()), ui->statusBar, this);
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
     }
@@ -1112,8 +1111,7 @@ void MainWindow::on_actionXEX_triggered()
 
     try
     {
-        Xex *xex = new Xex(fileName.toStdString());
-        XexDialog *dialog = new XexDialog(xex, this);
+        XexDialog *dialog = new XexDialog(std::make_unique<Xex>(fileName.toStdString()), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();
@@ -1140,8 +1138,7 @@ void MainWindow::on_actionXUIZ_triggered()
 
     try
     {
-        Xuiz *xuiz = new Xuiz(filePath.toStdString());
-        XuizDialog *dialog = new XuizDialog(ui->statusBar, xuiz, this);
+        XuizDialog *dialog = new XuizDialog(ui->statusBar, std::make_unique<Xuiz>(filePath.toStdString()), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         QtHelpers::AddSubWindow(ui->mdiArea, dialog);
         dialog->show();

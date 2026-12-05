@@ -1,5 +1,6 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/IndexableMultiFileIO.h>
+#include <XboxInternals/Narrow.h>
 
 #include <algorithm>
 
@@ -69,7 +70,8 @@ u32 IndexableMultiFileIO::CurrentFileLength()
     }
 
     currentIO->SetPosition(0, std::ios_base::end);
-    u32 fileLen = static_cast<u32>(currentIO->GetPosition());
+    // Parts are addressed with 32-bit offsets; a longer one would wrap.
+    u32 fileLen = XboxInternals::Narrow<u32>(currentIO->GetPosition(), "MultiFileIO: The file length");
     currentIO->SetPosition(addressInFile);
     return fileLen;
 }

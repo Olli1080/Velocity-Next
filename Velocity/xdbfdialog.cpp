@@ -1,8 +1,10 @@
 #include "xdbfdialog.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "ui_xdbfdialog.h"
 
+#include <utility>
 #include <vector>
 
 XdbfDialog::XdbfDialog(QStatusBar *statusBar, std::unique_ptr<GpdBase> gpdIn, bool *modified, QWidget *parent) :
@@ -185,8 +187,8 @@ void XdbfDialog::showContextMenu(QPoint p)
 
             // open the file and get the length
             FileIO io(entryPath.toStdString());
-            io.SetPosition(0, std::ios_base::end);
-            u32 fileLen = io.GetPosition();
+            // an entry's length is 32 bits
+            const u32 fileLen = XboxInternals::Narrow<u32>(io.Length(), "The entry file");
 
             // allocate enough memory for the buffer
             std::vector<u8> entryBuff(fileLen);
@@ -238,9 +240,9 @@ void XdbfDialog::showContextMenu(QPoint p)
     }
     else if (selectedItem->text() == "Clean")
     {
-        int btn = QMessageBox::question(this, "Continue?",
+        const QMessageBox::StandardButton btn = QMessageBox::question(this, "Continue?",
                   "Cleaning the Gpd will remove all of the unused memory that is in the file. This could potentially reduce the size of the Gpd.\n\nDo you want to continue?",
-                  QMessageBox::Yes, QMessageBox::No);
+                  QMessageBox::Yes | QMessageBox::No);
 
         if (btn != QMessageBox::Yes)
             return;
@@ -280,48 +282,34 @@ XdbfDialog::~XdbfDialog()
 
 std::optional<Entry> XdbfDialog::indexToEntry(u32 index)
 {
-    Entry toReturn;
+    // The tree lists the entry tables in this order; walk them until the row
+    // falls inside one.
+    const std::pair<size_t, EntryType> tables[] = {
+        {gpd->xdbf->achievements.entries.size(), Achievement},
+        {gpd->xdbf->images.size(), Image},
+        {gpd->xdbf->settings.entries.size(), Setting},
+        {gpd->xdbf->titlesPlayed.entries.size(), Title},
+        {gpd->xdbf->strings.size(), String},
+        {gpd->xdbf->avatarAwards.entries.size(), AvatarAward},
+    };
 
-    u32 count = 0;
-    if (index < (count += gpd->xdbf->achievements.entries.size()))
+    u32 offset = index;
+    for (const auto &[size, type] : tables)
     {
-        toReturn.index = index;
-        toReturn.type = Achievement;
-    }
-    else if (index < (count += gpd->xdbf->images.size()))
-    {
-        toReturn.index = index - gpd->xdbf->achievements.entries.size();
-        toReturn.type = Image;
-    }
-    else if (index < (count += gpd->xdbf->settings.entries.size()))
-    {
-        toReturn.index = index - (count - gpd->xdbf->settings.entries.size());
-        toReturn.type = Setting;
-    }
-    else if (index < (count += gpd->xdbf->titlesPlayed.entries.size()))
-    {
-        toReturn.index = index - (count - gpd->xdbf->titlesPlayed.entries.size());
-        toReturn.type = Title;
-    }
-    else if (index < (count += gpd->xdbf->strings.size()))
-    {
-        toReturn.index = index - (count - gpd->xdbf->strings.size());
-        toReturn.type = String;
-    }
-    else if (index < (count += gpd->xdbf->avatarAwards.entries.size()))
-    {
-        toReturn.index = index - (count - gpd->xdbf->avatarAwards.entries.size());
-        toReturn.type = AvatarAward;
-    }
-    else
-    {
-        // The row does not map onto any backend entry (stale tree, header row,
-        // or an invalid index), so do not hand callers a default-constructed
-        // entry that they would index vectors with.
-        return std::nullopt;
+        if (offset < size)
+        {
+            Entry toReturn;
+            toReturn.index = offset;
+            toReturn.type = type;
+            return toReturn;
+        }
+        offset -= static_cast<u32>(size);    // size <= offset, so it fits a u32
     }
 
-    return toReturn;
+    // The row does not map onto any backend entry (stale tree, header row,
+    // or an invalid index), so do not hand callers a default-constructed
+    // entry that they would index vectors with.
+    return std::nullopt;
 }
 
 void XdbfDialog::on_treeWidget_doubleClicked(const QModelIndex &index)

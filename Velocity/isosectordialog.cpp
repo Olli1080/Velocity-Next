@@ -2,6 +2,9 @@
 #include "ui_isosectordialog.h"
 #include <QString>
 
+#include <algorithm>
+#include <limits>
+
 IsoSectorDialog::IsoSectorDialog(XboxInternals::Iso::IsoImage *iso, QWidget *parent)
     : QDialog(parent), ui(new Ui::IsoSectorDialog), iso_(iso)
 {
@@ -10,7 +13,9 @@ IsoSectorDialog::IsoSectorDialog(XboxInternals::Iso::IsoImage *iso, QWidget *par
     
     // Set maximum sector value
     ui->spnSector->setMinimum(0);
-    ui->spnSector->setMaximum(iso_->GetTotalSectors());
+    // a spin box counts in int; a disc image has far fewer sectors than that
+    ui->spnSector->setMaximum(static_cast<int>(
+            std::min<u64>(iso_->GetTotalSectors(), std::numeric_limits<int>::max())));
     
     // Connect signal
     connect(ui->spnSector, QOverload<int>::of(&QSpinBox::valueChanged),

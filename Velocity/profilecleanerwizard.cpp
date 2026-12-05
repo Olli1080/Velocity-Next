@@ -48,7 +48,7 @@ void ProfileCleanerWizard::on_pushButton_clicked()
 
     QFileInfo fileInfo(filePath);
     ui->lblStartSize->setText(QString::fromStdString(ByteSizeToString(fileInfo.size())));
-    initialSize = fileInfo.size();
+    initialSize = static_cast<u64>(fileInfo.size());     // a file size is never negative
 
     // a profile chosen earlier is dropped, whether or not this one opens
     profile.reset();
@@ -115,8 +115,8 @@ void ProfileCleanerWizard::clean()
 
                 if (op == Purify && !exceptions.contains(files.at(i).fileName()))
                 {
-                    u32 offset = 0, settingCount = gpd.settings.size();
-                    for (u32 i = 0; i < settingCount; i++)
+                    size_t offset = 0, settingCount = gpd.settings.size();
+                    for (size_t settingIndex = 0; settingIndex < settingCount; settingIndex++)
                     {
                         if (gpd.settings.at(offset).entry.id == GamercardTitleAchievementsEarned ||
                                 gpd.settings.at(offset).entry.id == GamercardTitleCredEarned)
@@ -127,8 +127,8 @@ void ProfileCleanerWizard::clean()
                 }
                 if ((op == Purify || op == Sweep) && !exceptions.contains(files.at(i).fileName()))
                 {
-                    u32 offset = 0, imageCount = gpd.images.size();
-                    for (u32 i = 0; i < imageCount; i++)
+                    size_t offset = 0, imageCount = gpd.images.size();
+                    for (size_t imageIndex = 0; imageIndex < imageCount; imageIndex++)
                     {
                         if (gpd.images.at(offset).entry.id == TitleInformation)
                             offset++;
@@ -227,7 +227,7 @@ void ProfileCleanerWizard::clean()
 
     QFileInfo info(newProfilePath);
     ui->lblEndSize->setText(QString::fromStdString(ByteSizeToString(info.size())));
-    ui->lblDataRemoved->setText(QString::fromStdString(ByteSizeToString(initialSize - info.size())));
+    ui->lblDataRemoved->setText(QString::fromStdString(ByteSizeToString(initialSize > static_cast<u64>(info.size()) ? initialSize - static_cast<u64>(info.size()) : 0)));
 
     // move the cleaned profile to the old location
     QFile::remove(profilePath);
@@ -260,13 +260,13 @@ void ProfileCleanerWizard::extractAll(StfsFileListing *f, QString parentDirector
     }
 }
 
-void ProfileCleanerWizard::deleteAllRecursive(QDir directory)
+void ProfileCleanerWizard::deleteAllRecursive(QDir folder)
 {
-    QFileInfoList files = directory.entryInfoList(QDir::Files);
+    QFileInfoList files = folder.entryInfoList(QDir::Files);
     for (int i = 0; i < files.size(); i++)
         QFile::remove(files.at(i).absoluteFilePath());
     QApplication::processEvents();
-    QFileInfoList dirs = directory.entryInfoList(QDir::Dirs);
+    QFileInfoList dirs = folder.entryInfoList(QDir::Dirs);
     for (int i = 2; i < dirs.size(); i++)
     {
         QDir d;
@@ -275,7 +275,7 @@ void ProfileCleanerWizard::deleteAllRecursive(QDir directory)
     }
 }
 
-void ProfileCleanerWizard::injectAll(StfsPackage *profile, QDir currentDirectory,
+void ProfileCleanerWizard::injectAll(StfsPackage *package, QDir currentDirectory,
         QString currentStfsDir)
 {
     try
@@ -283,7 +283,7 @@ void ProfileCleanerWizard::injectAll(StfsPackage *profile, QDir currentDirectory
         QFileInfoList files = currentDirectory.entryInfoList(QDir::Files);
         for (int i = 0; i < files.size(); i++)
         {
-            profile->InjectFile(files.at(i).absoluteFilePath().toStdString(),
+            package->InjectFile(files.at(i).absoluteFilePath().toStdString(),
                     currentStfsDir.toStdString() + files.at(i).fileName().toStdString());
             QApplication::processEvents();
         }
@@ -291,8 +291,8 @@ void ProfileCleanerWizard::injectAll(StfsPackage *profile, QDir currentDirectory
         for (int i = 2; i < dirs.size(); i++)
         {
             qDebug() << "dirname: " << dirs.at(i).baseName();
-            profile->CreateFolder(currentStfsDir.toStdString() + dirs.at(i).baseName().toStdString());
-            injectAll(profile, QDir(currentDirectory.absolutePath() + "/" + dirs.at(i).fileName() + "/"),
+            package->CreateFolder(currentStfsDir.toStdString() + dirs.at(i).baseName().toStdString());
+            injectAll(package, QDir(currentDirectory.absolutePath() + "/" + dirs.at(i).fileName() + "/"),
                       currentStfsDir + dirs.at(i).fileName() + "\\");
         }
     }

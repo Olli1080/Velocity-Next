@@ -1,6 +1,16 @@
 #include "transferflagsdialog.h"
 #include "ui_transferflagsdialog.h"
 
+namespace
+{
+    // The flag bit an item in the list stands for. The dialog writes that text
+    // itself, "0x" and one of the eight bit values, so it always parses.
+    u8 FlagValue(const QTreeWidgetItem *item)
+    {
+        return QtHelpers::ParseHexAs<u8>(item->text(1)).value_or(0);
+    }
+}
+
 TransferFlagsDialog::TransferFlagsDialog(QStatusBar *statusBar, u8 *flags, QWidget *parent) :
     QDialog(parent), ui(new Ui::TransferFlagsDialog), flags(flags), statusBar(statusBar)
 {
@@ -85,7 +95,7 @@ void TransferFlagsDialog::showRemoveContextMenu(QPoint pos)
         ui->comboBox->addItem(item->text(0));
 
         // add it to the available
-        Flag flag = { item->text(0), (u8)QtHelpers::ParseHexString(item->text(1)) };
+        Flag flag = { item->text(0), FlagValue(item) };
         availableFlags.push_back(flag);
 
         delete item;
@@ -125,7 +135,7 @@ void TransferFlagsDialog::on_pushButton_3_clicked()
     for (int i = 0; i <  ui->treeWidget->topLevelItemCount(); i++)
     {
         QTreeWidgetItem *item = ui->treeWidget->topLevelItem(i);
-        *flags |= QtHelpers::ParseHexString(item->text(1));
+        *flags |= FlagValue(item);
     }
 
     statusBar->showMessage("Transfer flags saved successfully", 3000);

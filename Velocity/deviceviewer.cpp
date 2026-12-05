@@ -113,7 +113,7 @@ void DeviceViewer::showInformation(const QString &title, const QString &message)
 
 bool DeviceViewer::confirm(const QString &title, const QString &question)
 {
-    return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
+    return QMessageBox::question(this, title, question, QMessageBox::Yes | QMessageBox::No) ==
             QMessageBox::Yes;
 }
 
@@ -453,9 +453,10 @@ void DeviceViewer::showContextMenu(QPoint point)
         }
         else if (selectedItem->text() == "Copy Selected to Local Disk")
         {
-            QList<void*> filesToExtract;
+            // the job keeps copies, so a refresh cannot pull the entries away
+            FatxExtractJob job{browser->currentDrive(), {}, QString::fromStdString(FullPath(*folder)), {}};
             for (FatxFileEntry *file : browser->filesBelow(SelectedEntries()))
-                filesToExtract.push_back(file);
+                job.files.push_back(*file);
 
             // get the save path
             QString path = QFileDialog::getExistingDirectory(this, "Save Location",
@@ -465,9 +466,7 @@ void DeviceViewer::showContextMenu(QPoint point)
                 return;
 
             // save the file to the local disk
-            MultiProgressDialog *dialog = new MultiProgressDialog(OpExtract, FileSystemFATX,
-                    browser->currentDrive(), path + "/", filesToExtract, this,
-                    QString::fromStdString(FullPath(*folder)));
+            MultiProgressDialog *dialog = new MultiProgressDialog(std::move(job), path + "/", this);
             dialog->setModal(true);
             dialog->show();
             dialog->start();
@@ -489,11 +488,7 @@ void DeviceViewer::showContextMenu(QPoint point)
             if (toInjectPaths.size() == 0)
                 return;
 
-            QList<void*> files;
-            for (int i = 0; i < toInjectPaths.size(); i++)
-                files.push_back(new QString(toInjectPaths.at(i)));
-
-            InjectFiles(files, "");
+            InjectFiles(toInjectPaths, "");
         }
         else if (selectedItem->text() == "Copy Folder Here")
         {
@@ -502,7 +497,7 @@ void DeviceViewer::showContextMenu(QPoint point)
             if (source == "")
                 return;
 
-            QList<void*> files;
+            QStringList files;
             GetSubFilesLocal(source, files);
 
             InjectFiles(files, QFileInfo(source).path());
@@ -534,17 +529,13 @@ void DeviceViewer::showContextMenu(QPoint point)
     }
 }
 
-void DeviceViewer::InjectFiles(QList<void*> files, QString rootPath)
+void DeviceViewer::InjectFiles(const QStringList &files, const QString &rootPath)
 {
-    MultiProgressDialog *dialog = new MultiProgressDialog(OpInject, FileSystemFATX, browser->currentDrive(),
-            "", files, this, rootPath, browser->currentFolder());
+    MultiProgressDialog *dialog = new MultiProgressDialog(
+            FatxInjectJob{browser->currentDrive(), files, browser->currentFolder(), rootPath}, "", this);
     dialog->setModal(true);
     dialog->show();
     dialog->start();
-
-    // The FATX inject path reads these as QString* and never owns them.
-    for (void *file : files)
-        delete static_cast<QString *>(file);
 
     browser->updateSpace();
     browser->refresh();
@@ -680,8 +671,8 @@ void DeviceViewer::on_treeWidget_doubleClicked(const QModelIndex &index)
 {
     try
     {
-        // get the item
-        QTreeWidgetItem *item = (QTreeWidgetItem*)index.internalPointer();
+        // get the item; a QTreeWidget's model keeps it as the index's pointer
+        QTreeWidgetItem *item = static_cast<QTreeWidgetItem*>(index.internalPointer());
 
         if (OpenFileEntry(item))
             return;
@@ -803,11 +794,11 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
                 return nullptr;
 
             auto stream = std::make_unique<StreamBaseDevice>(extents, entry->fileSize,
-                    [client, handle](u64 offset, u8 *data, u32 length) {
+                    [client, handle](u64 offset, u8 *buffer, u32 length) {
                 const QByteArray chunk = client->readAt(handle, offset, length);
                 if (static_cast<u32>(chunk.size()) != length)
                     throw XboxInternals::Error("helper: short read while streaming video");
-                std::memcpy(data, chunk.constData(), length);
+                std::memcpy(buffer, chunk.constData(), length);
             });
             if (!stream->open(QIODevice::ReadOnly))
                 throw XboxInternals::Error("Could not open the video stream.");
@@ -1057,11 +1048,11 @@ void DeviceViewer::on_btnBack_clicked()
     browser->goBack();
 }
 
-void DeviceViewer::GetSubFilesLocal(QString parent, QList<void*> &files)
+void DeviceViewer::GetSubFilesLocal(QString parent, QStringList &files)
 {
     QDir dir(parent);
-    foreach (QFileInfo file, dir.entryInfoList(QDir::Files))
-        files.push_back(new QString(file.filePath()));
+    for (const QFileInfo &file : dir.entryInfoList(QDir::Files))
+        files.push_back(file.filePath());
 
     QFileInfoList dirs = dir.entryInfoList(QDir::NoDotAndDotDot | QDir::Dirs);
     for (int i = 0; i < dirs.size(); i++)
@@ -1155,13 +1146,13 @@ void DeviceViewer::onDragDropped(QDropEvent *event)
 
     const QString rootPath = QFileInfo(localPaths.first()).absolutePath();
 
-    QList<void*> files;
+    QStringList files;
     for (const QString &rawPath : localPaths)
     {
         if (QFileInfo(rawPath).isDir())
             GetSubFilesLocal(rawPath, files);
         else
-            files.push_back(new QString(rawPath));
+            files.push_back(rawPath);
     }
 
     InjectFiles(files, rootPath);
@@ -1189,11 +1180,10 @@ void DeviceViewer::on_btnBackup_clicked()
     if (savePath == "")
         return;
 
-    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, drive, OpBackup, "",
-            savePath, nullptr, this);
-    dialog->setModal(true);
-    dialog->show();
-    dialog->start();
+    SingleProgressDialog dialog(FatxBackupJob{drive, savePath}, this);
+    dialog.setModal(true);
+    dialog.show();
+    dialog.start();
 }
 
 void DeviceViewer::on_btnRestore_clicked()
@@ -1208,11 +1198,12 @@ void DeviceViewer::on_btnRestore_clicked()
     if (openPath == "")
         return;
 
-    SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemFATX, drive, OpRestore, "",
-            openPath, nullptr, this);
-    dialog->setModal(true);
-    dialog->show();
-    dialog->start();
+    {
+        SingleProgressDialog dialog(FatxRestoreJob{drive, openPath}, this);
+        dialog.setModal(true);
+        dialog.show();
+        dialog.start();
+    }
 
     // the drive's name and folders may all have changed
     browser->reloadDrive();

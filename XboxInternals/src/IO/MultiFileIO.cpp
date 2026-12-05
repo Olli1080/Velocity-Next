@@ -1,6 +1,7 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/MultiFileIO.h>
 
+#include <algorithm>
 #include <memory>
 
 MultiFileIO::MultiFileIO(std::vector<std::string> filePaths) : pos(0), currentIOIndex(0)
@@ -46,7 +47,7 @@ void MultiFileIO::SetPosition(u64 position, std::ios_base::seekdir dir)
             position -= files.at(i)->Length();
         else
         {
-            currentIOIndex = i;
+            currentIOIndex = static_cast<u32>(i);    // files are counted in a u32
             files.at(i)->SetPosition(position);
             break;
         }
@@ -76,8 +77,9 @@ void MultiFileIO::WriteBytes(u8 *buffer, u32 len)
         // if we can't, we must calculate how much we should read each time
         while (len > 0)
         {
-        u32 WriteCount = (files.at(currentIOIndex)->Length() > files.at(currentIOIndex)->GetPosition() +
-            len) ? len : (files.at(currentIOIndex)->Length() - files.at(currentIOIndex)->GetPosition());
+        // the rest of the current file, but no more than len
+        const u32 WriteCount = static_cast<u32>(std::min<u64>(len,
+                files.at(currentIOIndex)->Length() - files.at(currentIOIndex)->GetPosition()));
         files.at(currentIOIndex)->WriteBytes(buffer + offset, WriteCount);
             offset += WriteCount;
             len -= WriteCount;
@@ -98,6 +100,11 @@ void MultiFileIO::Flush()
 
 void MultiFileIO::ReadBytes(u8 *outBuffer, u32 len)
 {
+    // Past the last file each step would read nothing, and the loop below
+    // would never end.
+    if (len > lengthOfFiles - pos)
+        throw XboxInternals::Error("MultiFileIO: Requested read length is too large.\n");
+
     u32 offset = 0;
 
     // check to see if we can read straight from the current stream
@@ -106,8 +113,9 @@ void MultiFileIO::ReadBytes(u8 *outBuffer, u32 len)
         // if we can't, we must calculate how much we should read each time
         while (len > 0)
         {
-        u32 readCount = (files.at(currentIOIndex)->Length() > files.at(currentIOIndex)->GetPosition() +
-            len) ? len : (files.at(currentIOIndex)->Length() - files.at(currentIOIndex)->GetPosition());
+        // the rest of the current file, but no more than len
+        const u32 readCount = static_cast<u32>(std::min<u64>(len,
+                files.at(currentIOIndex)->Length() - files.at(currentIOIndex)->GetPosition()));
         files.at(currentIOIndex)->ReadBytes(outBuffer + offset, readCount);
             offset += readCount;
             len -= readCount;

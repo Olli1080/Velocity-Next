@@ -1,6 +1,7 @@
 #include "profileeditor.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "ui_profileeditor.h"
 
 #include <QSignalBlocker>
@@ -153,9 +154,9 @@ void ProfileEditor::showAvatarContextMenu(QPoint point)
         return;
     else if (selectedItem->text() == "Download Award")
     {
-        int button = QMessageBox::question(this, "Warning",
+        const QMessageBox::StandardButton button = QMessageBox::question(this, "Warning",
                 "You are about to download an avatar award file. Unfortunately the awards downloaded like this will only work on a JTAG/RGH/Dev.\n\nDo you want to continue?",
-                QMessageBox::Yes, QMessageBox::No);
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 
         if (button != QMessageBox::Yes)
             return;
@@ -247,7 +248,8 @@ void ProfileEditor::onAssetsDoneDownloading()
         QBuffer buffThumb(&baThumb);
         buffThumb.open(QIODevice::WriteOnly);
         ui->imgAw->pixmap().save(&buffThumb, "PNG");
-        newAsset.InjectData((u8*)baThumb.data(), baThumb.length(), "icon.png");
+        newAsset.InjectData(reinterpret_cast<u8*>(baThumb.data()),
+                XboxInternals::Narrow<u32>(baThumb.length(), "The thumbnail"), "icon.png");
 
         QByteArray baScaled;
         QBuffer buffScaled(&baScaled);
@@ -574,7 +576,7 @@ void ProfileEditor::showInformation(const QString &title, const QString &message
 
 bool ProfileEditor::confirm(const QString &title, const QString &question)
 {
-    return QMessageBox::question(this, title, question, QMessageBox::Yes, QMessageBox::No) ==
+    return QMessageBox::question(this, title, question, QMessageBox::Yes | QMessageBox::No) ==
             QMessageBox::Yes;
 }
 
@@ -834,9 +836,9 @@ void ProfileEditor::requestAwardImage(const QString &url, u32 titleId, u32 image
 
 void ProfileEditor::replyFinishedAwImg(QNetworkReply *aReply)
 {
-    const QByteArray data = aReply->readAll();
-    const QImage image = (data.isEmpty() || data.contains("File not found.")) ? QImage() :
-            QImage::fromData(data);
+    const QByteArray imageData = aReply->readAll();
+    const QImage image = (imageData.isEmpty() || imageData.contains("File not found.")) ? QImage() :
+            QImage::fromData(imageData);
 
     // Only the award still on screen gets to show its image.
     if (aReply->request().url().toString() == pendingAwardImageUrl)

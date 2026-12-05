@@ -1,6 +1,8 @@
 #include <XboxInternals/Fatx/XContentDevice.h>
 #include <XboxInternals/Utils.h>
 
+#include <cctype>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 
@@ -180,11 +182,13 @@ bool XContentDevice::LoadDevice(void(*progress)(void*, bool), void *arg)
 
             // XContentDeviceSharedItem needs the size of just the root file descriptor for SVOD systems so we need to subtract
             // off the size of all the data files, this doesn't affect STFS packages at all
-            u32 rootFileSize = items.at(x).GetFileSize() - items.at(x).content->metaData->dataFileCombinedSize;
+            // An item without a readable header is skipped; check before the
+            // header is used for the size below.
+            if (!items.at(x).content)
+                continue;
+            u64 rootFileSize = items.at(x).GetFileSize() - items.at(x).content->metaData->dataFileCombinedSize;
             XContentDeviceSharedItem item(items.at(x).GetPathOnDevice(), items.at(x).GetRawName(),
                                           items.at(x).content, rootFileSize, items.at(x).GetContentFilePaths());
-            if (!item.content)
-                continue;
 
             switch (item.content->metaData->contentType)
             {
@@ -253,7 +257,7 @@ u64 XContentDevice::GetFreeMemory(void(*progress)(void*, bool), void *arg, bool 
 
 u64 XContentDevice::GetTotalMemory()
 {
-    return (u64)content->clusterCount * (u64)content->clusterSize;
+    return static_cast<u64>(content->clusterCount) * static_cast<u64>(content->clusterSize);
 }
 
 std::wstring XContentDevice::GetName()
@@ -616,7 +620,7 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
                 progress(arg, false);
 
             // this might not be a valid STFS or SVOD package, so we have to do try {} catch {}
-            std::shared_ptr<IXContentHeader> content;
+            std::shared_ptr<IXContentHeader> header;
             std::vector<std::string> contentFilePaths;
             try
             {
@@ -624,12 +628,12 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
 
                 if (fileSystem == FileSystemSTFS)
                 {
-                    content = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageDeleteIO | StfsPackageDontReadFileListing);
+                    header = std::make_shared<StfsPackage>(new FatxIO(io), StfsPackageDeleteIO | StfsPackageDontReadFileListing);
                 }
                 else if (fileSystem == FileSystemSVOD)
                 {
                     std::string rootFilePath = entry->path + entry->name;
-                    content = std::make_shared<SVOD>(rootFilePath, drive, false);
+                    header = std::make_shared<SVOD>(rootFilePath, drive, false);
 
                     // SVOD systems have data files where the actual content is stored; they're in a folder in the same
                     // directory as the header file with the name {HEADER_FILE_NAME}.data
@@ -652,7 +656,7 @@ void XContentDevice::GetAllContentItems(FatxFileEntry &titleFolder, std::vector<
                 continue;
             }
 
-            XContentDeviceItem item(contentPackage, content, contentFilePaths);
+            XContentDeviceItem item(contentPackage, header, contentFilePaths);
 
             itemsFound.push_back(item);
 

@@ -38,11 +38,11 @@ namespace
         void showPath(const QString &shown) override { path = shown; }
         void setBackEnabled(bool enabled) override { backEnabled = enabled; }
         void revealLocation(const Location &location) override { revealed.append(location); }
-        void setBusy(bool busy, bool lockInput) override
+        void setBusy(bool isBusy, bool lockInput) override
         {
-            this->busy = busy;
+            this->busy = isBusy;
             if (lockInput)
-                locked = busy;
+                locked = isBusy;
         }
         QString askFolderName() override { return folderName; }
         QString askEntryName(const QString &current, bool previousWasInvalid) override

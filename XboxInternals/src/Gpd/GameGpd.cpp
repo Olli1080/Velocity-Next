@@ -1,6 +1,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/GameGpd.h>
 
+#include <cstring>
+
 
 GameGpd::GameGpd(std::string filePath) : GpdBase(filePath), filePath(filePath)
 {
@@ -51,16 +53,14 @@ AchievementEntry GameGpd::readAchievementEntry(XdbfEntry entry)
     toReturn.unlockedDescription = io->ReadWString();
     toReturn.lockedDescription = io->ReadWString();
 
-    toReturn.initialLength = 0x1C + ((toReturn.name.size() + toReturn.unlockedDescription.size() +
-            toReturn.lockedDescription.size() + 3) * 2);
+    toReturn.initialLength = XdbfHelpers::EntryLength(0x1C, {toReturn.name, toReturn.unlockedDescription, toReturn.lockedDescription});
 
     return toReturn;
 }
 
 void GameGpd::WriteAchievementEntry(AchievementEntry *entry)
 {
-    u32 calculatedLength = 0x1C + ((entry->name.size() + entry->unlockedDescription.size() +
-            entry->lockedDescription.size() + 3) * 2);
+    u32 calculatedLength = XdbfHelpers::EntryLength(0x1C, {entry->name, entry->unlockedDescription, entry->lockedDescription});
     if (calculatedLength != entry->initialLength)
     {
         // adjust the memory if the length changed
@@ -90,7 +90,7 @@ void GameGpd::WriteAchievementEntry(AchievementEntry *entry)
               because a timestamp of 0000-00-00 00:00:00.123
               surely wouldn't be suspicious.
             */
-            io->Write((u64)0);
+            io->Write(u64{0});
         else
         {
             FileTime time = XdbfHelpers::TimeTtoFILETIME(entry->unlockTime, entry->unlockTimeMilliseconds);
@@ -111,10 +111,9 @@ void GameGpd::WriteAchievementEntry(AchievementEntry *entry)
     io->Flush();
 }
 
-void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thumbnailLen)
+void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnailData, u32 thumbnailLen)
 {
-    u32 entryLen = 0x1C + ((entry->name.size() + entry->unlockedDescription.size() +
-            entry->lockedDescription.size() + 3) * 2);
+    u32 entryLen = XdbfHelpers::EntryLength(0x1C, {entry->name, entry->unlockedDescription, entry->lockedDescription});
     entry->initialLength = entryLen;
 
     // get the next id for the achievement
@@ -136,11 +135,13 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thum
     WriteAchievementEntry(entry);
 
     // make sure an image was provided
-    if (thumbnail == NULL)
+    if (thumbnailData == nullptr)
         return;
 
     // make sure that the image is a PNG
-    if (*(u32*)thumbnail != 0x474E5089)
+    constexpr u8 pngSignature[4] = { 0x89, 'P', 'N', 'G' };
+    if (thumbnailLen < sizeof pngSignature ||
+            std::memcmp(thumbnailData, pngSignature, sizeof pngSignature) != 0)
         throw XboxInternals::Error("Gpd: Error creating image entry. Image must be a PNG.\n");
 
     // create a new image entry for the thumbnail
@@ -148,11 +149,11 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thum
 
     // Write the image to the file
     io->SetPosition(xdbf->GetRealAddress(imageEntry.addressSpecifier));
-    io->Write(thumbnail, thumbnailLen);
+    io->Write(thumbnailData, thumbnailLen);
 
     // add the image to the vector
     ImageEntry image;
-    image.image.assign(thumbnail, thumbnail + thumbnailLen);
+    image.image.assign(thumbnailData, thumbnailData + thumbnailLen);
     image.length = thumbnailLen;
     image.entry = imageEntry;
 
@@ -164,7 +165,7 @@ void GameGpd::CreateAchievement(AchievementEntry *entry, u8 *thumbnail, u32 thum
 
 std::string GameGpd::GetAchievementType(AchievementEntry *entry)
 {
-    return XdbfHelpers::AchievementTypeToString((AchievementFlags)(entry->flags & 7));
+    return XdbfHelpers::AchievementTypeToString(static_cast<AchievementFlags>(entry->flags & 7));
 }
 
 void GameGpd::DeleteAchievement(AchievementEntry *entry)

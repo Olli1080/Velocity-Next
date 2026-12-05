@@ -10,6 +10,7 @@
 #include "../Gpd/XdbfHelpers.h"
 #include "../Cryptography/XeCrypt.h"
 
+#include <ctime>
 #include <iostream>
 #include <vector>
 

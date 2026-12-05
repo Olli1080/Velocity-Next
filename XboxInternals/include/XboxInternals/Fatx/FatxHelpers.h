@@ -4,11 +4,22 @@
 #ifndef FATXHELPERS_H
 #define FATXHELPERS_H
 
-#define DOWN_TO_NEAREST_SECTOR(x) (0xFFFFFFFFFFFFFE00 & x)
-#define UP_TO_NEAREST_SECTOR(x) ((x + 0x1FF) & 0xFFFFFFFFFFFFFE00)
-
 #include <XboxInternals/Types.h>
 #include <XboxInternals/Export.h>
+
+inline constexpr int FAT_SECTOR_SIZE = 0x200;
+
+// The start of the 512-byte sector an offset lies in, and the next sector
+// boundary at or after it.
+constexpr u64 DownToNearestSector(u64 offset)
+{
+    return offset & ~static_cast<u64>(0x1FF);
+}
+
+constexpr u64 UpToNearestSector(u64 offset)
+{
+    return (offset + 0x1FF) & ~static_cast<u64>(0x1FF);
+}
 
 class XBOXINTERNALSSHARED_EXPORT FATXHelpers
 {

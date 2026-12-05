@@ -21,7 +21,7 @@ public:
     virtual ~BaseIO();
 
     // set the byte order in which to read the bytes
-    void SetEndian(EndianType byteOrder);
+    void SetEndian(EndianType endianType);
 
     // swap the endianess
     void SwapEndian();

@@ -6,6 +6,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
 
+#include <cstring>
+
 static QByteArray FileDigest(const QString &path)
 {
     QFile file(path);
@@ -140,15 +142,11 @@ void SvodDialog::showFileContextMenu(QPoint pos)
             return;
 
         // get a list of all the files to extract
-        QList<void*> list;
-        foreach (QTreeWidgetItem *item, ui->treeWidget->selectedItems())
-        {
-            GdfxFileEntry *entry = item->data(0, Qt::UserRole).value<GdfxFileEntry*>();
-            list.push_back(entry);
-        }
+        SvodExtractJob job{svod, {}};
+        for (QTreeWidgetItem *item : ui->treeWidget->selectedItems())
+            job.files.push_back(*item->data(0, Qt::UserRole).value<GdfxFileEntry*>());
 
-        MultiProgressDialog *dialog = new MultiProgressDialog(OpExtract, FileSystemSVOD, svod,
-                savePath + "/", list, this);
+        MultiProgressDialog *dialog = new MultiProgressDialog(std::move(job), savePath + "/", this);
         dialog->setModal(true);
         dialog->show();
         dialog->start();
@@ -161,11 +159,11 @@ void SvodDialog::showFileContextMenu(QPoint pos)
         if (filePath == "")
             return;
 
-        SingleProgressDialog *dialog = new SingleProgressDialog(FileSystemSVOD, svod, OpReplace,
-                QString::fromStdString(entry->filePath + entry->name), filePath, nullptr, this);
-        dialog->setModal(true);
-        dialog->show();
-        dialog->start();
+        SingleProgressDialog dialog(
+                SvodReplaceJob{svod, QString::fromStdString(entry->filePath + entry->name), filePath}, this);
+        dialog.setModal(true);
+        dialog.show();
+        dialog.start();
     }
 }
 
@@ -326,10 +324,10 @@ void SvodDialog::on_btnResign_clicked()
     // make sure the console ids match
     if (memcmp(consoleID, svod->metadata->certificate.ownerConsoleID, 5) != 0)
     {
-        QMessageBox::StandardButton btn = (QMessageBox::StandardButton)QMessageBox::question(this,
+        QMessageBox::StandardButton btn = QMessageBox::question(this,
                 "Continue?",
                 "The KeyVault provided is not from the console where this SVOD system was signed. This system will show up as corrupt on the original console. Unless you know what you're doing, choose no.\n\nAre you sure that you want to contiure?",
-                QMessageBox::No, QMessageBox::Yes);
+                QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (btn != QMessageBox::Yes)
             return;
     }

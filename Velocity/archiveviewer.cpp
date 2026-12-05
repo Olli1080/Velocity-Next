@@ -55,9 +55,9 @@ namespace
     QString FormatSize(qint64 size)
     {
         if (size > 1024 * 1024)
-            return QString::number(size / 1024.0 / 1024.0, 'f', 2) + " MB";
+            return QString::number(static_cast<double>(size) / 1024.0 / 1024.0, 'f', 2) + " MB";
         if (size > 1024)
-            return QString::number(size / 1024.0, 'f', 2) + " KB";
+            return QString::number(static_cast<double>(size) / 1024.0, 'f', 2) + " KB";
         return QString::number(size) + " bytes";
     }
 

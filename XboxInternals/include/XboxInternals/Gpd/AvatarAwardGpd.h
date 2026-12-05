@@ -5,7 +5,6 @@
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <iostream>
-#include <stdio.h>
 
 #include <XboxInternals/Export.h>
 
@@ -59,5 +58,4 @@ private:
     // Description: get the next award index, for the id of a new entry
     u16 getNextAwardIndex();
 };
-
 

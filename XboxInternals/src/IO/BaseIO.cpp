@@ -1,6 +1,7 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/BaseIO.h>
 #include <XboxInternals/ByteOrder.h>
+#include <XboxInternals/Narrow.h>
 #include <vector>
 #include <bit>
 
@@ -17,9 +18,9 @@ BaseIO::~BaseIO()
 
 }
 
-void BaseIO::SetEndian(EndianType byteOrder)
+void BaseIO::SetEndian(EndianType endianType)
 {
-    this->byteOrder = byteOrder;
+    this->byteOrder = endianType;
 }
 
 EndianType BaseIO::GetEndian()
@@ -36,7 +37,7 @@ u8 BaseIO::ReadByte()
 
 i16 BaseIO::ReadInt16()
 {
-    return (i16)ReadWord();
+    return static_cast<i16>(ReadWord());
 }
 
 u16 BaseIO::ReadWord()
@@ -72,7 +73,7 @@ u32 BaseIO::ReadInt24(EndianType et)
 
 i32 BaseIO::ReadInt32()
 {
-    return (i32)ReadDword();
+    return static_cast<i32>(ReadDword());
 }
 
 u32 BaseIO::ReadDword()
@@ -88,7 +89,7 @@ u32 BaseIO::ReadDword()
 
 i64 BaseIO::ReadInt64()
 {
-    return (i64)ReadUInt64();
+    return static_cast<i64>(ReadUInt64());
 }
 
 u64 BaseIO::ReadUInt64()
@@ -199,6 +200,10 @@ void BaseIO::Write(u16 w)
 
 void BaseIO::WriteInt24(u32 value, EndianType et)
 {
+    // the top byte would be dropped without a word
+    if (value > 0xFFFFFF)
+        throw XboxInternals::Error("BaseIO: Value does not fit in 24 bits.\n");
+
     EndianType orig = byteOrder;
     if(et != Default)
         byteOrder = et;
@@ -229,13 +234,17 @@ void BaseIO::Write(u64 qw)
 
 void BaseIO::Write(std::string s, int forceLen, bool nullTerminating, u8 nullTerminator)
 {
-    WriteBytes((u8*)s.c_str(), s.length() + nullTerminating);
+    // A string longer than its fixed-length field would overwrite whatever
+    // follows the field.
+    if (forceLen > 0 && s.size() > static_cast<size_t>(forceLen))
+        throw XboxInternals::Error("BaseIO: The string is longer than its field.");
+
+    WriteBytes(reinterpret_cast<u8*>(s.data()),
+            XboxInternals::Narrow<u32>(s.length() + (nullTerminating ? 1 : 0), "BaseIO: The string length"));
 
     if (forceLen > 0)
     {
-        forceLen -= s.size();
-
-        for (int i = 0; i < forceLen; i++)
+        for (size_t i = s.size(); i < static_cast<size_t>(forceLen); i++)
             Write(nullTerminator);
     }
 }

@@ -68,10 +68,10 @@ QString Metadata::text(int row) const
     return item ? item->text() : QString();
 }
 
-void Metadata::insertRow(int row, const QString &header)
+void Metadata::insertRow(int row, const QString &label)
 {
     ui->tableWidget->insertRow(row);
-    ui->tableWidget->setVerticalHeaderItem(row, new QTableWidgetItem(header));
+    ui->tableWidget->setVerticalHeaderItem(row, new QTableWidgetItem(label));
 }
 
 QComboBox *Metadata::addChoices(int row, const QList<Choice> &choices, u32 current)

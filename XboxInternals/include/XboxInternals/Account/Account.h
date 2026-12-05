@@ -3,7 +3,6 @@
 // other
 #include <iostream>
 #include <memory>
-#include <stdio.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Account/AccountDefinitions.h>
 #include <XboxInternals/Gpd/XdbfDefinitions.h>
@@ -120,7 +119,7 @@ public:
     void SetOnlineServiceProvider(XboxLiveServiceProvider provider);
 
     // Description: saves all set data and overWrites the current file
-    void Save(ConsoleType type = Retail);
+    void Save(ConsoleType consoleType = Retail);
 
 private:
     std::unique_ptr<FileIO> io;
@@ -133,9 +132,7 @@ private:
 
     void WriteFile();
 
-    void decryptAccount(std::string encryptedPath, std::string *outPath, ConsoleType type);
-    void encryptAccount(std::string decryptedPath, ConsoleType type, std::string *outPath = NULL);
+    void decryptAccount(std::string encryptedPath, std::string *decryptedPathOut, ConsoleType consoleType);
+    void encryptAccount(std::string decryptedPath, ConsoleType consoleType, std::string *encryptedPathOut = nullptr);
 };
-
-
 

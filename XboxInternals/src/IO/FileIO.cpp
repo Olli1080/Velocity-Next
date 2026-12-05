@@ -1,8 +1,10 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Utils.h>
-#include <vector>
+#include <cerrno>
 #include <filesystem>
+#include <system_error>
+#include <vector>
 
 FileIO::FileIO(std::string path, bool truncate) :
     BaseIO(), filePath(path)
@@ -27,7 +29,7 @@ FileIO::FileIO(std::string path, bool truncate) :
     if (!fstr || !fstr->is_open())
     {
         std::string ex("FileIO: Error opening the file. ");
-        ex += strerror(errno);
+        ex += std::generic_category().message(errno);
         ex += "\n";
         throw XboxInternals::Error(ex);
     }
@@ -117,7 +119,7 @@ void FileIO::ReadBytes(u8 *outBuffer, u32 len)
         readNeedsSync = false;
     }
 
-    fstr->read((std::fstream::char_type*)outBuffer, len);
+    fstr->read(reinterpret_cast<std::fstream::char_type*>(outBuffer), len);
     if (fstr->fail())
     {
         // A partial transfer has moved the position and left failbit set; clear
@@ -142,7 +144,7 @@ void FileIO::WriteBytes(u8 *buffer, u32 len)
         writeNeedsSync = false;
     }
 
-    fstr->write((std::fstream::char_type*)buffer, len);
+    fstr->write(reinterpret_cast<std::fstream::char_type*>(buffer), len);
     if (fstr->fail())
     {
         // A partial transfer has moved the position and left failbit set; clear

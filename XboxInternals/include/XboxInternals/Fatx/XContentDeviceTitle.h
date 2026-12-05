@@ -13,11 +13,11 @@ public:
     XContentDeviceTitle();
     XContentDeviceTitle(std::string pathOnDevice, std::string rawName);
 
-    std::wstring GetName();
-    u8* GetThumbnail();
-    u32 GetThumbnailSize();
+    std::wstring GetName() override;
+    u8* GetThumbnail() override;
+    u32 GetThumbnailSize() override;
     u32 GetTitleID();
-    u8* GetProfileID();
+    u8* GetProfileID() override;
 
     std::vector<XContentDeviceItem> titleSaves;
 

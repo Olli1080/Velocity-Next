@@ -1,7 +1,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Gpd/Xdbf.h>
+#include <XboxInternals/Narrow.h>
 #include <XboxInternals/Utils.h>
-#include <stdio.h>
+#include <algorithm>
 #include <filesystem>
 #include <random>
 #include <utility>
@@ -50,11 +51,11 @@ void Xdbf::Clean()
         tempFile.Write(header.entryTableLength);
         tempFile.Write(header.entryCount);
         tempFile.Write(header.freeMemTableLength);
-        tempFile.Write((u32)1);
+        tempFile.Write(u32{1});
 
         // seek to the first position in the file where data can be written
         tempFile.SetPosition(GetRealAddress(0) - 1);
-        tempFile.Write((u8)0);
+        tempFile.Write(u8{0});
 
         tempFile.Flush();
 
@@ -137,7 +138,9 @@ void Xdbf::Clean()
     freeMemory.clear();
 
     io->SetPosition(0, std::ios_base::end);
-    XdbfFreeMemEntry  entry = { GetSpecifier(io->GetPosition()), 0xFFFFFFFF - GetSpecifier(io->GetPosition()) };
+    // XDBF addresses are 32-bit.
+    const u32 endSpecifier = GetSpecifier(XboxInternals::Narrow<u32>(io->GetPosition(), "XDBF: The file length"));
+    XdbfFreeMemEntry  entry = { endSpecifier, 0xFFFFFFFF - endSpecifier };
     freeMemory.push_back(entry);
 
     WriteFreeMemTable();
@@ -172,7 +175,7 @@ void Xdbf::WriteNewEntry(XdbfEntry *entry, FileIO *newIO)
     io->ReadBytes(buffer.data(), entry->length);
 
     // update the entry address
-    entry->addressSpecifier = GetSpecifier((u32)newIO->GetPosition());
+    entry->addressSpecifier = GetSpecifier(XboxInternals::Narrow<u32>(newIO->GetPosition(), "Xdbf: The entry address"));
 
     // Write the entry data
     newIO->Write(buffer.data(), entry->length);
@@ -252,7 +255,7 @@ SyncData Xdbf::readSyncData(XdbfEntry entry)
         throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
-    u32 pos = (u32)io->GetPosition();
+    const u64 pos = io->GetPosition();
 
     SyncData data;
     data.entry = entry;
@@ -293,7 +296,7 @@ SyncList Xdbf::readSyncList(XdbfEntry entry)
         throw XboxInternals::Error("Xdbf: Error reading sync list. Specified entry isn't a sync list.\n");
 
     // preserve io position
-    u32 pos = (u32)io->GetPosition();
+    const u64 pos = io->GetPosition();
 
     SyncList toReturn{};
     toReturn.entry = entry;
@@ -328,7 +331,8 @@ void Xdbf::WriteSyncList(SyncList *syncs)
         DeallocateMemory(GetRealAddress(syncs->entry.addressSpecifier), syncs->entry.length);
 
         // update entry length
-        syncs->entry.length = (syncs->synced.size() + syncs->toSync.size()) * 0x10;
+        syncs->entry.length = XboxInternals::Narrow<u32>((syncs->synced.size() + syncs->toSync.size()) * 0x10,
+                "XDBF: The sync list length");
 
         // allocate new memory
         syncs->entry.addressSpecifier = GetSpecifier(AllocateMemory(syncs->entry.length));
@@ -386,8 +390,8 @@ XdbfEntry Xdbf::CreateEntry(EntryType type, u64 id, u32 size)
 
     header.entryCount++;
 
-    if (id == ((type == AvatarAward) ? 1 : 0x100000000) ||
-            id == ((type == AvatarAward) ? 2 : 0x200000000))
+    if (id == ((type == AvatarAward) ? 1ULL : 0x100000000ULL) ||
+            id == ((type == AvatarAward) ? 2ULL : 0x200000000ULL))
     {
         // allocate memory for the entry
         entry.addressSpecifier = GetSpecifier(AllocateMemory(size));
@@ -530,11 +534,11 @@ u32 Xdbf::AllocateMemory(u32 size)
     {
         // get the position in the file of the memory allocated
         io->SetPosition(0, std::ios_base::end);
-        toReturn = (u32)io->GetPosition();
+        toReturn = XboxInternals::Narrow<u32>(io->GetPosition(), "Xdbf: The file length");
 
         io->Flush();
         io->SetPosition(size - 1, std::ios_base::end);
-        io->Write((u8)0);
+        io->Write(u8{0});
         io->Flush();
 
         updateFreeMemTable();
@@ -588,7 +592,7 @@ void Xdbf::DeallocateMemory(u32 addr, u32 size)
 void Xdbf::updateFreeMemTable()
 {
     io->SetPosition(0, std::ios_base::end);
-    u32 len = GetSpecifier(io->GetPosition());
+    u32 len = GetSpecifier(XboxInternals::Narrow<u32>(io->GetPosition(), "XDBF: The file length"));
 
     freeMemory.back().addressSpecifier = len;
     freeMemory.back().length = 0xFFFFFFFF - len;
@@ -596,15 +600,15 @@ void Xdbf::updateFreeMemTable()
 
 void Xdbf::readEntryGroup(XdbfEntryGroup *group, EntryType type)
 {
-    XdbfEntry entry = { (EntryType)io->ReadInt16(), io->ReadUInt64(), io->ReadDword(), io->ReadDword() };
-    group->syncData.entry.type = (EntryType)0;
-    group->syncs.entry.type = (EntryType)0;
+    XdbfEntry entry = { static_cast<EntryType>(io->ReadInt16()), io->ReadUInt64(), io->ReadDword(), io->ReadDword() };
+    group->syncData.entry.type = Undefined;
+    group->syncs.entry.type = Undefined;
 
     while (entry.type == type)
     {
-        if (entry.id == ((type == AvatarAward) ? 1 : 0x100000000))
+        if (entry.id == ((type == AvatarAward) ? 1ULL : 0x100000000ULL))
             group->syncs = readSyncList(entry);
-        else if (entry.id == ((type == AvatarAward) ? 2 : 0x200000000))
+        else if (entry.id == ((type == AvatarAward) ? 2ULL : 0x200000000ULL))
             group->syncData = readSyncData(entry);
         else
             group->entries.push_back(entry);
@@ -616,7 +620,7 @@ void Xdbf::readEntryGroup(XdbfEntryGroup *group, EntryType type)
     }
 
     // back the io up 1 entry
-    io->SetPosition((u32)io->GetPosition() - 0x12);
+    io->SetPosition(io->GetPosition() - 0x12);
 }
 
 void Xdbf::readEntryGroup(std::vector<XdbfEntry> *group, EntryType type)
@@ -636,7 +640,7 @@ void Xdbf::readEntryGroup(std::vector<XdbfEntry> *group, EntryType type)
     }
 
     // back the io up 1 entry
-    io->SetPosition((u32)io->GetPosition() - 0x12);
+    io->SetPosition(io->GetPosition() - 0x12);
 }
 
 void Xdbf::WriteEntryListing()
@@ -683,7 +687,7 @@ void Xdbf::WriteFreeMemTable()
 {
     // update the last free memory table entry
     io->SetPosition(0, std::ios_base::end);
-    u32 temp = GetSpecifier(io->GetPosition());
+    u32 temp = GetSpecifier(XboxInternals::Narrow<u32>(io->GetPosition(), "XDBF: The file length"));
     freeMemory.at(freeMemory.size() - 1).addressSpecifier = temp;
     freeMemory.at(freeMemory.size() - 1).length = (0xFFFFFFFF - temp);
 
@@ -703,7 +707,7 @@ void Xdbf::WriteFreeMemTable()
 
     // null out the rest of the table
     for (u32 i = 0; i < (header.freeMemTableLength - freeMemory.size()); i++)
-        io->Write((u64)0);
+        io->Write(u64{0});
 }
 
 void Xdbf::WriteHeader()
@@ -758,10 +762,10 @@ void Xdbf::WriteEntryGroup(std::vector<XdbfEntry> *group)
 
 void Xdbf::WriteEntry(XdbfEntry *entry)
 {
-    io->Write((u16)entry->type);
-    io->Write((u64)entry->id);
-    io->Write((u32)entry->addressSpecifier);
-    io->Write((u32)entry->length);
+    io->Write(static_cast<u16>(entry->type));
+    io->Write(static_cast<u64>(entry->id));
+    io->Write(static_cast<u32>(entry->addressSpecifier));
+    io->Write(static_cast<u32>(entry->length));
 }
 
 void Xdbf::UpdateEntry(XdbfEntry *entry)
@@ -816,48 +820,18 @@ void Xdbf::UpdateEntry(XdbfEntry *entry)
         group->syncs.lengthChanged = true;
     }
 
-    bool syncExists = false;
+    // Queue the entry once, at the back with a new sync ID: take it out of the
+    // synced list and out of the queue wherever it is (a file written by an
+    // older version may hold it more than once), then append it.
+    const size_t syncCount = group->syncs.synced.size() + group->syncs.toSync.size();
+    const auto isEntry = [entry](const SyncEntry &sync) { return sync.entryID == entry->id; };
+    std::erase_if(group->syncs.synced, isEntry);
+    std::erase_if(group->syncs.toSync, isEntry);
+    group->syncs.toSync.push_back({ entry->id, group->syncData.nextSyncID++ });
 
-    // find the sync if it isn't already in the queue
-    for (size_t i = 0; i < group->syncs.synced.size(); i++)
-    {
-        if (group->syncs.synced.at(i).entryID == entry->id)
-        {
-            SyncEntry sync = group->syncs.synced.at(i);
-
-            // erase it from the synced list
-            group->syncs.synced.erase(group->syncs.synced.begin() + i);
-
-            // add the sync to the queue
-            sync.syncValue = group->syncData.nextSyncID++;
-            group->syncs.toSync.push_back(sync);
-
-            syncExists = true;
-        }
-    }
-
-    // if it is alread in the queue, then push it to the front
-    for (int i = 0; i < (int)(group->syncs.toSync.size() - 1); i++)
-    {
-        if (group->syncs.toSync.at(i).entryID == entry->id)
-        {
-            SyncEntry sync = group->syncs.toSync.at(i);
-
-            // move the entry to the end
-            group->syncs.toSync.erase(group->syncs.toSync.begin() + i);
-            sync.syncValue = group->syncData.nextSyncID++;
-            group->syncs.toSync.push_back(sync);
-
-            syncExists = true;
-        }
-    }
-
-    // if the sync entry doesn't exist then we need to create it
-    if (!syncExists)
-    {
-        SyncEntry sync = { entry->id,  group->syncData.nextSyncID++ };
-        group->syncs.toSync.push_back(sync);
-    }
+    // the list is written in place only while its length stays the same
+    if (group->syncs.synced.size() + group->syncs.toSync.size() != syncCount)
+        group->syncs.lengthChanged = true;
 
     // re-Write the new sync list
     WriteSyncList(&group->syncs);
@@ -974,25 +948,16 @@ void Xdbf::DeleteEntry(XdbfEntry entry)
         case Setting:
         case Title:
         case AvatarAward:
-            // find the sync and delete it
-            for (u32 i = 0; i < group->syncs.synced.size(); i++)
-                if (group->syncs.synced.at(i).entryID == entry.id)
-                {
-                    group->syncs.synced.erase(group->syncs.synced.begin() + i);
-                    group->syncs.lengthChanged = true;
-                    goto WriteSyncs;
-                }
-            for (u32 i = 0; i < group->syncs.toSync.size(); i++)
-                if (group->syncs.toSync.at(i).entryID == entry.id)
-                {
-                    group->syncs.toSync.erase(group->syncs.toSync.begin() + i);
-                    group->syncs.lengthChanged = true;
-                    break;
-                }
+        {
+            // delete every sync of the entry (a file written by an older
+            // version may hold more than one)
+            const auto isEntry = [&entry](const SyncEntry &sync) { return sync.entryID == entry.id; };
+            if (std::erase_if(group->syncs.synced, isEntry) + std::erase_if(group->syncs.toSync, isEntry) != 0)
+                group->syncs.lengthChanged = true;
 
-WriteSyncs:
             WriteSyncList(&group->syncs);
             break;
+        }
         case Image:
         case String:
             break;
@@ -1011,7 +976,7 @@ WriteSyncs:
 void Xdbf::ExtractEntry(XdbfEntry entry, u8 *outBuffer)
 {
     // seek to the beginning of the entry
-    io->SetPosition((u64)GetRealAddress(entry.addressSpecifier));
+    io->SetPosition(GetRealAddress(entry.addressSpecifier));
 
     // read the bytes of the entry
     io->ReadBytes(outBuffer, entry.length);
@@ -1024,5 +989,4 @@ bool compareEntries(XdbfEntry a, XdbfEntry b)
     else
         return a.id < b.id;
 }
-
 

@@ -4,6 +4,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iterator>
+#include <limits>
+#include <utility>
 #include <vector>
 
 FatxIO::FatxIO(BaseIO *device, FatxFileEntry *entry) :
@@ -38,17 +41,16 @@ void FatxIO::SetPosition(u64 position, std::ios_base::seekdir dir)
         throw XboxInternals::Error("FATX: Invalid cluster size.\n");
 
     // calculate the cluster index to look at
-    u32 clusterIndex =  position / entry->partition->clusterSize;
+    const u64 clusterIndex = position / entry->partition->clusterSize;
 
     if (clusterIndex >= entry->clusterChain.size())
         throw XboxInternals::Error("FATX: Cluster chain not sufficient enough for file size.\n");
 
-    u32 cluster = entry->clusterChain.at(clusterIndex);
+    u32 cluster = entry->clusterChain.at(static_cast<size_t>(clusterIndex));    // below size(), checked above
 
-    // calculate the read position
-    u32 startInCluster = (position % entry->partition->clusterSize);
-    i64 driveOff = (entry->partition->clusterStartingAddress + (entry->partition->clusterSize *
-            (i64)(cluster - 1))) + startInCluster;
+    // calculate the read position; the remainder is below the u32 cluster size
+    u32 startInCluster = static_cast<u32>(position % entry->partition->clusterSize);
+    const u64 driveOff = ClusterToOffset(entry->partition, cluster) + startInCluster;
 
     // this stores how many bytes we have until we reach another cluster
     maxReadConsecutive = entry->partition->clusterSize - startInCluster;
@@ -67,27 +69,49 @@ void FatxIO::Close()
     // nothing to close since this doesn't actually have a file open
 }
 
-int FatxIO::AllocateMemory(u32 byteAmount)
+u32 FatxIO::AllocateMemory(u64 byteAmount)
 {
-    // preserve the position
-    u64 pos = device->GetPosition();
+    const u32 clusterSize = entry->partition->clusterSize;
+    if (clusterSize == 0)
+        throw XboxInternals::Error("FATX: Invalid cluster size.\n");
 
-    bool wasZero = (byteAmount == 0);
+    // the new clusters are appended to the chain, so it has to be the whole chain
+    if (entry->startingCluster != 0 && entry->clusterChain.empty())
+        throw XboxInternals::Error("FATX: The cluster chain has not been read.\n");
+
+    const bool isDirectory = (entry->fileAttributes & FatxDirectory) != 0;
+
+    // a request for nothing still gives an empty entry its first cluster
+    const bool wasZero = (byteAmount == 0);
     if (wasZero)
-        byteAmount++;
+        byteAmount = 1;
 
-    // calculate how many clusters to allocate
-    u32 clusterCount = (byteAmount + ((entry->partition->clusterSize - (entry->fileSize %
-            entry->partition->clusterSize)) - 1)) / entry->partition->clusterSize;
-    bool fileIsNull = (entry->fileSize == 0 || entry->startingCluster == 0);
+    // What the chain has to hold afterwards. A file's size is stored in 32
+    // bits; a directory's fileSize is the offset of its next record.
+    const u64 newSize = u64{entry->fileSize} + byteAmount;
+    if (!isDirectory && !wasZero && newSize > std::numeric_limits<u32>::max())
+        throw XboxInternals::Error("FATX: A file cannot grow past 4 GiB.\n");
 
-    if (!(entry->fileAttributes & FatxDirectory) && !wasZero)
-        entry->fileSize += byteAmount;
+    // Allocate what the chain lacks for that size. This used to be worked out
+    // from the room left in the last cluster, which was added to the request
+    // instead of taken off it.
+    const u64 clustersNeeded = (newSize + clusterSize - 1) / clusterSize;
+    // newSize is below 2^33, so the difference fits 32 bits for any cluster size
+    const u32 clusterCount = clustersNeeded > entry->clusterChain.size()
+            ? static_cast<u32>(clustersNeeded - entry->clusterChain.size())
+            : 0;
+    const bool fileIsNull = (entry->fileSize == 0 || entry->startingCluster == 0);
+
+    // preserve the position
+    u64 savedPosition = device->GetPosition();
 
     // get the free clusters
     std::vector<u32> freeClusters = getFreeClusters(entry->partition, clusterCount);
     if (freeClusters.size() != clusterCount)
         throw XboxInternals::Error("FATX: Cannot find requested amount of free clusters.\n");
+
+    if (!isDirectory && !wasZero)
+        entry->fileSize = static_cast<u32>(newSize);     // checked above
 
     // if it's a folder, then we need to 0xFF out all of the clusters allocated so that it doesn't pick up fake entries
     if (entry->fileAttributes & FatxDirectory)
@@ -116,7 +140,7 @@ int FatxIO::AllocateMemory(u32 byteAmount)
         WriteEntryToDisk();
 
     // preserve the position
-    device->SetPosition(pos);
+    device->SetPosition(savedPosition);
 
     return clusterCount;
 }
@@ -179,7 +203,7 @@ void FatxIO::WriteBytes(u8 *buffer, u32 len)
     if (!(entry->fileAttributes & FatxDirectory) && pos + len > entry->fileSize)
     {
         // Grow by the gap as well: a seek past EOF no longer allocates.
-        AllocateMemory(static_cast<u32>(pos + len - entry->fileSize));
+        AllocateMemory(pos + len - entry->fileSize);
         SetPosition(pos);
     }
 
@@ -251,8 +275,8 @@ std::vector<u32> FatxIO::getFreeClusters(Partition *part, u32 count)
     while (count > 0 && i < consecutiveClusters.size())
     {
         // get the amount of clusters to copy from the consecutive cluster range
-        u32 clustersToCopy = (count > consecutiveClusters.at(i).len) ? consecutiveClusters.at(
-                    i).len : count;
+        // no more than count, so it fits in a u32
+        u32 clustersToCopy = static_cast<u32>(std::min<u64>(count, consecutiveClusters.at(i).len));
         std::vector<u32>::iterator rangeStart = part->freeClusters.begin() + consecutiveClusters.at(
                     i).start;
 
@@ -278,6 +302,26 @@ std::vector<u32> FatxIO::getFreeClusters(Partition *part, u32 count)
     return freeClusters;
 }
 
+void FatxIO::ReleaseClusters(BaseIO *device, Partition *part, std::vector<u32> clusters)
+{
+    std::sort(clusters.begin(), clusters.end());
+    clusters.erase(std::unique(clusters.begin(), clusters.end()), clusters.end());
+    if (clusters.empty())
+        return;
+
+    for (const u32 cluster : clusters)
+        if (std::binary_search(part->freeClusters.begin(), part->freeClusters.end(), cluster))
+            throw XboxInternals::Error("FATX: Error freeing cluster, cluster already free.\n");
+
+    SetAllClusters(device, part, clusters, FAT_CLUSTER_AVAILABLE);
+
+    std::vector<u32> freeClusters;
+    freeClusters.reserve(part->freeClusters.size() + clusters.size());
+    std::merge(part->freeClusters.begin(), part->freeClusters.end(), clusters.begin(), clusters.end(),
+            std::back_inserter(freeClusters));
+    part->freeClusters = std::move(freeClusters);
+}
+
 void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &clusters,
         u32 value)
 {
@@ -291,7 +335,7 @@ void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &c
     {
         // seek to the lowest cluster in the chainmap, but round to get a fast read
         u64 clusterEntryAddr = (part->address + 0x1000 + clusters.at(i) * part->clusterEntrySize);
-        device->SetPosition(DOWN_TO_NEAREST_SECTOR(clusterEntryAddr));
+        device->SetPosition(DownToNearestSector(clusterEntryAddr));
 
         // read in a chunk of the chainmap
         device->ReadBytes(buffer, 0x10000);
@@ -300,7 +344,7 @@ void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &c
         MemoryIO bufferIO(buffer, 0x10000);
 
         // calculate the offset of the cluster in the buffer
-        u64 clusterEntryOffset = clusterEntryAddr - DOWN_TO_NEAREST_SECTOR(clusterEntryAddr);
+        u64 clusterEntryOffset = clusterEntryAddr - DownToNearestSector(clusterEntryAddr);
 
         // loop while still in the bounds of the buffer
         while (clusterEntryOffset < 0x10000)
@@ -310,9 +354,9 @@ void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &c
 
             // set the cluster chain map entry to the value requested
             if (part->clusterEntrySize == 2)
-                bufferIO.Write((u16)value);
+                bufferIO.Write(static_cast<u16>(value));
             else
-                bufferIO.Write((u32)value);
+                bufferIO.Write(static_cast<u32>(value));
 
             if (i + 1 == clusters.size())
             {
@@ -322,12 +366,12 @@ void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &c
 
             // calculate the value of the next cluster entry
             clusterEntryOffset = (part->address + 0x1000 + clusters.at(++i) * part->clusterEntrySize) -
-                    DOWN_TO_NEAREST_SECTOR(clusterEntryAddr);
+                    DownToNearestSector(clusterEntryAddr);
         }
         --i;
 
         // once we're done then Write the block of memory back
-        device->SetPosition(DOWN_TO_NEAREST_SECTOR(clusterEntryAddr));
+        device->SetPosition(DownToNearestSector(clusterEntryAddr));
         device->WriteBytes(buffer, 0x10000);
     }
 
@@ -343,11 +387,12 @@ void FatxIO::WriteEntryToDisk(std::vector<u32> *clusterChain)
         nameLen = FATX_ENTRY_DELETED;
     else
     {
-        nameLen = entry->name.length();
-        if (nameLen > FATX_ENTRY_MAX_NAME_LENGTH)
-            throw XboxInternals::Error("FATX: Entry name must be less than 42 characters.\n");
+        // Check before narrowing: a 258-character name used to pass as 2.
+        if (entry->name.empty() || entry->name.length() > FATX_ENTRY_MAX_NAME_LENGTH)
+            throw XboxInternals::Error("FATX: Entry name must be 1 to 42 characters long.\n");
+        nameLen = static_cast<u8>(entry->name.length());
     }
-    bool wantsToWriteClusterChain = (clusterChain != NULL);
+    bool wantsToWriteClusterChain = (clusterChain != nullptr);
 
     if (wantsToWriteClusterChain && entry->startingCluster != clusterChain->at(0))
         throw XboxInternals::Error("FATX: Entry starting cluster does not match with cluster chain.\n");
@@ -359,7 +404,7 @@ void FatxIO::WriteEntryToDisk(std::vector<u32> *clusterChain)
     device->Write(entry->startingCluster);
 
     if (entry->fileAttributes & FatxDirectory)
-        device->Write((u32)0);
+        device->Write(u32{0});
     else
         device->Write(entry->fileSize);
 
@@ -383,9 +428,26 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
     inFile.SetPosition(0, std::ios_base::end);
     u64 fileSize = inFile.GetPosition();
 
+    // the entry stores the size in 32 bits
+    if (fileSize > std::numeric_limits<u32>::max())
+        throw XboxInternals::Error("FATX: File too large. All files in this file system must be less than 4GB.\n");
+
     if (fileSize == 0)
     {
         inFile.Close();
+
+        // An empty file owns no clusters. Write the entry first, so it never
+        // points at clusters that are already free.
+        if (entry->startingCluster != 0 && entry->clusterChain.empty())
+            throw XboxInternals::Error("FATX: The cluster chain has not been read.\n");
+        std::vector<u32> clustersToFree = std::move(entry->clusterChain);
+        entry->clusterChain.clear();
+        entry->startingCluster = 0;
+        entry->fileSize = 0;
+        WriteEntryToDisk();
+        ReleaseClusters(device, entry->partition, std::move(clustersToFree));
+
+        pos = 0;
         if (progress)
             progress(arg, 1, 1);
         return;
@@ -395,20 +457,18 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
     inFile.SetPosition(0);
 
     // calculate the amount of clusters for the file
-    u32 clusterCount = (fileSize / entry->partition->clusterSize) + ((fileSize %
-            entry->partition->clusterSize == 0) ? 0 : 1);
+    // at most fileSize, which is below 4 GiB (checked above)
+    u32 clusterCount = static_cast<u32>((fileSize / entry->partition->clusterSize) + ((fileSize %
+            entry->partition->clusterSize == 0) ? 0 : 1));
 
     // if the file is smaller, then we can free up some clusters at the end
     if (clusterCount < entry->clusterChain.size())
     {
-        std::vector<u32> clustersToFree(entry->clusterChain.size() - clusterCount);
+        std::vector<u32> clustersToFree(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end());
 
-        // copy over the clusters that can be freed
-        std::copy(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end(),
-                  clustersToFree.begin());
-
-        // set all of those clusters to free
-        SetAllClusters(device, entry->partition, clustersToFree, FAT_CLUSTER_AVAILABLE);
+        // set all of those clusters to free, also in the partition's free
+        // list, which only a rescan of the drive refilled before
+        ReleaseClusters(device, entry->partition, clustersToFree);
 
         // erase the now freed ones from the chain
         entry->clusterChain.erase(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end());
@@ -416,10 +476,13 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
     // if the file is bigger then we need to allocate clustes
     else if (clusterCount > entry->clusterChain.size())
     {
-        AllocateMemory((clusterCount * entry->partition->clusterSize) - entry->fileSize);
+        // grows the chain to clusterCount clusters (the size is set below); a
+        // chain shorter than the old size is a damaged entry, and growing by
+        // nothing still fills it up to that size
+        AllocateMemory(fileSize > entry->fileSize ? fileSize - entry->fileSize : 0);
     }
 
-    entry->fileSize = fileSize;
+    entry->fileSize = static_cast<u32>(fileSize);
     WriteEntryToDisk();
 
     ///////////////////
@@ -435,15 +498,15 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
 
     std::vector<Range> WriteRanges;
     std::vector<u8> buffer(bufferSize);
-    u64 pos;
+    u64 clusterAddress;
 
     // generate the read ranges
     for (u32 i = 0; i < entry->clusterChain.size() - 1; i++)
     {
         // calculate cluster's address
-        pos = FatxIO::ClusterToOffset(entry->partition, entry->clusterChain.at(i));
+        clusterAddress = FatxIO::ClusterToOffset(entry->partition, entry->clusterChain.at(i));
 
-        Range range = { pos, 0 };
+        Range range = { clusterAddress, 0 };
         do
         {
             range.len += entry->partition->clusterSize;
@@ -463,25 +526,25 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
     Range lastRange = { finalClusterOffset , (finalClusterSize == 0) ? entry->partition->clusterSize : finalClusterSize };
     WriteRanges.push_back(lastRange);
 
-    u32 modulus = WriteRanges.size() / 100;
-    if (modulus == 0)
-        modulus = 1;
-    else if (modulus > 3)
-        modulus = 3;
+    // At most one range per cluster, and cluster numbers are u32.
+    const u32 rangeCount = static_cast<u32>(WriteRanges.size());
+    const u32 modulus = std::clamp<u32>(rangeCount / 100, 1, 3);
 
     // read all the data in
-    for (u32 i = 0; i < WriteRanges.size(); i++)
+    for (u32 i = 0; i < rangeCount; i++)
     {
         // seek to the beginning of the range
         device->SetPosition(WriteRanges.at(i).start);
 
-        // get the range from the device
-    inFile.ReadBytes(buffer.data(), WriteRanges.at(i).len);
-    device->WriteBytes(buffer.data(), WriteRanges.at(i).len);
+        // A range is at most bufferSize long: clusters are at most 0x10000
+        // bytes and bufferSize is at least that.
+        const u32 rangeLength = static_cast<u32>(WriteRanges.at(i).len);
+        inFile.ReadBytes(buffer.data(), rangeLength);
+        device->WriteBytes(buffer.data(), rangeLength);
 
         // update progress if needed
         if (progress && i % modulus == 0)
-            progress(arg, i, WriteRanges.size());
+            progress(arg, i, rangeCount);
     }
 
     // clean up
@@ -489,7 +552,7 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
 
     // make sure it hits the end
     if (progress)
-        progress(arg, WriteRanges.size(), WriteRanges.size());
+        progress(arg, rangeCount, rangeCount);
 }
 
 void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
@@ -512,7 +575,7 @@ void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
         // seek to the lowest cluster in the chainmap, but round to get a fast read
         u64 clusterEntryAddr = (part->address + 0x1000 + clusterChain.at(i - 1) *
                 part->clusterEntrySize);
-        device->SetPosition(DOWN_TO_NEAREST_SECTOR(clusterEntryAddr));
+        device->SetPosition(DownToNearestSector(clusterEntryAddr));
 
         // read in a chunk of the chainmap
         device->ReadBytes(buffer, 0x10000);
@@ -521,7 +584,7 @@ void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
         MemoryIO bufferIO(buffer, 0x10000);
 
         // calculate the offset of the cluster in the buffer
-        u64 clusterEntryOffset = clusterEntryAddr - DOWN_TO_NEAREST_SECTOR(clusterEntryAddr);
+        u64 clusterEntryOffset = clusterEntryAddr - DownToNearestSector(clusterEntryAddr);
 
         // loop while still in the bounds of the buffer
         while (clusterEntryOffset < 0x10000)
@@ -531,9 +594,9 @@ void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
 
             // set the cluster chain map entry to the value requested
             if (clusterSizeIs16)
-                bufferIO.Write((u16)clusterChain.at(i));
+                bufferIO.Write(static_cast<u16>(clusterChain.at(i)));
             else
-                bufferIO.Write((u32)clusterChain.at(i));
+                bufferIO.Write(static_cast<u32>(clusterChain.at(i)));
 
             if (i + 1 == clusterChain.size())
             {
@@ -543,12 +606,12 @@ void FatxIO::WriteClusterChain(Partition *part, u32 startingCluster,
 
             // calculate the value of the next cluster entry
             clusterEntryOffset = (part->address + 0x1000 + clusterChain.at(i++) * part->clusterEntrySize) -
-                    DOWN_TO_NEAREST_SECTOR(clusterEntryAddr);
+                    DownToNearestSector(clusterEntryAddr);
         }
         --i;
 
         // once we're done then Write the block of memory back
-        device->SetPosition(DOWN_TO_NEAREST_SECTOR(clusterEntryAddr));
+        device->SetPosition(DownToNearestSector(clusterEntryAddr));
         device->WriteBytes(buffer, 0x10000);
     }
 
@@ -607,7 +670,7 @@ void FatxIO::SaveFile(std::string savePath, void(*progress)(void*, u32, u32), vo
     }
 
     // get the current position
-    u64 pos;
+    u64 clusterAddress;
     u64 originalPos = device->GetPosition();
 
     // seek to the beggining of the file
@@ -627,9 +690,9 @@ void FatxIO::SaveFile(std::string savePath, void(*progress)(void*, u32, u32), vo
     for (u32 i = 0; i < entry->clusterChain.size() - 1; i++)
     {
         // calculate cluster's address
-        pos = ClusterToOffset(entry->partition, entry->clusterChain.at(i));
+        clusterAddress = ClusterToOffset(entry->partition, entry->clusterChain.at(i));
 
-        Range range = { pos, 0 };
+        Range range = { clusterAddress, 0 };
         do
         {
             range.len += entry->partition->clusterSize;
@@ -649,33 +712,33 @@ void FatxIO::SaveFile(std::string savePath, void(*progress)(void*, u32, u32), vo
     Range lastRange = { finalClusterOffset , (finalClusterSize == 0) ? entry->partition->clusterSize : finalClusterSize};
     readRanges.push_back(lastRange);
 
-    u32 modulus = readRanges.size() / 100;
-    if (modulus == 0)
-        modulus = 1;
-    else if (modulus > 3)
-        modulus = 3;
+    // At most one range per cluster, and cluster numbers are u32.
+    const u32 rangeCount = static_cast<u32>(readRanges.size());
+    const u32 modulus = std::clamp<u32>(rangeCount / 100, 1, 3);
 
     // open the new file
     FileIO outFile(savePath, true);
 
     // read all the data in
-    for (u32 i = 0; i < readRanges.size(); i++)
+    for (u32 i = 0; i < rangeCount; i++)
     {
         // seek to the beginning of the range
         device->SetPosition(readRanges.at(i).start);
 
-        // get the range from the device
-    device->ReadBytes(buffer.data(), readRanges.at(i).len);
-    outFile.WriteBytes(buffer.data(), readRanges.at(i).len);
+        // A range is at most bufferSize long: clusters are at most 0x10000
+        // bytes and bufferSize is at least that.
+        const u32 rangeLength = static_cast<u32>(readRanges.at(i).len);
+        device->ReadBytes(buffer.data(), rangeLength);
+        outFile.WriteBytes(buffer.data(), rangeLength);
 
         // update progress if needed
         if (progress && i % modulus == 0)
-            progress(arg, i + 1, readRanges.size());
+            progress(arg, i + 1, rangeCount);
     }
 
     // make sure it hits the end
     if (progress)
-        progress(arg, readRanges.size(), readRanges.size());
+        progress(arg, rangeCount, rangeCount);
 
     outFile.Flush();
     outFile.Close();
@@ -685,7 +748,8 @@ void FatxIO::SaveFile(std::string savePath, void(*progress)(void*, u32, u32), vo
 
 u64 FatxIO::ClusterToOffset(Partition *part, u32 cluster)
 {
-    return part->clusterStartingAddress + (part->clusterSize * (i64)(cluster - 1));
+    // data clusters are numbered from 1
+    return part->clusterStartingAddress + u64{part->clusterSize} * (cluster - 1);
 }
 
 bool compareRanges(Range a, Range b)

@@ -4,6 +4,7 @@
 #include <XboxInternals/IO/MemoryIO.h>
 #include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/Xex/XexLzxDecoder.h>
+#include <XboxInternals/Utils.h>
 
 #include "test_helpers.h"
 
@@ -213,7 +214,7 @@ TEST(Xex, Type1Tables)
         CHECK(throws([&] {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            xex.ExtractData(out.string());
+            xex.ExtractData(Utils::PathToUtf8(out));
         }), "XEX encrypted type-1 run must be AES-block aligned");
 
         std::error_code ignored;
@@ -229,7 +230,7 @@ TEST(Xex, Type1Tables)
         {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            xex.ExtractData(out.string());
+            xex.ExtractData(Utils::PathToUtf8(out));
             ok = fs::exists(out) && fs::file_size(out) == 0x1000;
         }
         catch (...)
@@ -250,7 +251,7 @@ TEST(Xex, Type1Tables)
         {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            xex.ExtractData(out.string());
+            xex.ExtractData(Utils::PathToUtf8(out));
             ok = fs::exists(out) && fs::file_size(out) == 0x800;
         }
         catch (...)
@@ -272,7 +273,7 @@ TEST(Xex, Type1Tables)
         {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            xex.ExtractBaseImageFile(out.string());
+            xex.ExtractBaseImageFile(Utils::PathToUtf8(out));
             ok = fs::exists(out) && fs::file_size(out) == 0x800;
         }
         catch (...)
@@ -295,7 +296,7 @@ TEST(Xex, Type1Tables)
         {
             MemoryIO io(file.data(), file.size());
             Xex xex(&io);
-            xex.ExtractBaseImageFile(out.string());
+            xex.ExtractBaseImageFile(Utils::PathToUtf8(out));
             ok = fs::exists(out) && fs::file_size(out) == 0x1000;
         }
         catch (...)

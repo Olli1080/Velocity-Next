@@ -17,9 +17,6 @@
 #include <XboxInternals/Account/Account.h>
 
 // other
-#include <stdlib.h>
-#include <time.h>
-
 #include "Binaries/femaleAvatar.h"
 
 namespace Ui
@@ -58,5 +55,4 @@ private:
 };
 
 #endif // PROFILECREATORWIZARD_H
-
 

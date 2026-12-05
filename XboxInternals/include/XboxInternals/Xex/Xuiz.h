@@ -10,9 +10,9 @@
 #include <string>
 #include <vector>
 
-#define XUIZ_MAGIC              0x5855495A    // 'XUIZ'
-#define XUIZ_HEADER_SIZE        0x16
-#define XUIZ_COPY_BUFFER_SIZE   0x100000
+inline constexpr int XUIZ_MAGIC = 0x5855495A;    // 'XUIZ'
+inline constexpr int XUIZ_HEADER_SIZE = 0x16;
+inline constexpr int XUIZ_COPY_BUFFER_SIZE = 0x100000;
 
 struct XuizFileEntry
 {

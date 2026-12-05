@@ -5,8 +5,8 @@
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 #include <XboxInternals/Utils.h>
 
-XexDialog::XexDialog(Xex *xex, QWidget *parent, BaseIO *ownedIo) :
-    QDialog(parent), ui(new Ui::XexDialog), xex(xex), ownedIo(ownedIo)
+XexDialog::XexDialog(std::unique_ptr<Xex> executable, QWidget *parent) :
+    QDialog(parent), ui(new Ui::XexDialog), xex(std::move(executable))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -184,8 +184,6 @@ XexDialog::XexDialog(Xex *xex, QWidget *parent, BaseIO *ownedIo) :
 
 XexDialog::~XexDialog()
 {
-    delete xex;
-    delete ownedIo;
     delete ui;
 }
 
@@ -236,7 +234,7 @@ void XexDialog::showContextMenu(QPoint point)
         contextMenu.addAction(QPixmap(":/Images/extract.png"), "Extract");
 
     QAction *selectedItem = contextMenu.exec(globalPos);
-    if (selectedItem == NULL)
+    if (selectedItem == nullptr)
         return;
 
     if (selectedItem->text() == "Extract")

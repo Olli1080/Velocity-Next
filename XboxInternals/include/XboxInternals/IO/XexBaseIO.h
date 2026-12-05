@@ -7,7 +7,7 @@
 
 class Xex;
 
-#define XEX_NULL_BUFFER_SIZE 	0x10000
+inline constexpr int XEX_NULL_BUFFER_SIZE = 0x10000;
 
 // Abstract class containing the operations common to all XexIOs
 class XexBaseIO : public BaseIO
@@ -15,13 +15,13 @@ class XexBaseIO : public BaseIO
 public:
     XexBaseIO(BaseIO *io, Xex *xex);
 
-    void SetPosition(u64 position, std::ios_base::seekdir dir);
+    void SetPosition(u64 offset, std::ios_base::seekdir dir) override;
 
-    u64 GetPosition();
+    u64 GetPosition() override;
 
-    void Flush();
+    void Flush() override;
 
-    void Close();
+    void Close() override;
 
 protected:
     BaseIO *io;

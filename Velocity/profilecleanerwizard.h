@@ -50,7 +50,7 @@ private:
     std::unique_ptr<StfsPackage> profile;
     QString directory;
     QString profilePath;
-    u32 initialSize;
+    u64 initialSize;
 
     CleanOperation op;
 

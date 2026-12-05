@@ -10,6 +10,8 @@
 // xbox360
 #include <XboxInternals/AvatarAsset/Ytgr.h>
 
+#include <memory>
+
 namespace Ui
 {
 class YtgrDialog;
@@ -20,12 +22,12 @@ class YtgrDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit YtgrDialog(Ytgr *ytgr, QStatusBar *statusBar, QWidget *parent = 0);
+    YtgrDialog(std::unique_ptr<Ytgr> ytgr, QStatusBar *statusBar, QWidget *parent = nullptr);
     ~YtgrDialog();
 
 private:
     Ui::YtgrDialog *ui;
-    Ytgr *ytgr;
+    std::unique_ptr<Ytgr> ytgr;
 };
 
 #endif // YtgrDIALOG_H

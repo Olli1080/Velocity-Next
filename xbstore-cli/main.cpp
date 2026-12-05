@@ -98,8 +98,18 @@ bool isValidUtf8(const std::string &s)
     while (i < s.size())
     {
         unsigned char c = static_cast<unsigned char>(s[i]);
-        size_t extra = c < 0x80 ? 0 : (c >> 5) == 0x6 ? 1 : (c >> 4) == 0xE ? 2 : (c >> 3) == 0x1E ? 3 : SIZE_MAX;
-        if (extra == SIZE_MAX || i + extra >= s.size())
+        size_t extra;
+        if (c < 0x80)
+            extra = 0;
+        else if ((c >> 5) == 0x6)
+            extra = 1;
+        else if ((c >> 4) == 0xE)
+            extra = 2;
+        else if ((c >> 3) == 0x1E)
+            extra = 3;
+        else
+            return false;
+        if (i + extra >= s.size())
             return false;
         for (size_t k = 1; k <= extra; k++)
             if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80)

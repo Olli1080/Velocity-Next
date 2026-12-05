@@ -4,6 +4,7 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/AsciiCase.h>
+#include <XboxInternals/Narrow.h>
 
 #include <algorithm>
 #include <ranges>
@@ -11,6 +12,8 @@
 #include <unordered_set>
 #include <vector>
 #include <string>
+#include <cstring>
+#include <ctime>
 
 void StfsPackage::ReadFileListing()
 {
@@ -97,7 +100,7 @@ StfsFileEntry StfsPackage::GetFileEntry(std::string pathInPackage, bool checkFol
 {
     StfsFileEntry entry;
     
-    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, &entry, newEntry, (newEntry != NULL),
+    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, &entry, newEntry, (newEntry != nullptr),
         checkFolders, useWildcards);
 
     if (entry.nameLen == 0)
@@ -113,7 +116,7 @@ StfsFileEntry StfsPackage::GetFileEntry(std::string pathInPackage, bool checkFol
 bool StfsPackage::FileExists(std::string pathInPackage, bool useWildcards)
 {
     StfsFileEntry entry;
-    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, &entry, NULL, false, false,
+    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, &entry, nullptr, false, false,
         useWildcards);
     return (entry.nameLen != 0);
 }
@@ -140,7 +143,7 @@ void StfsPackage::GetFileEntry(std::vector<std::string> locationOfFile, StfsFile
                 }
 
                 // set the out value, and break
-                if (out != NULL)
+                if (out != nullptr)
                     *out = start->fileEntries.at(i);
 
                 found = true;
@@ -162,7 +165,7 @@ void StfsPackage::GetFileEntry(std::vector<std::string> locationOfFile, StfsFile
                     }
 
                     // set the out value, and break
-                    if (out != NULL)
+                    if (out != nullptr)
                         *out = start->folderEntries.at(i).folder;
                     found = true;
                     break;
@@ -284,8 +287,17 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
     // take out the 'Root' directory
     outFolders.erase(outFolders.begin());
 
+    // Path indicators are 16-bit and 0xFFFF marks the root, so the folders
+    // must take the indices below it.
+    if (outFolders.size() >= 0xFFFF)
+        throw XboxInternals::Error("STFS: The package has too many folders.\n");
+
+    // The table's block count is 16-bit, at 0x40 entries a block.
+    if (outFolders.size() + outFiles.size() > size_t{0xFFFF} * 0x40)
+        throw XboxInternals::Error("STFS: The package has too many files and folders.\n");
+
     // initialize the folders map (used in new path indicators)
-    std::map<u32, int> folders;
+    std::map<u32, u16> folders;
     folders[0xFFFF] = 0xFFFF;
 
     bool alwaysAllocate = false, firstCheck = true;
@@ -294,19 +306,20 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
     u32 block = metaData->stfsVolumeDescriptor.fileTableBlockNum;
     io->SetPosition(BlockToAddress(block));
 
-    u32 outFileSize = outFolders.size();
+    const u32 outFileSize = static_cast<u32>(outFolders.size());    // below 0xFFFF, checked above
 
     // add all folders to the folders map
     for (u32 i = 0; i < outFileSize; i++)
-        folders[outFolders.at(i).entryIndex] = i;
+        folders[outFolders.at(i).entryIndex] = static_cast<u16>(i);
 
     // Write the folders to the listing
-    for (u32 i = 0; i < outFolders.size(); i++)
+    for (u32 i = 0; i < outFileSize; i++)
     {
-        // check to see if we need to go to the next block
+        // check to see if we need to go to the next block; a block holds 0x40
+        // entries (this used to test (i + 1), which moved on one entry early)
         if (firstCheck)
             firstCheck = false;
-        else if ((i + 1) % 0x40 == 0)
+        else if (i % 0x40 == 0)
         {
             // check if we need to allocate a new block
             u32 nextBlock;
@@ -344,8 +357,8 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
     }
 
     // same as above
-    int outFoldersAndFilesSize = outFileSize + outFiles.size();
-    for (int i = outFileSize; i < outFoldersAndFilesSize; i++)
+    const size_t outFoldersAndFilesSize = outFileSize + outFiles.size();
+    for (size_t i = outFileSize; i < outFoldersAndFilesSize; i++)
     {
         if (firstCheck)
             firstCheck = false;
@@ -377,18 +390,18 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
     }
 
     // Write remaining null bytes
-    u32 remainingEntries = (outFoldersAndFilesSize % 0x40);
-    int remainer = 0;
+    const u32 remainingEntries = static_cast<u32>(outFoldersAndFilesSize % 0x40);
+    u32 remainer = 0;
     if (remainingEntries > 0)
         remainer = (0x40 - remainingEntries) * 0x40;
-    std::vector<u8> nullBytes(static_cast<size_t>(remainer));
-    memset(nullBytes.data(), 0, remainer);
+    std::vector<u8> nullBytes(remainer, 0);
     io->Write(nullBytes.data(), remainer);
 
     // update the file table block count and Write it to file
-    metaData->stfsVolumeDescriptor.fileTableBlockCount = (outFoldersAndFilesSize / 0x40) + 1;
+    size_t tableBlocks = (outFoldersAndFilesSize / 0x40) + 1;
     if (outFoldersAndFilesSize % 0x40 == 0 && outFoldersAndFilesSize != 0)
-        metaData->stfsVolumeDescriptor.fileTableBlockCount--;
+        tableBlocks--;
+    metaData->stfsVolumeDescriptor.fileTableBlockCount = static_cast<u16>(tableBlocks);    // checked above
     metaData->WriteVolumeDescriptor();
 
     ReadFileListing();
@@ -396,14 +409,15 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
 
 void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
 {
-    // update the name length so it matches the string
-    entry->nameLen = entry->name.length();
-
-    if (entry->nameLen > 0x28)
+    // Check before narrowing: a 257-character name used to pass as 1.
+    if (entry->name.length() > 0x28)
         throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
-    // put the flags and name length into one byte
-    u8 nameLengthAndFlags = entry->nameLen | (entry->flags << 6);
+    // update the name length so it matches the string
+    entry->nameLen = static_cast<u8>(entry->name.length());
+
+    // put the flags (two bits) and name length (six bits) into one byte
+    u8 nameLengthAndFlags = static_cast<u8>(entry->nameLen | ((entry->flags & 0x3) << 6));
 
     // Write the entry
     io->Write(entry->name, 0x28, false);
@@ -419,7 +433,7 @@ void StfsPackage::WriteFileEntry(StfsFileEntry* entry)
 
 void StfsPackage::RemoveFile(std::string pathInPackage)
 {
-    RemoveFile(GetFileEntry(pathInPackage, false, NULL, false));
+    RemoveFile(GetFileEntry(pathInPackage, false, nullptr, false));
 }
 
 void StfsPackage::FindDirectoryListing(std::vector<std::string> locationOfDirectory, StfsFileListing* start,
@@ -460,7 +474,7 @@ void StfsPackage::FindDirectoryListing(std::vector<std::string> locationOfDirect
 
 void StfsPackage::UpdateEntry(std::string pathInPackage, StfsFileEntry entry)
 {
-    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, NULL, &entry, true, false, false);
+    GetFileEntry(SplitString(pathInPackage, "\\"), &fileListing, nullptr, &entry, true, false, false);
 }
 
 StfsFileEntry* StfsPackage::FindCachedFileEntry(StfsFileListing *listing, const StfsFileEntry &entry)
@@ -511,7 +525,7 @@ void StfsPackage::RenameFile(std::string newName, std::string pathInPackage)
     if (newName.empty() || newName.length() > 0x28)
         throw XboxInternals::Error("STFS: File entry name length must be 1 to 40(0x28) characters.\n");
 
-    StfsFileEntry entry = GetFileEntry(pathInPackage, true, NULL, false);
+    StfsFileEntry entry = GetFileEntry(pathInPackage, true, nullptr, false);
 
     // A case-only rename keeps the same entry; anything else must not collide
     // with a sibling in the same folder.
@@ -520,9 +534,9 @@ void StfsPackage::RenameFile(std::string newName, std::string pathInPackage)
         std::vector<std::string> parentPath = SplitString(pathInPackage, "\\");
         parentPath.pop_back();
 
-        StfsFileListing *parent = NULL;
+        StfsFileListing *parent = nullptr;
         FindDirectoryListing(parentPath, &fileListing, &parent, false);
-        if (parent == NULL)
+        if (parent == nullptr)
             throw XboxInternals::Error("STFS: The given folder could not be found.\n");
 
         if (SiblingExists(*parent, newName))
@@ -543,12 +557,12 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
     // split the string and open a io
     std::vector<std::string> split = SplitString(pathInPackage, "\\");
 
-    StfsFileListing* folder = NULL;
+    StfsFileListing* folder = nullptr;
     FindDirectoryListing(split, &fileListing, &folder, false);
-    if (folder != NULL)
+    if (folder != nullptr)
         throw XboxInternals::Error("STFS: Directory already exists in the package.\n");
 
-    int size = split.size();
+    const size_t size = split.size();
     std::string fileName;
     if (size > 1)
     {
@@ -558,7 +572,7 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
 
         // find the directory we'd like to inject to
         FindDirectoryListing(split, &fileListing, &folder, false);
-        if (folder == NULL)
+        if (folder == nullptr)
             throw XboxInternals::Error("STFS: The given folder could not be found.\n");
     }
     else
@@ -577,13 +591,13 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
     if (fileName.length() > 0x28)
         throw XboxInternals::Error("STFS: File entry name length cannot be greater than 40(0x28) characters.\n");
 
-    entry.nameLen = fileName.length();
+    entry.nameLen = static_cast<u8>(fileName.length());    // at most 0x28, checked above
     entry.fileSize = 0;
     entry.flags = Folder;
-    entry.pathIndicator = folder->folder.entryIndex;
+    entry.pathIndicator = XboxInternals::Narrow<u16>(folder->folder.entryIndex, "STFS: The folder index");
     entry.startingBlockNum = 0;
     entry.blocksForFile = 0;
-    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(NULL)));
+    entry.createdTimeStamp = MSTimeToDWORD(TimetToMSTime(time(nullptr)));
     entry.accessTimeStamp = entry.createdTimeStamp;
 
     // WriteFileListing keys its path-indicator remap on the pre-write entry
@@ -619,16 +633,13 @@ void StfsPackage::CreateFolder(std::string pathInPackage)
 void StfsPackage::GenerateRawFileListing(StfsFileListing* in, std::vector<StfsFileEntry>* outFiles,
     std::vector<StfsFileEntry>* outFolders)
 {
-    int fiEntries = in->fileEntries.size();
-    int foEntries = in->folderEntries.size();
-
-    for (int i = 0; i < fiEntries; i++)
-        outFiles->push_back(in->fileEntries.at(i));
+    for (const StfsFileEntry &file : in->fileEntries)
+        outFiles->push_back(file);
 
     outFolders->push_back(in->folder);
 
-    for (int i = 0; i < foEntries; i++)
-        GenerateRawFileListing(&in->folderEntries.at(i), outFiles, outFolders);
+    for (StfsFileListing &folder : in->folderEntries)
+        GenerateRawFileListing(&folder, outFiles, outFolders);
 }
 
 bool StfsPackage::MatchesFileName(const std::string &pattern, const std::string &name,

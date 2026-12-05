@@ -1,9 +1,13 @@
 #include "profilecreatorwizard.h"
 
+#include <XboxInternals/ByteOrder.h>
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "ui_profilecreatorwizard.h"
 
 #include <QRandomGenerator>
+
+#include <cstring>
 
 ProfileCreatorWizard::ProfileCreatorWizard(QStatusBar *statusBar, QWidget *parent) :
     QWizard(parent), ui(new Ui::ProfileCreatorWizard), statusBar(statusBar), consoleType(Retail)
@@ -66,13 +70,13 @@ void ProfileCreatorWizard::onFinished(int status)
         newProfile.metaData->metaDataVersion = 2;
         newProfile.metaData->titleID = 0xFFFE07D1;
 
-        // set the profile id
-        u64 temp = profileID;
-        for (u32 i = 0; i < 8; i++)
-            ((u8*)&temp)[i] = ((u8*)&profileID)[7 - i];
-        memcpy(newProfile.metaData->profileID, &temp, 8);
+        // set the profile id, stored big-endian
+        u8 profileIdBytes[8];
+        const u64 bigEndianId = ByteOrder::Swap(profileID);
+        std::memcpy(profileIdBytes, &bigEndianId, sizeof profileIdBytes);
+        std::memcpy(newProfile.metaData->profileID, profileIdBytes, sizeof profileIdBytes);
 
-        std::wstring s = QtHelpers::ByteArrayToString((u8*)&temp, 8, false).toStdWString();
+        std::wstring s = QtHelpers::ByteArrayToString(profileIdBytes, 8, false).toStdWString();
         newProfile.metaData->displayName = s;
         newProfile.metaData->transferFlags = 0x40;
 
@@ -162,9 +166,9 @@ void ProfileCreatorWizard::onFinished(int status)
 
         // inject the image
         ImageEntry image;
-    image.image.assign(reinterpret_cast<const u8*>(ba3.data()),
-               reinterpret_cast<const u8*>(ba3.data()) + ba3.length());
-    image.length = ba3.length();
+        image.image.assign(reinterpret_cast<const u8*>(ba3.data()),
+                reinterpret_cast<const u8*>(ba3.data()) + ba3.length());
+        image.length = XboxInternals::Narrow<u32>(ba3.length(), "The avatar image");
 
         dashGpd.CreateImageEntry(&image, AvatarImage);
 

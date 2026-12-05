@@ -1,6 +1,7 @@
 #include "stfs_fixture.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Utils.h>
 
 #include <random>
 #include <stdexcept>
@@ -36,7 +37,7 @@ TestPackage::TestPackage(const PackageContents &contents) :
 {
     try
     {
-        StfsPackage created(packagePath.string(), StfsPackageCreate);
+        StfsPackage created(Utils::PathToUtf8(packagePath), StfsPackageCreate);
         XContentHeader &header = *created.metaData;
         header.magic = contents.magic;
         header.contentType = contents.contentType;
@@ -75,7 +76,7 @@ StfsPackage &TestPackage::package()
     {
         try
         {
-            open = std::make_unique<StfsPackage>(packagePath.string());
+            open = std::make_unique<StfsPackage>(Utils::PathToUtf8(packagePath));
         }
         catch (const XboxInternals::Error &error)
         {

@@ -1,8 +1,8 @@
 #include "dragdroptreewidget.h"
 #include <QDebug>
 
-DragDropTreeWidget::DragDropTreeWidget(QObject *parent) :
-    QTreeWidget((QTreeWidget*)parent)
+DragDropTreeWidget::DragDropTreeWidget(QWidget *parent) :
+    QTreeWidget(parent)
 {
     setAcceptDrops(true);
 }

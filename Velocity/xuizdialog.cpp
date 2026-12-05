@@ -4,8 +4,8 @@
 #include <XboxInternals/Error.h>
 #include <XboxInternals/Stfs/StfsDefinitions.h>
 
-XuizDialog::XuizDialog(QStatusBar *statusBar, Xuiz *xuiz, QWidget *parent) :
-    QDialog(parent), ui(new Ui::XuizDialog), statusBar(statusBar), xuiz(xuiz)
+XuizDialog::XuizDialog(QStatusBar *statusBar, std::unique_ptr<Xuiz> openedXuiz, QWidget *parent) :
+    QDialog(parent), ui(new Ui::XuizDialog), statusBar(statusBar), xuiz(std::move(openedXuiz))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -27,7 +27,6 @@ XuizDialog::XuizDialog(QStatusBar *statusBar, Xuiz *xuiz, QWidget *parent) :
 
 XuizDialog::~XuizDialog()
 {
-    delete xuiz;
     delete ui;
 }
 
@@ -48,7 +47,7 @@ void XuizDialog::showContextMenu(QPoint point)
         QString xuizFilePath = ui->treeWidget->selectedItems().at(0)->text(0);
         QString fileName = xuizFilePath;
 
-        int lastSlashIndex = fileName.lastIndexOf('\\');
+        qsizetype lastSlashIndex = fileName.lastIndexOf('\\');
         if (lastSlashIndex != -1)
             fileName = fileName.mid(lastSlashIndex + 1);
         else

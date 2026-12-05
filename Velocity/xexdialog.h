@@ -12,6 +12,8 @@
 #include <XboxInternals/Xex/Xex.h>
 #include <XboxInternals/IO/BaseIO.h>
 
+#include <memory>
+
 namespace Ui {
 class XexDialog;
 }
@@ -21,7 +23,7 @@ class XexDialog : public QDialog
     Q_OBJECT
 
 public:
-    explicit XexDialog(Xex *xex, QWidget *parent = nullptr, BaseIO *ownedIo = nullptr);
+    explicit XexDialog(std::unique_ptr<Xex> xex, QWidget *parent = nullptr);
     ~XexDialog();
 
 private slots:
@@ -33,9 +35,8 @@ private slots:
 
 private:
     Ui::XexDialog *ui;
-    Xex *xex;
+    std::unique_ptr<Xex> xex;
     BoxArtRetriever *boxArtRetriever;
-    BaseIO *ownedIo;
 
     void AddExecutableProperty(QString name, u32 value);
 

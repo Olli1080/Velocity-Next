@@ -1,6 +1,7 @@
 #include "gamerpicturepackdialog.h"
 
 #include <XboxInternals/Error.h>
+#include <XboxInternals/Narrow.h>
 #include "ui_gamerpicturepackdialog.h"
 
 GamerPicturePackDialog::GamerPicturePackDialog(QStatusBar *statusBar, QWidget *parent) :
@@ -13,10 +14,6 @@ GamerPicturePackDialog::GamerPicturePackDialog(QStatusBar *statusBar, QWidget *p
     titleIDFinder = new TitleIdFinder("", this);
     connect(titleIDFinder, SIGNAL(SearchFinished(QList<TitleData>)), this,
             SLOT(onTitleIDSearchReturn(QList<TitleData>)));
-
-    searchedIDs = new QList<QString>;
-    addedIDs = new QList<QString>;
-    searchedTitleIDs = new QList<u32>;
 
     ui->listSearch->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->listSearch, SIGNAL(customContextMenuRequested(QPoint)), this,
@@ -37,10 +34,6 @@ GamerPicturePackDialog::GamerPicturePackDialog(QStatusBar *statusBar, QWidget *p
 
 GamerPicturePackDialog::~GamerPicturePackDialog()
 {
-    delete searchedIDs;
-    delete addedIDs;
-    delete searchedTitleIDs;
-
     statusBar->showMessage("");
 
     delete ui;
@@ -58,14 +51,14 @@ void GamerPicturePackDialog::on_pushButton_clicked()
     if (isValidTitleID(searchText))
     {
         // Search by Title ID
-        bool ok;
-        u32 titleID = searchText.toULong(&ok, 16);
+        // isValidTitleID allows exactly 8 hex digits
+        const u32 titleID = QtHelpers::ParseHexAs<u32>(searchText).value_or(0);
         
-        if (searchedTitleIDs->contains(titleID))
+        if (searchedTitleIDs.contains(titleID))
             return;
 
         currentSearchName = searchText.toUpper();
-        searchedTitleIDs->push_back(titleID);
+        searchedTitleIDs.push_back(titleID);
         findGamerPictures(searchText.toUpper());
     }
     else
@@ -85,7 +78,7 @@ void GamerPicturePackDialog::onTitleIDSearchReturn(QList<TitleData> titlesFound)
     statusBar->showMessage("Search returned " + QString::number(titlesFound.size()) + " result(s)",
             3000);
 
-    currentTitles = new QList<TitleData>(titlesFound);
+    currentTitles = titlesFound;
 
     // clear the current names
     ui->listGameNames->clear();
@@ -93,7 +86,8 @@ void GamerPicturePackDialog::onTitleIDSearchReturn(QList<TitleData> titlesFound)
     // display all the titles found in the widget
     for (int i = 0; i < titlesFound.size(); i++)
     {
-        QString newStr = ((QString*)&titlesFound.at(i).titleName)->replace("&#174;", "®").replace("&#39;",
+        QString newStr = titlesFound.at(i).titleName;
+        newStr.replace("&#174;", "®").replace("&#39;",
                 "'").replace("&amp;","&").replace("&gt;",">").replace("&lt;","<").replace("â", "").replace("¢", "");
         QString titleID = QString("%1").arg(titlesFound.at(i).titleID, 8, 16, QChar('0')).toUpper();
         ui->listGameNames->addItem(newStr + " [" + titleID + "]");
@@ -102,13 +96,16 @@ void GamerPicturePackDialog::onTitleIDSearchReturn(QList<TitleData> titlesFound)
 
 void GamerPicturePackDialog::on_listGameNames_itemClicked(QListWidgetItem *item)
 {
-    u32 titleID = currentTitles->at(ui->listGameNames->currentIndex().row()).titleID;
+    const int row = ui->listGameNames->currentIndex().row();
+    if (row < 0 || row >= currentTitles.size())
+        return;
+    u32 titleID = currentTitles.at(row).titleID;
     
     // make sure that we haven't already searched for the title
-    if (searchedTitleIDs->contains(titleID))
+    if (searchedTitleIDs.contains(titleID))
         return;
     
-    searchedTitleIDs->push_back(titleID);
+    searchedTitleIDs.push_back(titleID);
 
     // Add to search queue
     SearchRequest req;
@@ -220,7 +217,7 @@ void GamerPicturePackDialog::gamerPictureDownloaded(QNetworkReply *reply)
             item->setToolTip("<b>" + currentSearchName + "</b><br />" + pictureID);
             ui->listSearch->addItem(item);
 
-            searchedIDs->push_back(pictureID);
+            searchedIDs.push_back(pictureID);
 
             reply->deleteLater();
             QCoreApplication::processEvents();
@@ -289,17 +286,17 @@ void GamerPicturePackDialog::on_listPack_itemDoubleClicked(QListWidgetItem *item
 }
 
 void GamerPicturePackDialog::switchImage(QListWidgetItem *currentItem, QListWidget *current,
-        QListWidget *toAddTo, QList<QString> *currentStrs, QList<QString> *toAddToStrs)
+        QListWidget *toAddTo, QList<QString> &currentStrs, QList<QString> &toAddToStrs)
 {
-    if (toAddToStrs->contains(currentStrs->at(current->row(currentItem))) && current == ui->listSearch)
+    if (toAddToStrs.contains(currentStrs.at(current->row(currentItem))) && current == ui->listSearch)
     {
         statusBar->showMessage("Image already exists in pack", 3000);
         return;
     }
-    else if (toAddToStrs->contains(currentStrs->at(current->row(currentItem))))
+    else if (toAddToStrs.contains(currentStrs.at(current->row(currentItem))))
     {
         // delete only
-        currentStrs->removeAt(current->row(currentItem));
+        currentStrs.removeAt(current->row(currentItem));
         delete currentItem;
         return;
     }
@@ -309,8 +306,8 @@ void GamerPicturePackDialog::switchImage(QListWidgetItem *currentItem, QListWidg
     toAddTo->addItem(newItem);
 
     // move the ID to the pack list
-    toAddToStrs->push_back(currentStrs->at(current->row(currentItem)));
-    currentStrs->removeAt(current->row(currentItem));
+    toAddToStrs.push_back(currentStrs.at(current->row(currentItem)));
+    currentStrs.removeAt(current->row(currentItem));
 
     // delete the old item
     delete currentItem;
@@ -329,7 +326,7 @@ void GamerPicturePackDialog::showContextMenuPack(QPoint p)
 }
 
 void GamerPicturePackDialog::showContextMenu(QPoint p, QListWidget *current, QListWidget *toAddTo,
-        QList<QString> *currentStrs, QList<QString> *toAddToStrs)
+        QList<QString> &currentStrs, QList<QString> &toAddToStrs)
 {
     QPoint globalPos = current->mapToGlobal(p);
     QMenu contextMenu;
@@ -357,7 +354,7 @@ void GamerPicturePackDialog::showContextMenu(QPoint p, QListWidget *current, QLi
     else if (selectedItem->text() == "Save Image")
     {
         QString savePath = QFileDialog::getSaveFileName(this, "Choose a place to save the gamerpicture",
-                QtHelpers::DefaultLocation() + getImageName(currentStrs->at(current->currentIndex().row()),
+                QtHelpers::DefaultLocation() + getImageName(currentStrs.at(current->currentIndex().row()),
                         true) + ".png", "*.png");
 
         if (savePath == "")
@@ -378,12 +375,12 @@ void GamerPicturePackDialog::showContextMenu(QPoint p, QListWidget *current, QLi
     else if (selectedItem->text() == "Clear All")
     {
         current->clear();
-        currentStrs->clear();
+        currentStrs.clear();
         
         // If clearing search results, also clear the searched title IDs list
         // This allows users to re-search for the same titles
         if (current == ui->listSearch)
-            searchedTitleIDs->clear();
+            searchedTitleIDs.clear();
         
         ui->btnCreatePack->setEnabled(ui->listPack->count() != 0 && ui->txtPackName->text() != "");
     }
@@ -450,18 +447,20 @@ void GamerPicturePackDialog::on_btnCreatePack_clicked()
             QBuffer buffLrg(&largeImage);
             buffLrg.open(QIODevice::WriteOnly);
             ui->listPack->item(i)->icon().pixmap(64, 64).save(&buffLrg, "PNG");
-            picturePack.InjectData((u8*)largeImage.data(), largeImage.length(), getImageName(addedIDs->at(i),
+            picturePack.InjectData(reinterpret_cast<u8*>(largeImage.data()),
+                    XboxInternals::Narrow<u32>(largeImage.length(), "The picture"), getImageName(addedIDs.at(i),
                     true).toStdString() + ".png");
 
             QByteArray smallImage;
             QBuffer buffSm(&smallImage);
             buffSm.open(QIODevice::WriteOnly);
             ui->listPack->item(i)->icon().pixmap(32, 32).save(&buffSm, "PNG");
-            picturePack.InjectData((u8*)smallImage.data(), smallImage.length(), getImageName(addedIDs->at(i),
+            picturePack.InjectData(reinterpret_cast<u8*>(smallImage.data()),
+                    XboxInternals::Narrow<u32>(smallImage.length(), "The picture"), getImageName(addedIDs.at(i),
                     false).toStdString() + ".png");
 
-            statusBar->showMessage("Creating picture pack, " + QString::number(((float)i /
-                    (float)ui->listPack->count()) * 100, 'f', 0) + "% complete");
+            statusBar->showMessage("Creating picture pack, " + QString::number((static_cast<float>(i) /
+                    static_cast<float>(ui->listPack->count())) * 100, 'f', 0) + "% complete");
             QApplication::processEvents();
         }
 
@@ -525,7 +524,7 @@ void GamerPicturePackDialog::on_btnStopSearch_clicked()
     QApplication::processEvents();
 
     // Clear entire queue
-    int queuedCount = searchQueue.size();
+    const qsizetype queuedCount = searchQueue.size();
     searchQueue.clear();
     isSearching = false;
     

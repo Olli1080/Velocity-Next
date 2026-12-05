@@ -3,8 +3,8 @@
 #include <XboxInternals/Error.h>
 #include "ui_strbdialog.h"
 
-StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
-    ui(new Ui::StrbDialog), asset(asset)
+StrbDialog::StrbDialog(std::unique_ptr<AvatarAsset> openedAsset, QWidget *parent) : QDialog(parent),
+    ui(new Ui::StrbDialog), asset(std::move(openedAsset))
 {
     setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
     ui->setupUi(this);
@@ -26,7 +26,7 @@ StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
         ui->lblSkeletonV->setText("Skeleton Version: " + QString::fromStdString(
                     AssetHelpers::SkeletonVersionToString(metadata.skeletonVersion)));
     }
-    catch(const XboxInternals::Error &error)
+    catch (const XboxInternals::Error &)
     {
         ui->groupBox->setTitle("Metadata - Not Found");
         ui->groupBox->setEnabled(false);
@@ -40,7 +40,7 @@ StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
         ui->lblFPS->setText("Frames Per Second: " + QString::number(animation.framesPerSecond));
         ui->lblFrameCnt->setText("Frame Count: " + QString::number(animation.frameCount));
     }
-    catch (const XboxInternals::Error &error)
+    catch (const XboxInternals::Error &)
     {
         ui->groupBox_2->setTitle("Animation - Not Found");
         ui->groupBox_2->setEnabled(false);
@@ -60,7 +60,6 @@ StrbDialog::StrbDialog(AvatarAsset *asset, QWidget *parent) : QDialog(parent),
 
 StrbDialog::~StrbDialog()
 {
-    delete asset;
     delete ui;
 }
 

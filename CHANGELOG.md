@@ -193,6 +193,49 @@
 - On Linux VelocityNext has `$ORIGIN` in its build-tree RPATH, so the release
   tarball finds `libXboxInternals.so` next to the executable instead of only
   in the build machine's XboxInternals directory.
+- Stricter warnings, and the project builds without any: MSVC at `/W4`
+  (C4251 off, see the comment in `CMakeLists.txt`), GCC and Clang with
+  `-Wsuggest-override` and `-Wconversion`. Every implicit narrowing was
+  looked at: where a size or offset read from a file or given by the caller
+  can exceed the target type it now goes through `XboxInternals::Narrow<T>`
+  (`Narrow.h`), which throws `XboxInternals::Error` instead of truncating;
+  where the range is known the `static_cast` says why. The fixes this turned
+  up are listed under FATX, STFS, GPD and Account below.
+- Code cleanup: `#define` constants are `constexpr` (`FAT_*`, `FATX_*`,
+  `XEX_*`, `ISO_*`, XUIZ), and the `DOWN_TO_NEAREST_SECTOR`/`UP_TO_...`
+  macros are `DownToNearestSector`/`UpToNearestSector`; C headers
+  (`<string.h>`, `<time.h>`, ...) are their `<cstring>`/`<ctime>` forms or
+  gone where unused; `NULL` is `nullptr`; every override says `override`.
+  `SvodMultiFileIO.h` had the same include guard as `MultiFileIO.h`, so the
+  second of the two included was skipped.
+- `FileIO` reports errors with `std::generic_category().message` and
+  `TimetToMSTime` uses `localtime_s`/`localtime_r`; `strerror` and
+  `localtime` return buffers shared between threads.
+- `MultiFileIO::ReadBytes` past the end of the last file looped forever; it
+  throws now, like `WriteBytes`. `BaseIO::Write(std::string, forceLen)` with a
+  string longer than its field wrote past the field into the next one; it
+  throws now. SVOD and multi-file parts of 4 GB or more throw instead of
+  having their length cut to 32 bits.
+- XEX zero-compression block sizes are added up in 64 bits; block sizes from
+  a damaged file could wrap the 32-bit sum and map reads to the wrong block.
+- GCC and Clang also build with `-Wold-style-cast`. The 185 C-style casts
+  are `static_cast`/`reinterpret_cast`, named enumerators or no cast at all;
+  reading a `u32` through a cast byte pointer (STFS hash table footers, the GPD
+  PNG check) is `std::memcpy`/`std::memcmp`, since the cast broke strict
+  aliasing. `UINT32_MAX`, `INT_MAX` and `SIZE_MAX` are `std::numeric_limits`.
+- `BaseIO::WriteInt24` throws for a value above `0xFFFFFF`; it dropped the
+  top byte.
+- The tests turn paths into strings with `Utils::PathToUtf8` instead of
+  `path::string()`, which converts through the ANSI code page on Windows. An
+  STFS test named its file `"d68\inside.bin"`; `\i` is no escape, so the file
+  was `d68inside.bin` in the root folder and the folder case went untested.
+- Velocity owns what it allocates. The progress dialogs take typed jobs
+  (`ProgressJob`, `SingleJob`) instead of an operation enum and `void*`
+  arguments, and the single progress dialogs (rebuild, inject, backup,
+  restore, copy) no longer leak. A plugin's `Arguments` leaked on every
+  successful run; `PluginFinished` threw out of a Qt slot and, called a second
+  time, dereferenced the package it had already handed back. Dialogs that take
+  over a package, asset or executable get it as `std::unique_ptr`.
 
 ### 🗜️ Archive viewer
 
@@ -216,6 +259,10 @@
   calls, which gave at most 30 random bits (the second value was added instead
   of shifted, and `RAND_MAX` is `0x7FFF` on Windows) and the same ID for two
   profiles created within the same second.
+- `Account::SetGamertag` and saving an account reject gamertags of more than
+  15 characters. The account's gamertag field holds 15 and a terminator; with
+  a longer one the padding length wrapped around and saving read far past a
+  32-byte buffer.
 
 ### 🗃️ GPD
 
@@ -224,6 +271,22 @@
   value, so the profile editor showed them empty and saved none of the edits.
   `SettingEntryType` had gained its `Unknown` sentinel as the first
   enumerator, which moved every type off the byte stored in the file.
+- Entry lengths for achievements, avatar awards, titles and string settings
+  count UTF-16 code units (`XdbfHelpers::EntryLength`/`StringBytes`). They
+  counted `wchar_t`s, which on Linux are UTF-32, while the writer stores a
+  character above U+FFFF (an emoji, say) as a surrogate pair, so such an entry
+  was sized two bytes short per character. Lengths that do not fit 32 bits
+  throw.
+- `XdbfHelpers::CompareEntries` compared one entry's ID with the other's
+  type. A thumbnail shorter than four bytes was read past its end by the PNG
+  check of `GameGpd::CreateAchievement`; it is rejected now.
+- Changing an entry that was the last one waiting for sync queued it a
+  second time, and the longer sync list was written over the old one's place
+  without moving it, so its last 16 bytes landed on whatever followed it in
+  the file. Creating an achievement does exactly that, since it writes the new
+  entry right after queueing it. Every entry is queued once now, and deleting
+  one removes all of its syncs, also the duplicates older versions wrote.
+  Covered by `GpdSync.AnEntryIsQueuedOnce`.
 
 ### 🏅 Profile editor
 
@@ -261,6 +324,10 @@
 - A downloaded award image is stored under the title and image ID it was
   requested for, and a late download no longer replaces the image of the
   award now on screen.
+- The gamer picture pack dialog kept every search's title list alive until
+  it closed, and decoded HTML entities in title names by writing through a
+  cast into a list that may share its strings with the search result; the
+  title ID finder did the same. Both work on a copy now.
 
 ### ⌨️ xbstore-cli
 
@@ -285,6 +352,11 @@
   flag instead of being hardcoded at `0x12000`/`0x2000`, and `SvodIO` sizes its
   contiguous reads from the level-0 hash-block stride rather than a per-part
   data-start constant.
+- The volume descriptor dialog read the data block count from the root hash
+  row, and a root hash that was not 40 hex digits threw out of the dialog. The
+  descriptor fields are checked against their width (`u8`, 24 bit) instead of
+  being cut, and the "KeyVault is from another console" question defaults to
+  No.
 
 ### 📦 STFS
 
@@ -300,6 +372,18 @@
   saved again. `WriteMetaData` wrote it straight after the title thumbnail
   instead of at `0x971A`, where it is read, so a package's installer type and
   versions were lost on every save.
+- Packages with 64 or more folders are written correctly. Writing the file
+  table moved to the next block one folder early (`(i + 1) % 0x40`), so from
+  the 64th folder on every entry sat one slot off, the last slot of the first
+  block kept stale data and the second block overflowed into the block after
+  it. Covered by `Stfs.FileTableSpanningBlocks`.
+- A file or folder name of more than 255 characters slipped past the 40
+  character limit: its length was cut to one byte before the check.
+- Injecting a file of 4 GB or more throws; its size was stored modulo 4 GB.
+  Too many folders for the 16-bit path indicators, or too many entries for
+  the 16-bit table block count, throw instead of wrapping.
+- The block cache marked itself empty with `(Level)-1`, a value outside the
+  enum; an empty cache is marked by block number `0xFFFFFFFF` alone now.
 
 ### 🕒 FATX
 
@@ -311,6 +395,38 @@
   `FatxTimeToFatTimestamp` (and the identical STFS pair), verified against the
   16547 kernel and covered by a 1980..2050 round-trip test in
   `tests/xbi/fatx_test.cpp`.
+- Entry names of more than 255 characters slipped past the 42 character
+  limit: `WriteEntryToDisk` cut the length to one byte before checking it, so
+  a 258-character name was written as a two-character one. New entries had no
+  length check at all.
+- Freeing clusters keeps the partition's free list sorted. Its hand-written
+  binary search could stop on a smaller cluster and insert before it, and
+  later allocations treat the list as sorted. Freeing a cluster that is
+  already free is caught for the whole range, not only its first cluster.
+- Injecting a file and restoring a drive backup take UTF-8 paths on Windows.
+  `InjectFile` sized the file through the ANSI `GetFileAttributesExA`, and
+  `RestoreFromBackup` widened the UTF-8 bytes one by one, so non-ASCII paths
+  failed or opened the wrong file. `InjectFile` and `ReplaceFile` throw for
+  files of 4 GB or more; `ReplaceFile` stored their size modulo 4 GB.
+- A partition too small for its header and cluster map, or with more
+  clusters than 32-bit cluster numbers allow, throws when the drive is
+  opened; the cluster count underflowed or was cut to 32 bits.
+- Loading a drive's content no longer dereferences a package whose header
+  could not be read before checking for it.
+- Growing a file allocated the wrong number of clusters:
+  `FatxIO::AllocateMemory` added the unused tail of the last cluster where it
+  had to subtract it, so a file could get a cluster too many or one too few.
+  The new size was computed in 32 bits; growing past 4 GiB throws now.
+  Covered by `FatxClusters.GrowingAFileAllocatesWhatTheNewSizeNeeds` and
+  `FatxClusters.RejectsGrowingPast4GiB`.
+- Replacing a file with an empty one empties it. `FatxIO::ReplaceFile`
+  returned early for an empty source and left the old content and clusters in
+  place.
+- Clusters that a smaller replacement no longer needs go back into the
+  partition's free list. They were only marked free on disk, so until the
+  drive was opened again they could not be used and the free space shown was
+  too small. Covered by `FatxClusters.ReplacingWithAnEmptyFileEmptiesIt` and
+  `FatxClusters.ShrinkingAFileReturnsItsClusters`.
 
 ### 🧩 XEX
 
@@ -344,6 +460,10 @@
 - The package skeleton version now reports "both" when both asset versions are
   injected, instead of always "Natal". The per-asset value inside the STRB is
   unchanged and remains the value the SDK and the console validate.
+- Block lengths in an STRB file are checked before they are narrowed to
+  `int`, and the next block's address is computed in 64 bits. A huge length
+  could wrap the 32-bit address back into the file and send the reader over
+  the same blocks again.
 
 ### 🔑 KeyVault
 
@@ -437,6 +557,8 @@
     image viewer's previews no longer collect in `velocity_iso_preview`.
   - A file that can't be opened shows one "Problem Opening" message with its
     name, in every viewer.
+- Extracting a file of 4 GiB or more from a disc image copies it in 1 MiB
+  pieces; it was read in one 32-bit call and cut to its size modulo 4 GiB.
 
 ### 📦 Package Viewer
 
@@ -505,6 +627,11 @@
   - A listing that times out shows one message instead of two.
   - Choosing a file that isn't a package for the Game Adder in the main window
     shows an error instead of ending the app.
+- The certificate dialog read its first cell with `itemAt(0, 0)`, a lookup
+  by pixel position, instead of `item(0, 0)`. Certificate, licensing,
+  transfer-flag and STFS volume descriptor fields that do not fit their field
+  are rejected with a message; they were cut to the field's width. The
+  "unlock licensing" question defaults to No.
 
 ### 🗂️ Device Viewer
 

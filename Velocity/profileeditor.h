@@ -27,7 +27,6 @@
 
 #include <iostream>
 #include <vector>
-#include <stdio.h>
 #include "gpduploader.h"
 #include "achievementcreationwizard.h"
 #include "AvatarAssetDownloader.h"
@@ -195,5 +194,4 @@ private:
 };
 
 #endif // PROFILEEDITOR_H
-
 
