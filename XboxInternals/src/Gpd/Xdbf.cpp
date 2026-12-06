@@ -10,6 +10,20 @@
 namespace XboxInternals
 {
 
+namespace
+{
+    // An entry's data has to lie in the file. Every reader and Clean() take
+    // the length as it is, so a corrupt one allocated up to 4 GiB; the sum is
+    // in 64 bits because GetRealAddress() wraps a huge specifier into the header.
+    void CheckEntryExtent(const XdbfHeader &header, u64 fileLength, const XdbfEntry &entry)
+    {
+        const u64 dataStart = u64{header.entryTableLength} * 0x12 + u64{header.freeMemTableLength} * 8 + 0x18;
+        const u64 address = dataStart + entry.addressSpecifier;
+        if (address > fileLength || entry.length > fileLength - address)
+            throw XboxInternals::Error("Xdbf: An entry extends past the end of the file.\n");
+    }
+}
+
 Xdbf::Xdbf(const std::string &gpdPath) : Xdbf(std::make_shared<FileIO>(gpdPath))
 {
 }
@@ -609,6 +623,8 @@ void Xdbf::readEntryGroup(XdbfEntryGroup *group, EntryType type)
 
     while (entry.type == type)
     {
+        CheckEntryExtent(header, io->Length(), entry);
+
         if (entry.id == ((type == EntryType::AvatarAward) ? 1ULL : 0x100000000ULL))
             group->syncs = readSyncList(entry);
         else if (entry.id == ((type == EntryType::AvatarAward) ? 2ULL : 0x200000000ULL))
@@ -639,6 +655,7 @@ void Xdbf::readEntryGroup(std::vector<XdbfEntry> *group, EntryType type)
 
         if (entry.type != type)
             break;
+        CheckEntryExtent(header, io->Length(), entry);
         group->push_back(entry);
     }
 

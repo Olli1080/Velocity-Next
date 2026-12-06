@@ -24,6 +24,9 @@ public:
     template<typename iter>
     static void InsertionSort(iter first, iter last)
     {
+        if (first == last)
+            return;
+
         iter min = first;
         for(iter i = first + 1; i < last; ++i)
             if (*i < *min)

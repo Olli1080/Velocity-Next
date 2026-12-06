@@ -354,7 +354,9 @@
   the field instead, leaving whatever the entry held there before.
 - Image entries, context settings and binary settings that extend past the
   end of the file throw before their data is allocated. A corrupt length
-  allocated up to 4 GiB first.
+  allocated up to 4 GiB first. The check moved into the XDBF reader, which
+  now covers every entry, the sync lists' too, in 64 bits (a start address
+  near 4 GiB wrapped around). Covered by `Xdbf.EntriesLieInTheFile`.
 
 ### 🏅 Profile editor
 
@@ -399,6 +401,12 @@
 - Unlock times are edited to the millisecond without dropping the finer part
   of a time that is only shown, and a game without a last-played time
   (FILETIME 0) shows N/A on both tabs instead of a date in 1970.
+- Creating a profile from the downloaded assets reports a failed injection of
+  the avatar asset files; an empty `catch` swallowed it and the profile was
+  saved without them. A package that was left half written is deleted. The
+  thumbnails were never saved either: the metadata was written before they
+  were set, and the rehash only rewrites the volume descriptor and the header
+  hash.
 
 ### ⌨️ xbstore-cli
 
@@ -427,6 +435,12 @@
 - `IsoImage::GetFileEntry` throws for a name that a folder does not have. It
   kept the folder itself as the match and looked for the name again, forever,
   which hung the app. Covered by `Robustness.IsoLookupOfAMissingFile`.
+- The disc image dialog keeps each entry's path as the raw bytes of the image
+  instead of decoding it as UTF-8 and encoding it again, so opening and
+  extracting entries with non-UTF-8 names (and the selection of a folder's
+  contents) finds them. `GetFileEntry` throws for a missing entry; the dialog
+  checked for `nullptr`, so the exception left the slot and went through the Qt
+  event loop. It shows a warning now.
 
 ### 💿 SVOD / GOD
 
@@ -490,6 +504,10 @@
   and a larger image overwrote the title thumbnail or the installer data;
   `WriteMetaData` throws before writing anything now. Covered by
   `Stfs.ThumbnailSizes`.
+- Removing the last file of a package left its entry in the file table, and
+  the file was back after the next open: an empty listing wrote nothing.
+  Found by a fuzzer that applies random writes and compares the reopened
+  package with a model. Covered by `Stfs.RemovingTheLastFile`.
 
 ### 🕒 FATX
 
@@ -545,6 +563,21 @@
   end before the system cache partition. A corrupt size was allocated as it
   was, up to 4 GiB. Such a drive still opens, with an empty logo, and
   extracting or replacing its security blob throws.
+- Removing an empty file no longer crashes: the insertion sort that orders a
+  file's clusters dereferenced the first element of the empty list. It is
+  `std::sort` now, and `XeCrypt::InsertionSort` accepts an empty range.
+  Covered by `FatxImage.RemovesAnEmptyFile`.
+- Creating a file over a deleted entry of the same name reused its slot but
+  also appended the entry to the cached list, which was then one slot longer
+  than the directory. The next new entry was written one slot too far, behind
+  the end marker, so it vanished on the next open and its clusters were lost.
+  Covered by `FatxImage.ReusedSlotKeepsLaterEntries`.
+- Replacing a file with a smaller one frees the clusters at its end, but the
+  last cluster that stays still pointed to them in the cluster map. Reading
+  the chain back ran into free clusters, and removing the file failed with
+  "cluster already free" (or, once another file had taken them, took them
+  along). The chain is ended before the rest is freed. Covered by
+  `FatxImage.ShrinkingReplaceEndsTheChain`.
 
 ### 🧩 XEX
 

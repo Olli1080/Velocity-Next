@@ -154,3 +154,54 @@ TEST(Xdbf, SettingTypesMatchTheStoredByte)
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
 }
+
+// Entry lengths were trusted. Sync data is read as fixed fields whatever its
+// length, so such a file opened and Clean() then allocated the length whole,
+// up to 4 GiB; a huge address wrapped into the header. Every entry has to lie
+// in the file now.
+TEST(Xdbf, EntriesLieInTheFile)
+{
+    constexpr std::size_t kTable = 0x18;                // one entry
+    constexpr std::size_t kFree = kTable + 0x12;        // one free memory entry
+    constexpr std::size_t kData = kFree + 8;
+    constexpr u32 kSyncSize = 0x18;
+
+    auto gpd = [&](u32 address, u32 length) {
+        std::vector<u8> file(kData + kSyncSize, 0);
+        putBE32(file, 0x00, 0x58444246);    // "XDBF"
+        putBE32(file, 0x04, 0x10000);
+        putBE32(file, 0x08, 1);             // entry table length
+        putBE32(file, 0x0C, 1);
+        putBE32(file, 0x10, 1);             // free memory table length
+        putBE32(file, 0x14, 1);
+        putBE16(file, kTable, 1);           // Achievement
+        putBE64(file, kTable + 2, 0x200000000);     // the sync data
+        putBE32(file, kTable + 10, address);
+        putBE32(file, kTable + 14, length);
+        putBE32(file, kFree, kSyncSize);
+        putBE32(file, kFree + 4, 0xFFFFFFFF - kSyncSize);
+        return file;
+    };
+
+    const std::filesystem::path path = TempPath("entry_extent.gpd");
+    auto opens = [&](const std::vector<u8> &file) {
+        EXPECT_TRUE(writeTestFile(path, file));
+        try
+        {
+            Xdbf xdbf(Utils::PathToUtf8(path));
+            return true;
+        }
+        catch (const XboxInternals::Error &)
+        {
+            return false;
+        }
+    };
+
+    EXPECT_TRUE(opens(gpd(0, kSyncSize)));
+    EXPECT_FALSE(opens(gpd(0, 0xFFFFFFF0)));
+    EXPECT_FALSE(opens(gpd(1, kSyncSize)));
+    EXPECT_FALSE(opens(gpd(0xFFFFFFF0, kSyncSize)));
+
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}

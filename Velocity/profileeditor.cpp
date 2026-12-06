@@ -4,6 +4,7 @@
 #include <XboxInternals/Narrow.h>
 #include "ui_profileeditor.h"
 
+#include <QFile>
 #include <QSignalBlocker>
 
 using namespace XboxInternals;
@@ -192,6 +193,15 @@ void ProfileEditor::showAvatarContextMenu(QPoint point)
 
 void ProfileEditor::onAssetsDoneDownloading()
 {
+    // A package that fails halfway is removed, but only once it was created
+    // here: before that the path may still hold a file the user chose.
+    bool created = false;
+    auto fail = [&](const QString &message) {
+        if (created)
+            QFile::remove(assetSavePath);
+        QMessageBox::critical(this, "Error", message);
+    };
+
     try
     {
         int gameRow = ui->aaGamelist->currentIndex().row();
@@ -204,6 +214,7 @@ void ProfileEditor::onAssetsDoneDownloading()
         AvatarAwardData *award = &entry->gpd->avatarAwards.at(static_cast<size_t>(awardRow));
 
         StfsPackage newAsset(assetSavePath.toStdString(), StfsPackageFlags::Create | StfsPackageFlags::Female);
+        created = true;
         newAsset.metaData->magic = Magic::PIRS;
         newAsset.metaData->certificate.ownerConsoleType = profile->metaData->certificate.ownerConsoleType;
 
@@ -231,19 +242,13 @@ void ProfileEditor::onAssetsDoneDownloading()
 
         newAsset.metaData->skeletonVersion =
                 (hasV1 && hasV2) ? SkeletonVersion::NxeAndNatal : (hasV2 ? SkeletonVersion::Natal : SkeletonVersion::Nxe);
-        newAsset.metaData->WriteMetaData();
 
-        try
-        {
+        // Only the versions that were downloaded. A failure is reported: the
+        // header already claims the asset, so a package without it is broken.
+        if (hasV1)
             newAsset.InjectFile(downloader->GetV1TempPath().toStdString(), "asset.bin");
-        }
-        catch (...) { }
-
-        try
-        {
+        if (hasV2)
             newAsset.InjectFile(downloader->GetV2TempPath().toStdString(), "asset_v2.bin");
-        }
-        catch (...) { }
 
         // get the thumbnail
         QByteArray baThumb;
@@ -273,6 +278,10 @@ void ProfileEditor::onAssetsDoneDownloading()
         }
         newAsset.metaData->titleThumbnailImageSize = static_cast<u32>(newAsset.metaData->titleThumbnailImage.size());
 
+        // After the thumbnails: RebuildHashes writes only the volume descriptor
+        // and the header hash, so header fields set after this are not saved.
+        newAsset.metaData->WriteMetaData();
+
         // We created this package ourselves, so rebuilding the hashes is safe
         // even though PIRS signatures cannot be recomputed; Rehash() would
         // refuse and leave the file with a stale header hash.
@@ -286,14 +295,13 @@ void ProfileEditor::onAssetsDoneDownloading()
         statusBar->showMessage("Asset downloaded successfully", 3000);
         QMessageBox::information(this, "Asset Downloaded", "Successfully downloaded the avatar asset.");
     }
-    catch (const XboxInternals::Error &error)
+    catch (const std::exception &error)
     {
-        QMessageBox::critical(this, "Error",
-                              "An error occurred while creating the asset package.\n\n" + QString::fromUtf8(error.what()));
+        fail("An error occurred while creating the asset package.\n\n" + QString::fromUtf8(error.what()));
     }
     catch (...)
     {
-        QMessageBox::critical(this, "Error", "An unknown error occurred while creating the asset package.");
+        fail("An unknown error occurred while creating the asset package.");
     }
 }
 

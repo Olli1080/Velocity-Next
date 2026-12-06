@@ -328,8 +328,10 @@ void FatxIO::ReleaseClusters(BaseIO *device, Partition *part, std::vector<u32> c
 void FatxIO::SetAllClusters(BaseIO *device, Partition *part, std::vector<u32> &clusters,
         u32 value)
 {
-    // sort the clusters numerically, order doesn't matter any more since we're just setting them all to the same value
-    XeCrypt::InsertionSort(clusters.begin(), clusters.end());
+    // sort the clusters numerically, order doesn't matter any more since we're just setting them all to the same value.
+    // An empty file has none; the insertion sort used here dereferenced the
+    // first element anyway, so removing an empty file crashed.
+    std::sort(clusters.begin(), clusters.end());
 
     // we'll work with the clusters in 0x10000 chunks to minimize the amount of reads
     u8 buffer[0x10000];
@@ -468,13 +470,16 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
     if (clusterCount < entry->clusterChain.size())
     {
         std::vector<u32> clustersToFree(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end());
+        entry->clusterChain.erase(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end());
+
+        // End the chain at its new last cluster before freeing the rest. That
+        // cluster still pointed into the freed ones, so the chain read back ran
+        // into free clusters, possibly reused by another file by then.
+        WriteClusterChain(entry->partition, entry->startingCluster, entry->clusterChain);
 
         // set all of those clusters to free, also in the partition's free
         // list, which only a rescan of the drive refilled before
         ReleaseClusters(device, entry->partition, clustersToFree);
-
-        // erase the now freed ones from the chain
-        entry->clusterChain.erase(entry->clusterChain.begin() + clusterCount, entry->clusterChain.end());
     }
     // if the file is bigger then we need to allocate clustes
     else if (clusterCount > entry->clusterChain.size())

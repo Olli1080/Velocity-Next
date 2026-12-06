@@ -274,6 +274,10 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
     // get the child entries
     GetChildFileEntries(parent);
 
+    // The cached list has one element per directory slot, deleted ones too,
+    // and the next free slot is found by its length.
+    size_t reusedSlot = parent->cachedFiles.size();
+
     for (size_t i = 0; i < parent->cachedFiles.size(); i++)
         if (NamesEqual(parent->cachedFiles.at(i).name, newEntry->name))
         {
@@ -291,6 +295,7 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
             }
 
             newEntry->address = parent->cachedFiles.at(i).address;
+            reusedSlot = i;
         }
 
     // set the name length; the entry has room for FATX_ENTRY_MAX_NAME_LENGTH bytes
@@ -327,6 +332,14 @@ FatxFileEntry* FatxDrive::createFileEntry(FatxFileEntry *parent, FatxFileEntry *
         childIO.AllocateMemory(fileSize);
     childIO.WriteEntryToDisk();
 
+    // A reused slot replaces its deleted entry. Appending it as well made the
+    // list one slot longer than the directory, so the next new entry was
+    // written one slot too far, past the end marker, and was lost.
+    if (reusedSlot < parent->cachedFiles.size())
+    {
+        parent->cachedFiles.at(reusedSlot) = *newEntry;
+        return &parent->cachedFiles.at(reusedSlot);
+    }
     parent->cachedFiles.push_back(*newEntry);
     return &parent->cachedFiles.at(parent->cachedFiles.size() - 1);
 }

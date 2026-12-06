@@ -11,8 +11,8 @@ namespace XboxInternals
 
 namespace
 {
-    // The lengths come from the file; checking them first keeps a corrupt one
-    // from allocating up to 4 GiB before the read fails.
+    // A size inside an entry comes from the file; checking it first keeps a
+    // corrupt one from allocating up to 4 GiB before the read fails.
     void CheckFitsInFile(BaseIO &io, u64 address, u64 length, const char *what)
     {
         const u64 fileLength = io.Length();
@@ -41,14 +41,12 @@ void GpdBase::init()
         image.entry = xdbf->images.at(i);
         image.initialLength = image.entry.length;
         image.length = image.entry.length;
-        const u32 address = xdbf->GetRealAddress(image.entry.addressSpecifier);
-        CheckFitsInFile(*io, address, image.length, "An image entry");
-        image.image.resize(image.length);
+        image.image.resize(image.length);       // Xdbf checked it against the file
 
         // read in the image
         if (image.length > 0)
         {
-            io->SetPosition(address);
+            io->SetPosition(xdbf->GetRealAddress(image.entry.addressSpecifier));
             io->ReadBytes(image.image.data(), image.length);
         }
 
@@ -117,8 +115,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
         case SettingEntryType::Context:
             io->SetPosition(entryAddr);
 
-            CheckFitsInFile(*io, entryAddr, entry.length, "A context setting");
-            toReturn.binaryData.resize(entry.length);
+            toReturn.binaryData.resize(entry.length);   // Xdbf checked it against the file
             io->ReadBytes(toReturn.binaryData.data(), entry.length);
             break;
         case SettingEntryType::Int32:

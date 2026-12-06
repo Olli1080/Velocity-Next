@@ -53,6 +53,14 @@ namespace
     constexpr int kPathInIsoRole = Qt::UserRole;
     constexpr int kMagicRole = Qt::UserRole + 1;
     constexpr int kIsDirectoryRole = Qt::UserRole + 2;
+    // The path's bytes as stored in the image. kPathInIsoRole decodes them as
+    // UTF-8, so a Latin-1 name no longer matches once encoded back.
+    constexpr int kRawPathRole = Qt::UserRole + 3;
+
+    std::string RawPath(const QTreeWidgetItem *item)
+    {
+        return item->data(0, kRawPathRole).toByteArray().toStdString();
+    }
 }
 
 namespace
@@ -339,6 +347,7 @@ void IsoDialog::buildTreeItem(QTreeWidget* tree, QTreeWidgetItem* parent,
     // Store metadata using custom data roles like Gualdimar does
     QString fullPath = QString::fromStdString(entry.filePath + entry.name);
     item->setData(0, kPathInIsoRole, fullPath);
+    item->setData(0, kRawPathRole, QByteArray::fromStdString(entry.filePath + entry.name));
     item->setData(0, kMagicRole, entry.magic);
     
     bool isDirectory = XboxInternals::HasFlag(entry.attributes, GdfxDirentAttributes::Directory);
@@ -382,30 +391,27 @@ void IsoDialog::onExtractSelected() {
     auto entries = iso_->listEntries();
     
     for (auto* item : selected) {
-        QString itemPath = item->data(0, kPathInIsoRole).toString();
+        // Compared as the image's bytes: decoded, two names that are not
+        // UTF-8 can look alike, and the relative path would lose their bytes.
+        const std::string itemPath = RawPath(item);
         bool isFolder = item->data(0, kIsDirectoryRole).toBool();
-        
+
         if (isFolder) {
             // Extract all files within this folder, preserving structure from parent
-            QString folderPrefix = itemPath + "/";
-            
+            const std::string folderPrefix = itemPath + "/";
+
             // Get the parent path to strip (everything before the selected folder)
-            QString folderName = itemPath;
-            const qsizetype lastSlash = itemPath.lastIndexOf('/');
-            QString parentPath = (lastSlash >= 0) ? itemPath.left(lastSlash + 1) : "";
-            
+            const size_t lastSlash = itemPath.rfind('/');
+            const size_t parentLength = (lastSlash != std::string::npos) ? lastSlash + 1 : 0;
+
             for (const auto& entry : entries) {
-                QString entryPath = QString::fromStdString(entry.path);
                 if (entry.type == XboxInternals::Iso::IsoEntryType::File &&
-                    entryPath.startsWith(folderPrefix)) {
-                    
-                    // Calculate relative path by removing parent folders
-                    QString relativePath = entryPath.mid(parentPath.length());
-                    
-                    // Create a modified entry with relative path
+                    entry.path.starts_with(folderPrefix)) {
+
+                    // Create a modified entry with the path relative to the parent
                     XboxInternals::Iso::IsoEntry modEntry = entry;
-                    modEntry.path = relativePath.toStdString();
-                    
+                    modEntry.path = entry.path.substr(parentLength);
+
                     if (iso_->extractFile(modEntry, outDir.toStdString())) {
                         extracted++;
                     }
@@ -414,7 +420,7 @@ void IsoDialog::onExtractSelected() {
         } else {
             // Extract single file with just its filename
             for (const auto& entry : entries) {
-                if (QString::fromStdString(entry.path) == itemPath && 
+                if (entry.path == itemPath &&
                     entry.type == XboxInternals::Iso::IsoEntryType::File) {
                     
                     // Create a modified entry with just the filename
@@ -558,9 +564,13 @@ void IsoDialog::openEntry(QTreeWidgetItem* item, const QString& type) {
     if (!iso_)
         return;
 
-    const std::string path = item->data(0, kPathInIsoRole)
-            .toString().toStdString();
-    GdfxFileEntry* entry = iso_->GetFileEntry(path);
+    // GetFileEntry throws for a missing name; an exception must not leave
+    // this slot, Qt's event loop does not handle it.
+    GdfxFileEntry* entry = nullptr;
+    try {
+        entry = iso_->GetFileEntry(RawPath(item));
+    } catch (const std::exception &) {
+    }
     if (entry == nullptr) {
         QMessageBox::warning(this, tr("Error"), tr("The file could not be found in the image."));
         return;
@@ -640,7 +650,7 @@ void IsoDialog::showContextMenu(const QPoint& point) {
                 
                 try {
                     // Get IO for reading the file
-                    std::unique_ptr<IsoIO> io = iso_->GetIO(pathInISO.toStdString());
+                    std::unique_ptr<IsoIO> io = iso_->GetIO(RawPath(item));
                     if (!io) {
                         QMessageBox::warning(this, tr("Error"), tr("Failed to open file in ISO"));
                         return;

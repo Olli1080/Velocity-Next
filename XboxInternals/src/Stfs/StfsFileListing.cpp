@@ -431,9 +431,11 @@ void StfsPackage::WriteFileListing(bool usePassed, std::vector<StfsFileEntry>* o
     }
 
     // Write remaining null bytes
+    // An empty listing still clears its one block: writing nothing left the
+    // last removed entry in place, and it came back on the next open.
     const u32 remainingEntries = static_cast<u32>(outFoldersAndFilesSize % 0x40);
     u32 remainer = 0;
-    if (remainingEntries > 0)
+    if (remainingEntries > 0 || outFoldersAndFilesSize == 0)
         remainer = (0x40 - remainingEntries) * 0x40;
     std::vector<u8> nullBytes(remainer, 0);
     io->Write(nullBytes.data(), remainer);

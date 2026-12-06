@@ -970,6 +970,31 @@ TEST(Stfs, InstallerDataRoundTrip)
     std::filesystem::remove(path, ignored);
 }
 
+// Removing the last file left nothing to write, so its entry stayed in the
+// file table and the file was back after reopening.
+TEST(Stfs, RemovingTheLastFile)
+{
+    const std::filesystem::path path = TempPath("stfs_remove_last.bin");
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
+        std::vector<u8> data(0xFFF, 0x5A);
+        package.InjectData(data.data(), static_cast<u32>(data.size()), "a");
+        package.RemoveFile("a");
+    }
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path));
+        StfsFileListing listing = package.GetFileListing();
+        EXPECT_TRUE(listing.fileEntries.empty());
+        EXPECT_TRUE(listing.folderEntries.empty());
+    }
+
+    std::filesystem::remove(path, ignored);
+}
+
 // The file table holds 0x40 entries per block. Writing it once moved to the
 // next block one folder early, so from the 64th folder on every entry sat one
 // slot off and the second block overflowed.
