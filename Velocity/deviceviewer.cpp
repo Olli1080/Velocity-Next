@@ -27,6 +27,7 @@ namespace
 
 #include "streambasedevice.h"
 #include "contentopener.h"
+#include "fatxchainrepair.h"
 
 using namespace XboxInternals;
 
@@ -742,6 +743,21 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
     if (drive == nullptr)
         return false;
 
+    // The file is edited in place, which may grow it; a damaged chain has to be
+    // repaired before that, and only if the user agrees. Declining leaves the
+    // file readable; an edit that needs more clusters then fails with a message.
+    try
+    {
+        drive->ReadClusterChain(entry);
+        if (entry->chainDamaged)
+            ConfirmFatxChainRepair(this, *drive, *entry);
+    }
+    catch (const std::exception &error)
+    {
+        QMessageBox::critical(this, "Problem", QString::fromUtf8(error.what()));
+        return false;
+    }
+
     openingDeviceFile = true;
     struct ResetOpening
     {
@@ -773,7 +789,19 @@ bool DeviceViewer::OpenEntryAs(QTreeWidgetItem *item, const QString &type)
     source.writeBack = [this, drive, entry, item](const QString &editedCopy)
     {
         FatxIO io = drive->GetFatxIO(entry);
-        io.ReplaceFile(editedCopy.toStdString());
+        try
+        {
+            io.ReplaceFile(editedCopy.toStdString());
+        }
+        catch (const FatxDamagedChainError &)
+        {
+            // not repaired when the file was opened (or damaged since)
+            if (!ConfirmFatxChainRepair(this, *drive, *entry))
+                throw XboxInternals::Error("The file on the drive was not changed: its cluster chain is damaged "
+                        "and was not repaired.");
+            FatxIO repaired = drive->GetFatxIO(entry);
+            repaired.ReplaceFile(editedCopy.toStdString());
+        }
         io.Close();
 
         entry->fileSize = static_cast<u32>(QFileInfo(editedCopy).size());

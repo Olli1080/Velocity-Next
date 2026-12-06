@@ -72,6 +72,25 @@ void FatxIO::Close()
     // nothing to close since this doesn't actually have a file open
 }
 
+static void RequireIntactChain(const FatxFileEntry &entry)
+{
+    if (entry.chainDamaged)
+        throw FatxDamagedChainError("FATX: The cluster chain of \"" + entry.name +
+                "\" is damaged: it runs past the end of the file or ends in a free cluster. "
+                "Repair it first.\n");
+}
+
+void FatxIO::RepairClusterChain()
+{
+    if (!entry->chainDamaged)
+        return;
+    if (entry->startingCluster == 0 || entry->clusterChain.empty())
+        throw XboxInternals::Error("FATX: The cluster chain has not been read.\n");
+
+    WriteClusterChain(entry->partition, entry->startingCluster, entry->clusterChain);
+    entry->chainDamaged = false;
+}
+
 u32 FatxIO::AllocateMemory(u64 byteAmount)
 {
     const u32 clusterSize = entry->partition->clusterSize;
@@ -104,6 +123,11 @@ u32 FatxIO::AllocateMemory(u64 byteAmount)
             ? static_cast<u32>(clustersNeeded - entry->clusterChain.size())
             : 0;
     const bool fileIsNull = (entry->fileSize == 0 || entry->startingCluster == 0);
+
+    // New clusters are linked behind the chain, which has to be intact for
+    // that. Growing inside the last cluster does not touch the chain.
+    if (clusterCount != 0)
+        RequireIntactChain(*entry);
 
     // preserve the position
     u64 savedPosition = device->GetPosition();
@@ -457,6 +481,9 @@ void FatxIO::ReplaceFile(std::string sourcePath, void (*progress)(void *, u32, u
             progress(arg, 1, 1);
         return;
     }
+
+    // The chain is rewritten below; not before it is repaired.
+    RequireIntactChain(*entry);
 
     // reset the position
     inFile.SetPosition(0);

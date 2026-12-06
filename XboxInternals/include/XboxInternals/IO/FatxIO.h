@@ -66,6 +66,11 @@ public:
     // Write the entry to disk
     void WriteEntryToDisk(std::vector<u32> *clusterChain = nullptr);
 
+    // Rewrites the chain of an entry with chainDamaged from its (trimmed)
+    // cluster list, so it ends after the last cluster the size needs. Use
+    // FatxDrive::RepairClusterChain.
+    void RepairClusterChain();
+
     // replace the file with one from a local disk
     void ReplaceFile(std::string sourcePath, void(*progress)(void*, u32, u32) = nullptr,
             void *arg = nullptr);

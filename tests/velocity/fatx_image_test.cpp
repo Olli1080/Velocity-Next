@@ -123,6 +123,146 @@ TEST(FatxImage, DirectoryGrowsPastItsFirstCluster)
     EXPECT_EQ(std::find(names.begin(), names.end(), "n17"), names.end());
 }
 
+namespace
+{
+    constexpr const char *kDamagedPath = "Drive:\\Content\\a";
+    constexpr const char *kOtherPath = "Drive:\\Content\\b";
+
+    // The file as the drive has it now, with its cluster chain read.
+    FatxFileEntry *Opened(FatxImage &image, const std::string &path)
+    {
+        FatxFileEntry *entry = image.drive().GetFileEntry(path);
+        image.drive().ReadClusterChain(entry);
+        return entry;
+    }
+
+    // Points `cluster` at `target` in the chain map, behind the drive's back (the drive is closed
+    // meanwhile). This is what older versions left behind when a file was replaced with a smaller
+    // one: the last cluster of the file still linked to a cluster they had freed.
+    void LinkCluster(FatxImage &image, u32 cluster, u32 target)
+    {
+        const u64 entrySize = image.content().clusterEntrySize;
+        const u64 offset = image.content().address + 0x1000 + u64{cluster} * entrySize;
+        image.reopen();
+
+        std::fstream file(image.path(), std::ios::binary | std::ios::in | std::ios::out);
+        ASSERT_TRUE(file.is_open());
+        file.seekp(static_cast<std::streamoff>(offset));
+        for (u64 i = entrySize; i > 0; i--)     // big endian
+            file.put(static_cast<char>(target >> (8 * (i - 1))));
+    }
+
+    // "a" holds cluster size + 1 bytes (two clusters) and its last cluster links on to a free one.
+    std::vector<u8> DamagedFile(FatxImage &image)
+    {
+        const std::vector<u8> data(image.content().clusterSize + 1, 0x33);
+        image.addFile(image.contentRoot(), "a", data);
+        const u32 last = Opened(image, kDamagedPath)->clusterChain.back();
+        const u32 stale = image.content().freeClusters.front();
+        LinkCluster(image, last, stale);
+        return data;
+    }
+}
+
+// The chain runs on past the size: the file reads as before, but is marked.
+TEST(FatxImage, ADamagedChainStillReads)
+{
+    FatxImage image;
+    const std::vector<u8> data = DamagedFile(image);
+
+    FatxFileEntry *entry = Opened(image, kDamagedPath);
+    EXPECT_TRUE(entry->chainDamaged);
+    EXPECT_EQ(entry->clusterChain.size(), 2u);
+    EXPECT_EQ(image.read(kDamagedPath), data);
+}
+
+// Rewriting the chain waits for the repair; nothing is written before that.
+TEST(FatxImage, ADamagedChainIsNotWrittenWithoutARepair)
+{
+    FatxImage image;
+    const std::vector<u8> data = DamagedFile(image);
+    const u32 clusterSize = image.content().clusterSize;
+
+    FatxFileEntry *entry = Opened(image, kDamagedPath);
+    const std::filesystem::path source = image.directory() / "bigger.bin";
+    {
+        const std::vector<u8> bigger(clusterSize * 3, 0x44);
+        std::ofstream out(source, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char *>(bigger.data()), static_cast<std::streamsize>(bigger.size()));
+    }
+    EXPECT_THROW(image.drive().GetFatxIO(entry).ReplaceFile(Utils::PathToUtf8(source)), FatxDamagedChainError);
+
+    // growing past the last cluster links new clusters behind the chain
+    std::vector<u8> more(clusterSize * 2, 0x55);
+    {
+        FatxIO io = image.drive().GetFatxIO(entry);
+        io.SetPosition(data.size());
+        EXPECT_THROW(io.WriteBytes(more.data(), static_cast<u32>(more.size())), FatxDamagedChainError);
+    }
+
+    // inside the last cluster the chain is not touched
+    {
+        FatxIO io = image.drive().GetFatxIO(entry);
+        io.SetPosition(data.size());
+        EXPECT_NO_THROW(io.WriteBytes(more.data(), 16));
+    }
+
+    EXPECT_EQ(image.read(kDamagedPath).size(), data.size() + 16);
+}
+
+// The repair ends the chain at the file's size, and the file takes writes again.
+TEST(FatxImage, RepairingADamagedChain)
+{
+    FatxImage image;
+    const std::vector<u8> data = DamagedFile(image);
+
+    EXPECT_TRUE(image.drive().RepairClusterChain(Opened(image, kDamagedPath)));
+    image.reopen();
+
+    FatxFileEntry *entry = Opened(image, kDamagedPath);
+    EXPECT_FALSE(entry->chainDamaged);
+    EXPECT_EQ(entry->clusterChain.size(), 2u);
+    EXPECT_EQ(image.read(kDamagedPath), data);
+    EXPECT_FALSE(image.drive().RepairClusterChain(entry));
+
+    const std::filesystem::path source = image.directory() / "bigger.bin";
+    const std::vector<u8> bigger(image.content().clusterSize * 3, 0x44);
+    {
+        std::ofstream out(source, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char *>(bigger.data()), static_cast<std::streamsize>(bigger.size()));
+    }
+    image.drive().GetFatxIO(entry).ReplaceFile(Utils::PathToUtf8(source));
+    image.reopen();
+    EXPECT_EQ(image.read(kDamagedPath), bigger);
+}
+
+// The cluster past the file's size can belong to another file: removing the first file
+// frees its own clusters only.
+TEST(FatxImage, RemovingADamagedFileLeavesAnotherFilesClusters)
+{
+    FatxImage image;
+    const u32 clusterSize = image.content().clusterSize;
+    const std::vector<u8> a(clusterSize + 1, 0x11);
+    const std::vector<u8> b(clusterSize + 1, 0x22);
+    image.addFile(image.contentRoot(), "a", a);
+    image.addFile(image.contentRoot(), "b", b);
+
+    const u32 lastOfA = Opened(image, kDamagedPath)->clusterChain.back();
+    const std::vector<u32> chainOfB = Opened(image, kOtherPath)->clusterChain;
+    LinkCluster(image, lastOfA, chainOfB.front());
+
+    FatxFileEntry *entry = Opened(image, kDamagedPath);
+    ASSERT_TRUE(entry->chainDamaged);
+    image.drive().RemoveFile(entry);
+
+    image.reopen();
+    EXPECT_EQ(image.read(kOtherPath), b);
+    EXPECT_FALSE(Opened(image, kOtherPath)->chainDamaged);
+    const std::vector<u32> &free = image.content().freeClusters;
+    for (const u32 cluster : chainOfB)
+        EXPECT_FALSE(std::binary_search(free.begin(), free.end(), cluster)) << "cluster " << cluster;
+}
+
 // Replacing a file with a smaller one freed the clusters at its end, but the
 // chain still ran into them, so removing the file afterwards failed.
 TEST(FatxImage, ShrinkingReplaceEndsTheChain)

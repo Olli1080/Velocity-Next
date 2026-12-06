@@ -54,8 +54,16 @@ public:
     // populate entry's cachedFiles vector (only if it's a directory)
     void GetChildFileEntries(FatxFileEntry *entry, void(*progress)(void*, bool) = nullptr, void *arg = nullptr);
 
-    // populate entry's clusterChain with its cluster chain
+    // populate entry's clusterChain with its cluster chain. A file whose chain
+    // does not match its size gets chainDamaged and only the clusters its size
+    // needs (see FatxFileEntry::chainDamaged).
     void ReadClusterChain(FatxFileEntry *entry);
+
+    // Ends the chain of a file with chainDamaged at the last cluster its size
+    // needs, so the chain on the drive matches the size. Changes the drive, so
+    // ask the user first. Returns false when the chain was intact. The clusters
+    // past the size are not released.
+    bool RepairClusterChain(FatxFileEntry *entry);
 
     // Description: map a file to contiguous device runs. Fills the chain when
     // it has not been read yet and fails when the runs do not cover fileSize.

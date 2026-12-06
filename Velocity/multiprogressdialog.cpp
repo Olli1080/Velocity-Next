@@ -1,5 +1,6 @@
 #include "multiprogressdialog.h"
 #include "ui_multiprogressdialog.h"
+#include "fatxchainrepair.h"
 #include <QCloseEvent>
 #include <QTimer>
 #include <QDir>
@@ -445,9 +446,22 @@ void MultiProgressDialog::injectFatxFiles()
 
                 if (button == QMessageBox::Yes)
                 {
-                    FatxIO file = drive->GetFatxIO(drive->GetFileEntry(pEntry->path + pEntry->name + "\\" +
-                            fileInfo.fileName().toStdString()));
-                    file.ReplaceFile(cleanName.toStdString(), updateProgress, this);
+                    FatxFileEntry *existing = drive->GetFileEntry(pEntry->path + pEntry->name + "\\" +
+                            fileInfo.fileName().toStdString());
+                    try
+                    {
+                        FatxIO file = drive->GetFatxIO(existing);
+                        file.ReplaceFile(cleanName.toStdString(), updateProgress, this);
+                    }
+                    catch (const FatxDamagedChainError &)
+                    {
+                        // repaired only if the user agrees; otherwise this file is skipped
+                        if (ConfirmFatxChainRepair(this, *drive, *existing))
+                        {
+                            FatxIO file = drive->GetFatxIO(existing);
+                            file.ReplaceFile(cleanName.toStdString(), updateProgress, this);
+                        }
+                    }
                 }
             }
             else

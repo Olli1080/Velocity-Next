@@ -11,6 +11,7 @@ set(SOURCES
   discextractplan.cpp
   discextractwizard.cpp
   dragdroptreewidget.cpp
+  fatxchainrepair.cpp
   fatxfiledialog.cpp
   fatxpathgendialog.cpp
   flashdriveconfigdatadialog.cpp

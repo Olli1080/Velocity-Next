@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/Flags.h>
 #include <XboxInternals/Types.h>
 
@@ -117,6 +118,16 @@ struct FileExtent
 
 struct FatxFileEntry;
 
+// Thrown, before anything is written, by an operation that would rewrite the
+// cluster chain of a file whose chain is damaged (FatxFileEntry::chainDamaged).
+// Repairing the chain (FatxDrive::RepairClusterChain) changes the drive, so a
+// caller asks the user first and retries after the repair.
+class XBOXINTERNALS_EXPORT FatxDamagedChainError : public Error
+{
+public:
+    using Error::Error;
+};
+
 // Stable-address list of child entries. A plain std::deque<FatxFileEntry>
 // member of FatxFileEntry is rejected by libc++ (incomplete value type), so
 // the deque lives behind a pointer. The pointer is never invalidated by
@@ -175,6 +186,14 @@ struct FatxFileEntry
     FatxFileEntryList cachedFiles;
     std::vector<u32> clusterChain;
     std::string path;
+
+    // Set by FatxDrive::ReadClusterChain for a file whose chain on the drive
+    // does not match its size: it runs on past the clusters the size needs, or
+    // ends in a cluster that is marked free. Older versions left such chains
+    // behind when a file was replaced with a smaller one. clusterChain then
+    // holds only the clusters the size needs, so reading and removing the file
+    // work; writing the chain waits for FatxDrive::RepairClusterChain.
+    bool chainDamaged = false;
 };
 
 inline FatxFileEntryList::FatxFileEntryList() = default;

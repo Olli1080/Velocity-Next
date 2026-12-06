@@ -587,6 +587,20 @@
   "cluster already free" (or, once another file had taken them, took them
   along). The chain is ended before the rest is freed. Covered by
   `FatxImage.ShrinkingReplaceEndsTheChain`.
+- Drives that older versions left in that state are handled. A file whose
+  chain runs past the clusters its size needs, or ends in a free cluster, is
+  marked `FatxFileEntry::chainDamaged`, and its chain is read as only the
+  clusters its size needs: the file still reads and extracts, and removing it
+  releases only its own clusters, never the one past the end (free, or another
+  file's). Writing the chain (replacing the file, growing it into a new cluster)
+  throws `FatxDamagedChainError` before anything is written, until
+  `FatxDrive::RepairClusterChain` has cut the chain at the file's size. The
+  repair changes the drive, so the device viewer asks first: it says what is
+  wrong and what the repair does, and repairs only if the user agrees. It asks
+  when a file is opened from the drive and when a file is replaced while
+  copying; declining skips that file or leaves it readable. Covered by
+  `FatxImage.ADamagedChainStillReads`, `ADamagedChainIsNotWrittenWithoutARepair`,
+  `RepairingADamagedChain` and `RemovingADamagedFileLeavesAnotherFilesClusters`.
 
 ### 🧩 XEX
 

@@ -640,6 +640,7 @@ void FatxDrive::ReadClusterChain(FatxFileEntry *entry)
 {
     // clear the current chain
     entry->clusterChain.clear();
+    entry->chainDamaged = false;
 
     // calculate values
     bool clusterSizeIs2 = (entry->partition->clusterEntrySize == FAT16);
@@ -687,6 +688,42 @@ void FatxDrive::ReadClusterChain(FatxFileEntry *entry)
         else
             previousCluster = io->ReadDword();
     }
+
+    // A file's chain holds exactly the clusters its size needs and ends with
+    // the end marker. One that runs on, or ends in a free cluster, is damaged:
+    // replacing a file with a smaller one used to free the clusters at its end
+    // and leave the link to them in place. The clusters past the size are
+    // dropped here (they are free, or belong to another file, and are not this
+    // file's to release); the chain on the drive stays as it is until the user
+    // agrees to a repair.
+    const bool endedInFreeCluster = (previousCluster == availableCluster) && !entry->clusterChain.empty();
+    const u32 clusterSize = entry->partition->clusterSize;
+    if (clusterSize != 0 && entry->fileSize != 0 &&
+            !XboxInternals::HasFlag(entry->fileAttributes, FatxDirentAttributes::Directory))
+    {
+        const u64 needed = (u64{entry->fileSize} + clusterSize - 1) / clusterSize;
+        if (entry->clusterChain.size() > needed)
+        {
+            entry->clusterChain.resize(static_cast<size_t>(needed));
+            entry->chainDamaged = true;
+        }
+        else if (endedInFreeCluster)
+        {
+            entry->chainDamaged = true;
+        }
+    }
+}
+
+bool FatxDrive::RepairClusterChain(FatxFileEntry *entry)
+{
+    ReadClusterChain(entry);
+    if (!entry->chainDamaged)
+        return false;
+
+    // End the chain at the last cluster the file's size needs. The clusters
+    // after it are not released: they are free already, or another file's.
+    FatxIO(io.get(), entry).RepairClusterChain();
+    return true;
 }
 
 void FatxDrive::Close()
