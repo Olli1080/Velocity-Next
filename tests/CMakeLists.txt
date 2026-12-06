@@ -184,4 +184,24 @@ if(BUILD_FUZZERS)
 
     add_fuzz_target(lzx_fuzz fuzz/lzx_fuzz.cpp)
     add_fuzz_target(xex_fuzz fuzz/xex_fuzz.cpp)
+
+    # Parsers of files the user might open, fed whole inputs. The ones that
+    # take a path read from memory ("mem:", see XboxInternals/src/IO/FuzzMemoryFile.h).
+    add_fuzz_target(header_fuzz fuzz/header_fuzz.cpp)      # XContent header
+    add_fuzz_target(stfs_fuzz fuzz/stfs_fuzz.cpp)          # STFS package: tree, hash chains, reads
+    add_fuzz_target(iso_fuzz fuzz/iso_fuzz.cpp)            # disc image: tree and file reads
+    add_fuzz_target(fatx_fuzz fuzz/fatx_fuzz.cpp)          # FATX drive: tree and file reads
+    add_fuzz_target(gpd_fuzz fuzz/gpd_fuzz.cpp)            # GPD / XDBF
+    add_fuzz_target(avatar_fuzz fuzz/avatar_fuzz.cpp)      # avatar asset and YTGR
+    # Write paths: random operations on a fresh package or drive, then a reopen
+    # and a comparison with a model of what it must hold.
+    add_fuzz_target(stfs_write_fuzz fuzz/stfs_write_fuzz.cpp)
+    add_fuzz_target(fatx_write_fuzz fuzz/fatx_write_fuzz.cpp)
+
+    # Writes seed inputs for the targets above through the real API. It is a
+    # fuzz target only to get the fuzzer's main():
+    #   SEED_OUT=<dir> fuzz_seedgen  ->  <dir>/fatx/*.img, <dir>/gpd/*.gpd
+    add_fuzz_target(fuzz_seedgen fuzz/fuzz_seedgen.cpp)
+    target_sources(fuzz_seedgen PRIVATE velocity/fatx_image.cpp)
+    target_include_directories(fuzz_seedgen PRIVATE velocity)
 endif()

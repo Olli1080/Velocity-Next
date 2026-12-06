@@ -247,6 +247,31 @@ cmake --build build/fuzz --target lzx_fuzz xex_fuzz -j
 `xex_fuzz` parses arbitrary input as a complete XEX through `MemoryIO`, including
 the optional-header, section and rating tables. `lzx_fuzz` feeds the LZX decoder.
 
+The other targets in `tests/fuzz/` are for the files a user can open:
+`header_fuzz` (XContent header), `stfs_fuzz` (package tree, hash chains and
+file reads), `iso_fuzz`, `fatx_fuzz`, `gpd_fuzz` (GPD/XDBF) and `avatar_fuzz`
+(avatar asset, YTGR). Build them the same way, with the target names added.
+`BUILD_FUZZERS` also defines `XBOXINTERNALS_FUZZ_MEMFILES`, which lets a
+`FileIO` path starting with `mem:` name a buffer in memory
+(`XboxInternals/src/IO/FuzzMemoryFile.h`), so a parser that takes a path needs
+no file per input. The define changes `FileIO`'s layout and is only set for
+fuzz builds.
+
+`stfs_write_fuzz` and `fatx_write_fuzz` fuzz the write paths. They start from a
+fresh package or a freshly formatted 1 MiB FATX partition and apply a stream of
+operations chosen by the input (inject, create a folder, remove, rename or
+replace, write in place, rehash, reopen; for FATX also a fill that pushes a
+directory past its first cluster). A model tracks what the container must hold,
+and after a reopen it is compared with what is on "disk"; any difference, or an
+exception from an operation the model says is valid, aborts with the trace of
+operations. `SEED_OUT=<dir> fuzz_seedgen` writes seed inputs for the FATX and
+GPD targets through the real API.
+
+```bash
+cmake --build build/fuzz -j --target stfs_write_fuzz fatx_write_fuzz
+./build/fuzz/tests/fatx_write_fuzz corpus/fatx_write -max_total_time=300 -timeout=10
+```
+
 `tests/` in this repository contains only what CI can run on a bare runner: the
 GoogleTest suites (`xbi_tests`, built from `tests/xbi/` with one file per area;
 `velocity_tests`, the GUI's models and presenters from `tests/velocity/`, see

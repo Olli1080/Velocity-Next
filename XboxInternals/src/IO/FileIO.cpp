@@ -6,12 +6,44 @@
 #include <system_error>
 #include <vector>
 
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+#include "FuzzMemoryFile.h"
+#endif
+
 namespace XboxInternals
 {
+
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+std::map<std::string, std::string> &FuzzMemoryFiles()
+{
+    static std::map<std::string, std::string> files;
+    return files;
+}
+#else
+// The stream is always a file; the fuzz builds also have memory files.
+static bool StreamIsOpen(std::fstream *s) { return s->is_open(); }
+static void StreamClose(std::fstream *s) { s->close(); }
+static void SaveMemoryFile(const std::string &, std::fstream *) {}
+#endif
 
 FileIO::FileIO(std::string path, bool truncate) :
     BaseIO(), filePath(path)
 {
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+    if (path.rfind("mem:", 0) == 0)
+    {
+        const auto found = FuzzMemoryFiles().find(path);
+        if (found == FuzzMemoryFiles().end())
+            throw XboxInternals::Error("FileIO: Error opening the file.\n");
+        fstr = std::make_unique<fuzz_detail::MemStream>(found->second);
+        endian = EndianType::Big;
+        fstr->seekp(0, std::ios_base::end);
+        length = static_cast<u64>(fstr->tellp());
+        fstr->seekp(0);
+        return;
+    }
+#endif
+
     std::ios_base::openmode mode = std::fstream::in | std::fstream::out | std::fstream::binary;
     if (truncate)
         mode |= std::fstream::trunc;
@@ -23,13 +55,13 @@ FileIO::FileIO(std::string path, bool truncate) :
 
     // A read-only file (a mounted ISO, a package on read-only media) can still
     // be read. Only writers need the read-write handle.
-    if ((!fstr || !fstr->is_open()) && !truncate)
+    if ((!fstr || !StreamIsOpen(fstr.get())) && !truncate)
     {
         fstr = std::make_unique<std::fstream>(nativePath, std::fstream::in | std::fstream::binary);
         readOnly = true;
     }
 
-    if (!fstr || !fstr->is_open())
+    if (!fstr || !StreamIsOpen(fstr.get()))
     {
         std::string ex("FileIO: Error opening the file. ");
         ex += std::generic_category().message(errno);
@@ -97,12 +129,14 @@ u64 FileIO::Length()
 
 void FileIO::Close()
 {
+    SaveMemoryFile(filePath, fstr.get());
     if (fstr)
-        fstr->close();
+        StreamClose(fstr.get());
 }
 
 void FileIO::Flush()
 {
+    SaveMemoryFile(filePath, fstr.get());
     if (fstr && !readOnly)
         fstr->flush();
 }
@@ -166,8 +200,9 @@ void FileIO::WriteBytes(u8 *buffer, u32 len)
 
 FileIO::~FileIO(void)
 {
-    if (fstr && fstr->is_open())
-        fstr->close();
+    SaveMemoryFile(filePath, fstr.get());
+    if (fstr && StreamIsOpen(fstr.get()))
+        StreamClose(fstr.get());
 }
 
 } // namespace XboxInternals

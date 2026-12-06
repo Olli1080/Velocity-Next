@@ -40,7 +40,9 @@ parallel. The `xbi_tests` scratch files (`TempPath()` in
   (MSVC, MinGW), macOS and Linux and runs `ctest --preset <preset> -j 4`.
 - **Sanitizers** (`.github/workflows/sanitizers.yml`) builds the `linux-sanitize`
   preset (ASan + UBSan, `halt_on_error`) and runs every ctest test, then fuzzes
-  the LZX decoder and the XEX header parser with libFuzzer.
+  the LZX decoder, the XEX header parser, the file parsers (XContent header,
+  STFS, disc image, FATX, GPD, avatar assets) and the STFS and FATX write
+  paths with libFuzzer.
 
 ASan and UBSan catch invalid memory accesses and undefined behaviour, and
 UBSan catches an uninitialized `bool` or enum by its invalid value. They do

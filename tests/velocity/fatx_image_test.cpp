@@ -97,6 +97,32 @@ TEST(FatxImage, ReusedSlotKeepsLaterEntries)
     EXPECT_EQ(names, std::vector<std::string>({"b", "f1"}));
 }
 
+// A cluster holds 256 directory entries. Past that the directory needs a
+// second one, which the write fuzzer reaches by filling a folder.
+TEST(FatxImage, DirectoryGrowsPastItsFirstCluster)
+{
+    FatxImage image;
+    constexpr size_t kFiles = 300;
+    for (size_t i = 0; i < kFiles; i++)
+        image.drive().CreateFileX(&image.contentRoot(), "n" + std::to_string(i));
+
+    image.reopen();
+    std::vector<std::string> names = LiveNames(image, image.contentRoot());
+    ASSERT_EQ(names.size(), kFiles);
+    std::sort(names.begin(), names.end());
+    for (size_t i = 1; i < names.size(); i++)
+        EXPECT_NE(names[i], names[i - 1]);
+
+    // and the directory still takes new entries and removals
+    image.drive().RemoveFile(Child(image.contentRoot(), "n17"));
+    image.drive().CreateFileX(&image.contentRoot(), "late");
+    image.reopen();
+    names = LiveNames(image, image.contentRoot());
+    EXPECT_EQ(names.size(), kFiles);
+    EXPECT_NE(std::find(names.begin(), names.end(), "late"), names.end());
+    EXPECT_EQ(std::find(names.begin(), names.end(), "n17"), names.end());
+}
+
 // Replacing a file with a smaller one freed the clusters at its end, but the
 // chain still ran into them, so removing the file afterwards failed.
 TEST(FatxImage, ShrinkingReplaceEndsTheChain)

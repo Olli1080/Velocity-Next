@@ -93,6 +93,15 @@ target_compile_definitions(XboxInternals
     $<$<BOOL:${BUILD_XBOXINTERNALS_SHARED}>:USING_XBOXINTERNALS_SHARED>
 )
 
+# Fuzz builds: a FileIO path starting with "mem:" names a file in memory (see
+# src/IO/FuzzMemoryFile.h). It changes FileIO's layout, so the fuzz targets get
+# the definition too; it is not part of the installed package.
+if(BUILD_FUZZERS)
+  target_compile_definitions(XboxInternals
+    PRIVATE XBOXINTERNALS_FUZZ_MEMFILES
+    INTERFACE $<BUILD_INTERFACE:XBOXINTERNALS_FUZZ_MEMFILES>)
+endif()
+
 # Requires C++20
 target_compile_features(XboxInternals PUBLIC cxx_std_20)
 

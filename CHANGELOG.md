@@ -299,6 +299,15 @@
   successful run; `PluginFinished` threw out of a Qt slot and, called a second
   time, dereferenced the package it had already handed back. Dialogs that take
   over a package, asset or executable get it as `std::unique_ptr`.
+- The libFuzzer targets cover the file parsers (XContent header, STFS, disc
+  image, FATX, GPD, avatar assets) and the STFS and FATX write paths, in
+  `tests/fuzz/` and in the Sanitizers workflow. The write fuzzers apply random
+  operations to a fresh package or drive, reopen it and compare it with a model
+  of what it must hold; they found the FATX and STFS removal and replacement
+  bugs listed below. With `BUILD_FUZZERS`, a `FileIO` path starting with `mem:`
+  names a buffer in memory (`XBOXINTERNALS_FUZZ_MEMFILES`), which makes the
+  path-based parsers about twenty times faster to fuzz. The define is only set
+  for fuzz builds; other builds are unchanged (see `BUILD.md`).
 
 ### 🗜️ Archive viewer
 

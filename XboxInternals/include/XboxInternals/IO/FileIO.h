@@ -6,8 +6,19 @@
 #include <XboxInternals/Types.h>
 #include <XboxInternals/IO/BaseIO.h>
 
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+#include <map>
+#include <string>
+#endif
+
 namespace XboxInternals
 {
+
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+// Fuzz builds only: a path starting with "mem:" names a file in this table
+// instead of one on disk (see src/IO/FuzzMemoryFile.h).
+XBOXINTERNALS_EXPORT std::map<std::string, std::string> &FuzzMemoryFiles();
+#endif
 
 class XBOXINTERNALS_EXPORT FileIO : public BaseIO
 {
@@ -35,7 +46,11 @@ private:
     bool readNeedsSync = false;
     bool writeNeedsSync = false;
     void ReadBytesWithChecks(void *buffer, i32 size);
+#ifdef XBOXINTERNALS_FUZZ_MEMFILES
+    std::unique_ptr<std::iostream> fstr;    // a file or a memory file
+#else
     std::unique_ptr<std::fstream> fstr;
+#endif
     const std::string filePath;
 };
 

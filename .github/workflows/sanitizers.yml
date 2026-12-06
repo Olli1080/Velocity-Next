@@ -69,7 +69,7 @@ jobs:
         run: ctest --test-dir build/sanitize --output-on-failure
 
   fuzz:
-    name: libFuzzer (LZX decoder)
+    name: libFuzzer
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,7 +120,10 @@ jobs:
           -DBUILD_FUZZERS=ON
 
       - name: Build fuzz targets
-        run: cmake --build build/fuzz --target lzx_fuzz xex_fuzz -j"$(nproc)"
+        run: >
+          cmake --build build/fuzz -j"$(nproc)"
+          --target lzx_fuzz xex_fuzz header_fuzz stfs_fuzz iso_fuzz fatx_fuzz gpd_fuzz avatar_fuzz
+          stfs_write_fuzz fatx_write_fuzz
 
       - name: Fuzz the LZX decoder
         env:
@@ -136,6 +139,22 @@ jobs:
           ./build/fuzz/tests/xex_fuzz
           -dict=tests/fuzz/xex.dict
           -runs=200000 -max_total_time=120 -timeout=10 -max_len=8192
+
+      - name: Fuzz the file parsers
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          for target in header stfs iso fatx gpd avatar; do
+            ./build/fuzz/tests/${target}_fuzz               -max_total_time=20 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=65536
+          done
+
+      - name: Fuzz the STFS and FATX write paths
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          for target in stfs_write fatx_write; do
+            ./build/fuzz/tests/${target}_fuzz               -max_total_time=60 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=4096
+          done
 
       - name: Upload reproducers
         if: failure()
