@@ -264,8 +264,12 @@ replace, write in place, rehash, reopen; for FATX also a fill that pushes a
 directory past its first cluster). A model tracks what the container must hold,
 and after a reopen it is compared with what is on "disk"; any difference, or an
 exception from an operation the model says is valid, aborts with the trace of
-operations. `SEED_OUT=<dir> fuzz_seedgen` writes seed inputs for the FATX and
-GPD targets through the real API.
+operations. `SEED_OUT=<dir> fuzz_seedgen` writes seed inputs for the FATX, GPD
+and STFS targets through the real API; `tests/make_test_pkg.py <dir>` and
+`tests/make_test_iso.py <dir>` write header-only packages and disc images. The
+Sanitizers workflow generates all of them before it fuzzes the parsers and
+passes them as starting points (`corpus_dir seeds_dir ...`), which reaches
+several times as much code in the same 20 seconds.
 
 ```bash
 cmake --build build/fuzz -j --target stfs_write_fuzz fatx_write_fuzz

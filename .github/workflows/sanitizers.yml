@@ -123,7 +123,19 @@ jobs:
         run: >
           cmake --build build/fuzz -j"$(nproc)"
           --target lzx_fuzz xex_fuzz header_fuzz stfs_fuzz iso_fuzz fatx_fuzz gpd_fuzz avatar_fuzz
-          stfs_write_fuzz fatx_write_fuzz
+          stfs_write_fuzz fatx_write_fuzz fuzz_seedgen
+
+      # Starting data for the parsers, all written by the repository's own
+      # generators (the real XboxInternals API and the test scripts).
+      - name: Generate seed inputs
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          mkdir -p seeds
+          SEED_OUT=seeds ./build/fuzz/tests/fuzz_seedgen
+          python3 tests/make_test_pkg.py seeds/pkg
+          python3 tests/make_test_iso.py seeds/iso
+          find seeds -type f | sort
 
       - name: Fuzz the LZX decoder
         env:
@@ -144,8 +156,22 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
+          # The first directory is where libFuzzer keeps what it finds; the
+          # others are read-only starting points.
+          seeds_for() {
+            case "$1" in
+              header) echo seeds/pkg seeds/stfs ;;
+              stfs)   echo seeds/stfs seeds/pkg ;;
+              iso)    echo seeds/iso ;;
+              fatx)   echo seeds/fatx ;;
+              gpd)    echo seeds/gpd ;;
+              *)      echo ;;
+            esac
+          }
           for target in header stfs iso fatx gpd avatar; do
-            ./build/fuzz/tests/${target}_fuzz               -max_total_time=20 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=65536
+            mkdir -p "corpus/${target}"
+            ./build/fuzz/tests/${target}_fuzz "corpus/${target}" $(seeds_for "${target}") \
+              -max_total_time=20 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=1048576
           done
 
       - name: Fuzz the STFS and FATX write paths

@@ -307,7 +307,12 @@
   bugs listed below. With `BUILD_FUZZERS`, a `FileIO` path starting with `mem:`
   names a buffer in memory (`XBOXINTERNALS_FUZZ_MEMFILES`), which makes the
   path-based parsers about twenty times faster to fuzz. The define is only set
-  for fuzz builds; other builds are unchanged (see `BUILD.md`).
+  for fuzz builds; other builds are unchanged (see `BUILD.md`). The workflow
+  generates starting inputs for the parsers (`fuzz_seedgen`, which also writes
+  STFS packages with a folder, files of several sizes and a second level of
+  hash tables, `make_test_pkg.py`, `make_test_iso.py`) instead of fuzzing from
+  nothing: in 20 seconds the STFS target reaches about five times as much code,
+  the FATX and disc image targets ten times as much or more.
 
 ### 🗜️ Archive viewer
 

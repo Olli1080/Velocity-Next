@@ -1,10 +1,11 @@
 // Writes seed inputs through the real XboxInternals API:
-//   SEED_OUT=<dir> fuzz_seedgen  ->  <dir>/fatx/*.img, <dir>/gpd/*.gpd
+//   SEED_OUT=<dir> fuzz_seedgen  ->  <dir>/fatx/*.img, <dir>/gpd/*.gpd, <dir>/stfs/*.pkg
 #include "fatx_image.h"
 
 #include <XboxInternals/Gpd/AvatarAwardGpd.h>
 #include <XboxInternals/Gpd/DashboardGpd.h>
 #include <XboxInternals/Gpd/GameGpd.h>
+#include <XboxInternals/Stfs/StfsPackage.h>
 #include <XboxInternals/Utils.h>
 
 #include <cstdio>
@@ -130,6 +131,35 @@ namespace
         }
     }
 
+    // Packages with a folder and files of several sizes, so the file table, the block chains and
+    // the second level of hash tables (more than 170 blocks) are there to be mutated. The
+    // header-only packages of tests/make_test_pkg.py cover the metadata.
+    void Stfs(const fs::path &dir)
+    {
+        fs::create_directories(dir);
+        const struct { const char *name; StfsPackageFlags flags; } packages[] = {
+            { "plain.pkg", StfsPackageFlags::Create },
+            { "female.pkg", StfsPackageFlags::Create | StfsPackageFlags::Female },
+        };
+        for (const auto &spec : packages)
+        {
+            const fs::path path = dir / spec.name;
+            fs::remove(path);
+            {
+                StfsPackage package(Utils::PathToUtf8(path), spec.flags);
+                package.CreateFolder("folder");
+                std::vector<u8> small(100, 0x11);
+                std::vector<u8> blocks(0x3000, 0x22);
+                std::vector<u8> large(0xB0000 + 17, 0x33);      // 177 blocks: past one hash table
+                package.InjectData(small.data(), static_cast<u32>(small.size()), "small.bin");
+                package.InjectData(blocks.data(), static_cast<u32>(blocks.size()), "folder\\blocks.bin");
+                package.InjectData(large.data(), static_cast<u32>(large.size()), "large.bin");
+                package.RemoveFile("small.bin");
+                package.RebuildHashes();
+            }
+        }
+    }
+
     void Fatx(const fs::path &dir)
     {
         fs::create_directories(dir);
@@ -155,6 +185,7 @@ extern "C" int LLVMFuzzerInitialize(int *, char ***)
     {
         Gpds(fs::path(out) / "gpd");
         Fatx(fs::path(out) / "fatx");
+        Stfs(fs::path(out) / "stfs");
     }
     catch (const std::exception &e)
     {
