@@ -65,6 +65,7 @@ endfunction()
 
 add_executable(xbi_tests
   xbi/disc_test.cpp
+  xbi/fatx_format_test.cpp
   xbi/fatx_test.cpp
   xbi/io_test.cpp
   xbi/lzx_internal_test.cpp
@@ -197,6 +198,7 @@ if(BUILD_FUZZERS)
     # and a comparison with a model of what it must hold.
     add_fuzz_target(stfs_write_fuzz fuzz/stfs_write_fuzz.cpp)
     add_fuzz_target(fatx_write_fuzz fuzz/fatx_write_fuzz.cpp)
+    add_fuzz_target(fatx_format_fuzz fuzz/fatx_format_fuzz.cpp)   # FatxFormatter on images in memory
 
     # Writes seed inputs for the targets above through the real API. It is a
     # fuzz target only to get the fuzzer's main():

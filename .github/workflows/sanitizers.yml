@@ -123,7 +123,7 @@ jobs:
         run: >
           cmake --build build/fuzz -j"$(nproc)"
           --target lzx_fuzz xex_fuzz header_fuzz stfs_fuzz iso_fuzz fatx_fuzz gpd_fuzz avatar_fuzz
-          stfs_write_fuzz fatx_write_fuzz fuzz_seedgen
+          stfs_write_fuzz fatx_write_fuzz fatx_format_fuzz fuzz_seedgen
 
       # Starting data for the parsers, all written by the repository's own
       # generators (the real XboxInternals API and the test scripts).
@@ -174,11 +174,11 @@ jobs:
               -max_total_time=20 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=1048576
           done
 
-      - name: Fuzz the STFS and FATX write paths
+      - name: Fuzz the STFS and FATX write paths and the FATX formatter
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
-          for target in stfs_write fatx_write; do
+          for target in stfs_write fatx_write fatx_format; do
             ./build/fuzz/tests/${target}_fuzz               -max_total_time=60 -timeout=10 -rss_limit_mb=4096 -malloc_limit_mb=512 -max_len=4096
           done
 

@@ -26,6 +26,7 @@ add_library(XboxInternals ${_lib_type}
   src/Disc/Svod.cpp
   src/Fatx/FatxDrive.cpp
   src/Fatx/FatxDriveDetection.cpp
+  src/Fatx/FatxFormatter.cpp
   src/Fatx/FatxHelpers.cpp
   src/Fatx/XContentDevice.cpp
   src/Fatx/XContentDeviceItem.cpp
