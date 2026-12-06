@@ -117,7 +117,6 @@ void ExtractionWorker::run()
             }
 
             dialog_->fileIndex = i;
-            dialog_->prevProgress = 0;
 
             const auto index = static_cast<size_t>(i);     // 0 <= i < count
             QString error;
@@ -226,7 +225,6 @@ QString ExtractionWorker::copyFatxFile(FatxExtractJob &job, qsizetype index)
         io.SaveFile(target, updateProgress, dialog_);
     });
 
-    dialog_->prevProgress = 0;
     return error;
 }
 
@@ -351,7 +349,7 @@ void MultiProgressDialog::start()
     }
 }
 
-void MultiProgressDialog::onProgressUpdate(qsizetype, u32 curProgress, u32 total)
+void MultiProgressDialog::onProgressUpdate(qsizetype index, u32 curProgress, u32 total)
 {
     QMutexLocker locker(&progressMutex_);
 
@@ -359,6 +357,17 @@ void MultiProgressDialog::onProgressUpdate(qsizetype, u32 curProgress, u32 total
 
     if (!isFatx())
     {
+        // prevProgress belongs to the GUI thread. The worker used to reset it
+        // when it started a file, while updates for the previous file were
+        // still queued here; those then counted twice. The updates arrive in
+        // order, so a new index is where the next file starts.
+        if (index != progressFileIndex_)
+        {
+            progressFileIndex_ = index;
+            prevProgress = 0;
+        }
+        if (curProgress < prevProgress)
+            prevProgress = curProgress;
         overallProgress += (curProgress - prevProgress);
         SetProgress(ui->progressBar_2, overallProgress, overallProgressTotal);
         prevProgress = curProgress;

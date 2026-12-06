@@ -71,6 +71,9 @@ struct EnumTraits<OnlineContentResumeState>
 class XBOXINTERNALS_EXPORT XContentHeader
 {
 public:
+    // Each thumbnail has a fixed 0x4000-byte field in the header (0x171A, 0x571A).
+    static constexpr u32 kMaxThumbnailSize = 0x4000;
+
     // Description: read in all of the metadata for the package
     XContentHeader(BaseIO *io, XContentFlags flags = {});
 

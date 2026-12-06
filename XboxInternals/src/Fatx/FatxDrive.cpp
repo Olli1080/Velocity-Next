@@ -37,6 +37,21 @@
 namespace XboxInternals
 {
 
+namespace
+{
+    // The security sector, the logo's size and the logo come before the
+    // system cache partition, so the logo cannot be larger than this.
+    constexpr u64 kSecurityBlobHeader = FAT_SECTOR_SIZE + 4;
+    constexpr u64 kMaxMsLogoSize = HddOffsets::SystemCache - HddOffsets::SecuritySector - kSecurityBlobHeader;
+
+    u32 SecurityBlobSize(const SecurityInfo &blob)
+    {
+        if (blob.msLogoSize > kMaxMsLogoSize)
+            throw XboxInternals::Error("FATX: The security sector's logo size is invalid.\n");
+        return static_cast<u32>(kSecurityBlobHeader + blob.msLogoSize);
+    }
+}
+
 FatxDrive::FatxDrive(std::string drivePath, FatxDriveType type)  : type(type)
 {
     // convert it to a wstring
@@ -181,6 +196,9 @@ void FatxDrive::ExtractSecurityBlob(std::string path)
 {
     i64 originalPos = io->GetPosition();
 
+    // before the output file is created
+    const u32 blobSize32 = SecurityBlobSize(securityBlob);
+
     // create a file to save to
     FileIO outFile(path, true);
 
@@ -188,12 +206,7 @@ void FatxDrive::ExtractSecurityBlob(std::string path)
     io->SetPosition(0x2000);
 
     // allocate memory for the data
-    const u64 blobSize = static_cast<u64>(securityBlob.msLogoSize) + 0x204;
-    if (blobSize > 0xFFFFFFFFULL)
-        throw XboxInternals::Error("FATX: Security blob size overflow.\n");
-
-    const u32 blobSize32 = static_cast<u32>(blobSize);
-    std::vector<u8> buffer(static_cast<size_t>(blobSize));
+    std::vector<u8> buffer(blobSize32);
 
     // read in the data
     io->ReadBytes(buffer.data(), blobSize32);
@@ -211,20 +224,17 @@ void FatxDrive::ReplaceSecurityBlob(std::string path)
     // open the security blob
     FileIO inFile(path);
 
-    const u64 blobSize = static_cast<u64>(securityBlob.msLogoSize) + 0x204;
-    if (blobSize > 0xFFFFFFFFULL)
-        throw XboxInternals::Error("FATX: Security blob size overflow.\n");
+    const u32 blobSize32 = SecurityBlobSize(securityBlob);
 
     // verify the file size
-    if (inFile.Length() != blobSize)
+    if (inFile.Length() != blobSize32)
         throw XboxInternals::Error("FATX: Invalid security blob, size mismatch.\n");
 
     // seek to the beginning of the security blob
     io->SetPosition(0x2000);
 
     // allocate memory for the data
-    const u32 blobSize32 = static_cast<u32>(blobSize);
-    std::vector<u8> buffer(static_cast<size_t>(blobSize));
+    std::vector<u8> buffer(blobSize32);
     inFile.SetPosition(0);
     inFile.ReadBytes(buffer.data(), blobSize32);
 
@@ -1033,9 +1043,14 @@ void FatxDrive::loadFatxDrive()
         // seek to the next sector
         io->SetPosition(HddOffsets::SecuritySector + FAT_SECTOR_SIZE);
         securityBlob.msLogoSize = io->ReadDword();
-        securityBlob.msLogo.resize(securityBlob.msLogoSize);
-        if (securityBlob.msLogoSize > 0)
+        // A damaged security sector must not keep the partitions from
+        // opening: the logo stays empty, and extracting the blob refuses.
+        securityBlob.msLogo.clear();
+        if (securityBlob.msLogoSize > 0 && securityBlob.msLogoSize <= kMaxMsLogoSize)
+        {
+            securityBlob.msLogo.resize(securityBlob.msLogoSize);
             io->ReadBytes(securityBlob.msLogo.data(), securityBlob.msLogoSize);
+        }
 
         // if it's a dev drive then we have to read the partition table
         io->SetPosition(0);

@@ -245,3 +245,47 @@ TEST(MetadataForm, PecHeadersHaveNothingToCheck)
     EXPECT_EQ(test.package().metaData->titleID, before);
     EXPECT_TRUE(ReadMetadata(*test.package().metaData, true).titleId.isEmpty());
 }
+
+// Any number was accepted for the image sizes, and saving then read past the
+// image into the header's next field.
+TEST(MetadataForm, ThumbnailSizesStayWithinTheImage)
+{
+    Fixture f;
+    f.header().thumbnailImage.assign(100, 0x55);
+    f.header().thumbnailImageSize = 100;
+    MetadataForm form = f.view.form;
+
+    form.thumbnailImageSize = "101";
+    const std::optional<MetadataProblem> problem = ApplyMetadata(form, f.header());
+    ASSERT_TRUE(problem);
+    EXPECT_EQ(problem->message, "The Thumbnail Image Size must be a number from 0 to 100, the size of the image.");
+    EXPECT_EQ(f.header().thumbnailImageSize, 100u);
+
+    form.thumbnailImageSize = "60";
+    form.titleThumbnailImageSize = "1";
+    EXPECT_EQ(ApplyMetadata(form, f.header())->message,
+            "The Title Thumbnail Image Size must be a number from 0 to 0, the size of the image.");
+
+    form.titleThumbnailImageSize = "0";
+    EXPECT_FALSE(ApplyMetadata(form, f.header()));
+    EXPECT_EQ(f.header().thumbnailImageSize, 60u);
+}
+
+// Saving a video's metadata read the Season ID back from the file instead of
+// writing it, so a changed one was lost.
+TEST(MetadataForm, VideosSaveTheSeasonId)
+{
+    PackageContents contents;
+    contents.contentType = ContentType::Video;
+    Fixture f(contents);
+    MetadataForm form = f.view.form;
+    form.seriesId = QString(32, 'A');
+    form.seasonId = QString(32, 'B');
+
+    EXPECT_TRUE(f.presenter.save(form));
+    f.test.reopen();
+    const XContentHeader &header = *f.test.package().metaData;
+    EXPECT_EQ(header.seriesID[0], 0xAA);
+    EXPECT_EQ(header.seasonID[0], 0xBB);
+    EXPECT_EQ(header.seasonID[15], 0xBB);
+}

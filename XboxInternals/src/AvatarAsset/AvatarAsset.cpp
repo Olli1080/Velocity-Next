@@ -172,6 +172,14 @@ void AvatarAsset::parseColorTable(u32 pos)
     // read the entry count
     customColors.count = io->ReadDword();
 
+    // Each entry takes 0x18 bytes; a count the file cannot hold would
+    // allocate up to 96 GiB before the reads fail.
+    constexpr u64 kColorTableEntrySize = 0x18;
+    const u64 entriesStart = u64{pos} + 4;
+    const u64 fileLength = io->Length();
+    if (entriesStart > fileLength || customColors.count > (fileLength - entriesStart) / kColorTableEntrySize)
+        throw XboxInternals::Error("STRB: The color table is larger than the file.\n");
+
     // allocate enough memory for all the entries
     customColors.entries.resize(customColors.count);
 
@@ -203,6 +211,11 @@ void AvatarAsset::parseColorTable(u32 pos)
 
 void AvatarAsset::ReadBlockData(STRBBlock *block)
 {
+    const u64 fileLength = io->Length();
+    if (block->dataAddress > fileLength ||
+            static_cast<u64>(block->dataLength) > fileLength - block->dataAddress)
+        throw XboxInternals::Error("STRB: A block extends past the end of the file.\n");
+
     // allocated enough memory for the data
     block->data.resize(block->dataLength);
 

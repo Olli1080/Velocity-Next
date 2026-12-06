@@ -139,6 +139,8 @@ private:
     u32 overallProgress;
     u32 overallProgressTotal;
     u32 prevProgress;
+    // The file the last progress update was for (GUI thread only).
+    qsizetype progressFileIndex_ = -1;
     QMutex progressMutex_;  // Protect progress updates from multiple threads
     ExtractionWorker *worker_;
     // QThread::finished() is emitted before the thread clears its running flag,

@@ -2,11 +2,24 @@
 #include <XboxInternals/Gpd/GpdBase.h>
 #include <XboxInternals/Gpd/XdbfHelpers.h>
 #include <XboxInternals/Narrow.h>
+#include <string>
 #include <utility>
 #include <bit>
 
 namespace XboxInternals
 {
+
+namespace
+{
+    // The lengths come from the file; checking them first keeps a corrupt one
+    // from allocating up to 4 GiB before the read fails.
+    void CheckFitsInFile(BaseIO &io, u64 address, u64 length, const char *what)
+    {
+        const u64 fileLength = io.Length();
+        if (address > fileLength || length > fileLength - address)
+            throw XboxInternals::Error(std::string("Xdbf: ") + what + " extends past the end of the file.\n");
+    }
+}
 
 GpdBase::GpdBase(std::shared_ptr<FileIO> io) : io(std::move(io))
 {
@@ -28,12 +41,14 @@ void GpdBase::init()
         image.entry = xdbf->images.at(i);
         image.initialLength = image.entry.length;
         image.length = image.entry.length;
+        const u32 address = xdbf->GetRealAddress(image.entry.addressSpecifier);
+        CheckFitsInFile(*io, address, image.length, "An image entry");
         image.image.resize(image.length);
 
         // read in the image
         if (image.length > 0)
         {
-            io->SetPosition(xdbf->GetRealAddress(image.entry.addressSpecifier));
+            io->SetPosition(address);
             io->ReadBytes(image.image.data(), image.length);
         }
 
@@ -102,6 +117,7 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
         case SettingEntryType::Context:
             io->SetPosition(entryAddr);
 
+            CheckFitsInFile(*io, entryAddr, entry.length, "A context setting");
             toReturn.binaryData.resize(entry.length);
             io->ReadBytes(toReturn.binaryData.data(), entry.length);
             break;
@@ -129,11 +145,15 @@ SettingEntry GpdBase::readSettingEntry(XdbfEntry entry)
             break;
         }
         case SettingEntryType::Binary:
-            toReturn.binaryData.resize(io->ReadDword());
+        {
+            const u32 size = io->ReadDword();
+            CheckFitsInFile(*io, u64{entryAddr} + 0x18, size, "A binary setting");
+            toReturn.binaryData.resize(size);
             io->SetPosition(entryAddr + 0x18);
             if (!toReturn.binaryData.empty())
                 io->ReadBytes(toReturn.binaryData.data(), static_cast<u32>(toReturn.binaryData.size()));
             break;
+        }
         case SettingEntryType::TimeStamp:
         {
             FileTime time = { io->ReadDword(), io->ReadDword() };

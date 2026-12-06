@@ -117,7 +117,7 @@ void CreationWizard::openImage(QLabel *img)
 
     QImage image(imgPath);
 
-    if (image.width() != 64 && image.height() != 64)
+    if (image.width() != 64 || image.height() != 64)
     {
         QMessageBox::warning(this, "Invalid Image", "The image must be a 64x64 PNG image.");
         return;

@@ -328,6 +328,11 @@ void XContentHeader::readMetadata()
         thumbnailImageSize = io->ReadDword();
         titleThumbnailImageSize = io->ReadDword();
 
+        // Each image has a fixed 0x4000-byte field; a larger size would read
+        // into the next field, or allocate up to 4 GiB.
+        if (thumbnailImageSize > kMaxThumbnailSize || titleThumbnailImageSize > kMaxThumbnailSize)
+            throw XboxInternals::Error("XContentHeader: Invalid thumbnail image size.");
+
         thumbnailImage.resize(thumbnailImageSize);
         titleThumbnailImage.resize(titleThumbnailImageSize);
 
@@ -449,6 +454,13 @@ void XContentHeader::FixHeaderHash()
 
 void XContentHeader::WriteMetaData()
 {
+    // Check before writing anything: an image larger than its fixed field
+    // would overwrite the next one, and a size beyond the image reads past it.
+    if (thumbnailImageSize > kMaxThumbnailSize || titleThumbnailImageSize > kMaxThumbnailSize)
+        throw XboxInternals::Error("XContentHeader: A thumbnail image is larger than 0x4000 bytes.");
+    if (thumbnailImageSize > thumbnailImage.size() || titleThumbnailImageSize > titleThumbnailImage.size())
+        throw XboxInternals::Error("XContentHeader: A thumbnail image size is larger than the image.");
+
     // seek to the beginning of the file
     io->SetPosition(0);
 
@@ -520,7 +532,7 @@ void XContentHeader::WriteMetaData()
             io->SetPosition(0x3D9);
 
             io->Write(seriesID, 0x10);
-            io->ReadBytes(seasonID, 0x10);
+            io->Write(seasonID, 0x10);
 
             io->Write(seasonNumber);
             io->Write(episodeNumber);

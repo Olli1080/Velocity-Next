@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <ranges>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 #include <string>
@@ -16,6 +17,14 @@
 
 namespace XboxInternals
 {
+
+namespace
+{
+    // How deep folders may nest. Deeper than any real package; it bounds the
+    // recursion in the code that copies, walks or searches the listing, which
+    // a chain of nested folders would otherwise overflow.
+    constexpr size_t kMaxFolderDepth = 128;
+}
 
 void StfsPackage::ReadFileListing()
 {
@@ -32,8 +41,14 @@ void StfsPackage::ReadFileListing()
 
     StfsFileListing fl;
     u32 currentAddr;
+    // A chain that returns to a block would read the same entries again, up
+    // to 0xFFFF times; BlockToAddress bounds each block, this the chain.
+    std::unordered_set<u32> visitedBlocks;
     for (u32 x = 0; x < metaData->stfsVolumeDescriptor.fileTableBlockCount; x++)
     {
+        if (!visitedBlocks.insert(block).second)
+            throw XboxInternals::Error("STFS: The file table's block chain loops.\n");
+
         currentAddr = BlockToAddress(block);
         io->SetPosition(currentAddr);
 
@@ -212,30 +227,54 @@ std::vector<std::string> StfsPackage::SplitString(std::string str, std::string d
 
 void StfsPackage::AddToListing(StfsFileListing* fullListing, StfsFileListing* out)
 {
-    for (u32 i = 0; i < fullListing->fileEntries.size(); i++)
-    {
-        // check if the file is a directory
-        bool isDirectory = XboxInternals::HasFlag(fullListing->fileEntries.at(i).flags, FileEntryFlags::Folder);
+    // Every entry names its folder by index. Grouping them once keeps this
+    // linear; scanning the whole table for each folder was quadratic.
+    std::unordered_map<u32, std::vector<const StfsFileEntry*>> children;
+    for (const StfsFileEntry &entry : fullListing->fileEntries)
+        children[entry.pathIndicator].push_back(&entry);
 
-        // make sure the file belongs to the current folder
-        if (fullListing->fileEntries.at(i).pathIndicator == out->folder.entryIndex)
+    struct Pending
+    {
+        StfsFileListing *listing;
+        size_t depth;
+    };
+    std::vector<Pending> pending{{out, 0}};
+    while (!pending.empty())
+    {
+        const Pending current = pending.back();
+        pending.pop_back();
+        StfsFileListing *listing = current.listing;
+
+        // Path indicators are 16-bit and 0xFFFF is the root's, so a folder at
+        // index 0xFFFF or above cannot hold anything; looking up its index
+        // would hand it the root's entries again.
+        if (listing != out && listing->folder.entryIndex >= 0xFFFF)
+            continue;
+
+        const auto found = children.find(listing->folder.entryIndex);
+        if (found == children.end())
+            continue;
+
+        if (current.depth >= kMaxFolderDepth)
+            throw XboxInternals::Error("STFS: The folders are nested too deeply.\n");
+
+        for (const StfsFileEntry *entry : found->second)
         {
-            // add it if it's a file
-            if (!isDirectory)
-                out->fileEntries.push_back(fullListing->fileEntries.at(i));
-            // if it's a directory and not the current directory, then add it
-            else if (isDirectory && fullListing->fileEntries.at(i).entryIndex != out->folder.entryIndex)
+            if (!XboxInternals::HasFlag(entry->flags, FileEntryFlags::Folder))
+                listing->fileEntries.push_back(*entry);
+            // a folder listing itself as its own parent is skipped
+            else if (entry->entryIndex != listing->folder.entryIndex)
             {
-                StfsFileListing fl;
-                fl.folder = fullListing->fileEntries.at(i);
-                out->folderEntries.push_back(fl);
+                StfsFileListing folder;
+                folder.folder = *entry;
+                listing->folderEntries.push_back(folder);
             }
         }
-    }
 
-    // for every folder added, add the files to them
-    for (u32 i = 0; i < out->folderEntries.size(); i++)
-        AddToListing(fullListing, &out->folderEntries.at(i));
+        // The folder's own list is complete, so these pointers stay valid.
+        for (StfsFileListing &folder : listing->folderEntries)
+            pending.push_back({&folder, current.depth + 1});
+    }
 }
 
 void StfsPackage::RemoveFile(StfsFileEntry entry)
@@ -443,6 +482,11 @@ void StfsPackage::FindDirectoryListing(std::vector<std::string> locationOfDirect
 {
     if (out == nullptr || start == nullptr || *out != nullptr)
         return;
+
+    // Every new entry's folder is looked up here, so this also keeps a new
+    // folder or file from nesting deeper than a package may be read back.
+    if (locationOfDirectory.size() >= kMaxFolderDepth)
+        throw XboxInternals::Error("STFS: The folders are nested too deeply.\n");
 
     if (locationOfDirectory.empty())
     {

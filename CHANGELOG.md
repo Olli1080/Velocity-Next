@@ -352,6 +352,9 @@
   Covered by `GpdSync.AnEntryIsQueuedOnce`.
 - The dashboard GPD writes FILETIME 0 for a game never played. It skipped
   the field instead, leaving whatever the entry held there before.
+- Image entries, context settings and binary settings that extend past the
+  end of the file throw before their data is allocated. A corrupt length
+  allocated up to 4 GiB first.
 
 ### 🏅 Profile editor
 
@@ -419,6 +422,12 @@
   or code points above U+10FFFF. `tests/verify_cli.py` checks both, and
   passes again.
 
+### 📀 Disc images
+
+- `IsoImage::GetFileEntry` throws for a name that a folder does not have. It
+  kept the folder itself as the match and looked for the name again, forever,
+  which hung the app. Covered by `Robustness.IsoLookupOfAMissingFile`.
+
 ### 💿 SVOD / GOD
 
 - Enhanced packages are detected by flag bit `0x40` again (the kernel rejects
@@ -464,6 +473,23 @@
   the 16-bit table block count, throw instead of wrapping.
 - The block cache marked itself empty with `(Level)-1`, a value outside the
   enum; an empty cache is marked by block number `0xFFFFFFFF` alone now.
+- A package whose file table's block chain comes back to a block is refused.
+  The chain was followed for the stored block count, up to 0xFFFF blocks, so
+  a 54 KB file listed the same 64 entries over 40,000 times. Sorting the entries
+  into their folders is linear now; it scanned the whole table once per
+  folder. Covered by `Stfs.FileTableChainLoop`.
+- Folders nest at most 128 deep. Copying, walking and searching the listing
+  recurses once per level, so a long chain of nested folders overflowed the
+  stack. A deeper package is refused, and a folder or file is not created
+  deeper than a package may be read back (`Stfs.FolderNestingLimit`). A folder
+  at index 0xFFFF, which is the root's index, no longer gets the root's entries
+  as its own.
+- Thumbnail sizes are checked against the header's fixed 0x4000-byte fields.
+  A larger size read from a package was allocated as it was, up to 4 GiB, and
+  read into the next field. On saving, a size beyond the image read past it
+  and a larger image overwrote the title thumbnail or the installer data;
+  `WriteMetaData` throws before writing anything now. Covered by
+  `Stfs.ThumbnailSizes`.
 
 ### 🕒 FATX
 
@@ -515,6 +541,10 @@
   the console's check: the serial, firmware and model strings are compared
   with the drive's ATA IDENTIFY data, and `msLogoHash` is said to be the SHA-1
   of the logo; neither is checked.
+- The logo size in a hard drive's security sector is checked: the logo has to
+  end before the system cache partition. A corrupt size was allocated as it
+  was, up to 4 GiB. Such a drive still opens, with an empty logo, and
+  extracting or replacing its security blob throws.
 
 ### 🧩 XEX
 
@@ -556,6 +586,10 @@
   instead of infinity or NaN. Only the frame count and rate of the animation
   block are read; the keyframes after them stay unparsed, since their layout
   is not publicly described.
+- A color table with more entries than the file can hold, and a block that
+  extends past the end of the file, throw before their memory is allocated.
+  A corrupt count asked for up to 96 GiB. Covered by
+  `Robustness.AvatarColorTableCount`.
 
 ### 🔑 KeyVault
 
@@ -698,6 +732,18 @@
     was stored as 44) and hex numbers take up to 8 digits.
   - The dialog stays open when writing fails, and the GUID's message asks for
     32 digits instead of 16.
+- A video's Season ID is saved. `WriteMetaData` read it back from the file
+  where it should have written it, so a changed Season ID was lost and the
+  old one was shown again.
+- The thumbnail and title thumbnail sizes can be set from 0 to the size of
+  the image, not to any number. A larger size made saving read past the image
+  into the header's next field.
+- The creation wizard takes only a 64x64 thumbnail. It refused an image only
+  when neither side was 64 pixels.
+- The overall progress of an extraction counts every file once. The worker
+  thread reset the dialog's previous progress at the start of each file while
+  updates for the file before were still queued for the GUI thread, which then
+  counted them again; the GUI thread keeps that value by itself now.
 
 ### 🎮 Game Adder
 

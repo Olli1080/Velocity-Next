@@ -282,9 +282,12 @@ GdfxFileEntry* IsoImage::GetFileEntry(std::string filePath) {
     size_t separatorIndex = filePath.find('\\');
     
     // Iterate over all directories in the path
-    GdfxFileEntry *foundFileEntry = nullptr;
     while (true) {
         std::string entryName = filePath.substr(0, separatorIndex);
+
+        // Reset per level: the previous level's match must not count as one
+        // here, or a missing name loops forever.
+        GdfxFileEntry *foundFileEntry = nullptr;
         
         // Find the entry in the current directory
         for (size_t i = 0; i < curDirectory->size(); i++) {

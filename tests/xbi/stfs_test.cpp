@@ -1013,3 +1013,133 @@ TEST(Stfs, FileTableSpanningBlocks)
 
     std::filesystem::remove(path, ignored);
 }
+
+namespace
+{
+    void PatchFile(const std::filesystem::path &path, std::streamoff offset, const std::vector<u8> &bytes)
+    {
+        std::fstream file(path, std::ios::binary | std::ios::in | std::ios::out);
+        file.seekp(offset);
+        file.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    }
+}
+
+// Each thumbnail has a fixed 0x4000-byte field. A size beyond the image read
+// past it while saving, a larger image overwrote the next field, and a size
+// read from the file was allocated as it was, up to 4 GiB.
+TEST(Stfs, ThumbnailSizes)
+{
+    std::error_code ignored;
+    const std::filesystem::path path = TempPath("stfs_thumbnails.bin");
+    std::filesystem::remove(path, ignored);
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
+        XContentHeader &header = *package.metaData;
+
+        header.thumbnailImage.assign(0x20, 0xCD);
+        header.thumbnailImageSize = 0x20 + 0x100;
+        EXPECT_THROW(header.WriteMetaData(), XboxInternals::Error);
+
+        header.thumbnailImage.assign(XContentHeader::kMaxThumbnailSize + 1, 0xCD);
+        header.thumbnailImageSize = XContentHeader::kMaxThumbnailSize + 1;
+        EXPECT_THROW(header.WriteMetaData(), XboxInternals::Error);
+
+        header.thumbnailImage.assign(XContentHeader::kMaxThumbnailSize, 0xCD);
+        header.thumbnailImageSize = XContentHeader::kMaxThumbnailSize;
+        header.titleThumbnailImage.assign(0x20, 0xEF);
+        header.titleThumbnailImageSize = 0x20;
+        header.WriteMetaData();
+    }
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path));
+        EXPECT_EQ(package.metaData->thumbnailImage,
+                std::vector<u8>(XContentHeader::kMaxThumbnailSize, 0xCD));
+        EXPECT_EQ(package.metaData->titleThumbnailImage, std::vector<u8>(0x20, 0xEF));
+    }
+
+    // the title thumbnail's size field, big endian, just past the field's end
+    PatchFile(path, 0x1716, {0x00, 0x00, 0x40, 0x01});
+    EXPECT_THROW(StfsPackage(Utils::PathToUtf8(path)), XboxInternals::Error);
+
+    std::filesystem::remove(path, ignored);
+}
+
+// The file table's block chain was followed for the stored block count, up
+// to 0xFFFF blocks, without noticing that it came back to a block. A small
+// file then listed the same entries thousands of times, and sorting them into
+// folders took quadratic time: opening the package hung.
+TEST(Stfs, FileTableChainLoop)
+{
+    std::error_code ignored;
+    const std::filesystem::path path = TempPath("stfs_table_loop.bin");
+    std::filesystem::remove(path, ignored);
+
+    u32 firstTableBlock = 0;
+    u32 hashEntry = 0;
+    {
+        // 70 folders take two table blocks
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
+        for (int i = 0; i < 70; i++)
+            package.CreateFolder("d" + std::to_string(i));
+        ASSERT_EQ(package.metaData->stfsVolumeDescriptor.fileTableBlockCount, 2);
+        firstTableBlock = package.metaData->stfsVolumeDescriptor.fileTableBlockNum;
+        hashEntry = package.GetHashAddressOfBlock(firstTableBlock);
+    }
+
+    // point the first table block's next block back at itself
+    PatchFile(path, hashEntry + 0x15, {static_cast<u8>(firstTableBlock >> 16),
+            static_cast<u8>(firstTableBlock >> 8), static_cast<u8>(firstTableBlock)});
+    try
+    {
+        StfsPackage package(Utils::PathToUtf8(path));
+        ADD_FAILURE() << "a looping file table opened";
+    }
+    catch (const XboxInternals::Error &error)
+    {
+        EXPECT_NE(std::string(error.what()).find("loops"), std::string::npos) << error.what();
+    }
+
+    std::filesystem::remove(path, ignored);
+}
+
+// Folders nested deeper than the listing can be read back are refused when
+// they are made, so a package Velocity wrote always opens again.
+TEST(Stfs, FolderNestingLimit)
+{
+    std::error_code ignored;
+    const std::filesystem::path path = TempPath("stfs_nesting.bin");
+    std::filesystem::remove(path, ignored);
+
+    std::string deepest;
+    {
+        StfsPackage package(Utils::PathToUtf8(path), StfsPackageFlags::Create);
+        std::string folder;
+        bool refused = false;
+        for (int depth = 1; depth <= 200 && !refused; depth++)
+        {
+            const std::string next = folder.empty() ? "f" : folder + "\\f";
+            try
+            {
+                package.CreateFolder(next);
+                folder = next;
+            }
+            catch (const XboxInternals::Error &)
+            {
+                refused = true;
+            }
+        }
+        EXPECT_TRUE(refused);
+        deepest = folder;
+        u8 byte = 0x5A;
+        package.InjectData(&byte, 1, deepest + "\\file.bin");
+    }
+
+    {
+        StfsPackage package(Utils::PathToUtf8(path));
+        EXPECT_TRUE(package.FileExists(deepest + "\\file.bin"));
+    }
+
+    std::filesystem::remove(path, ignored);
+}

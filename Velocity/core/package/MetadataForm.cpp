@@ -81,6 +81,19 @@ namespace
             return true;
         }
 
+        // An image size can be lowered but not raised past the image it
+        // describes, which also keeps it within the header's 0x4000-byte field.
+        bool imageSize(const QString &text, const QString &name, u32 &field, size_t imageBytes)
+        {
+            const u64 maximum = std::min<u64>(imageBytes, XContentHeader::kMaxThumbnailSize);
+            const std::optional<u64> value = ParseDecimal(text, maximum);
+            if (!value)
+                return fail("Invalid Value", "The " + name + " must be a number from 0 to " +
+                        QString::number(maximum) + ", the size of the image.");
+            writes.push_back([&field, v = *value] { field = static_cast<u32>(v); });
+            return true;
+        }
+
         bool bytes(const QString &text, const QString &name, u8 *field, size_t length)
         {
             QString digits = text;
@@ -175,8 +188,10 @@ namespace
                 !c.text(form.displayDescription, "Display Description", header.displayDescription) ||
                 !c.text(form.publisherName, "Publisher Name", header.publisherName) ||
                 !c.text(form.titleName, "Title Name", header.titleName) ||
-                !c.number(form.thumbnailImageSize, "Thumbnail Image Size", header.thumbnailImageSize) ||
-                !c.number(form.titleThumbnailImageSize, "Title Thumbnail Image Size", header.titleThumbnailImageSize))
+                !c.imageSize(form.thumbnailImageSize, "Thumbnail Image Size", header.thumbnailImageSize,
+                        header.thumbnailImage.size()) ||
+                !c.imageSize(form.titleThumbnailImageSize, "Title Thumbnail Image Size",
+                        header.titleThumbnailImageSize, header.titleThumbnailImage.size()))
             return false;
 
         if (IsUpdate(header.installerType))
