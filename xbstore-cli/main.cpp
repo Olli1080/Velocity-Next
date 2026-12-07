@@ -4,6 +4,7 @@
 //   xbstore-cli plan    [--json] [options] <iso>...
 //   xbstore-cli extract --out <dir> [options] <iso>...
 //   xbstore-cli header  --json <package>...        (only when built with Botan, see CMakeLists.txt)
+//   xbstore-cli resource --out <file> <default.xex>   the title's resource (XDBF: its names and icon)
 //
 // options: --set <TopLevelName>=games|content|skip   (applies to every disc; repeatable)
 //          --prefix-len <n>   on-console path length in front of a planned path (FATX limit 240)
@@ -11,11 +12,12 @@
 //
 // `xbstore-cli --help` and `xbstore-cli <command> --help` print the same from the CLI11 definitions in main().
 //
-// Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused.
+// Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused / no such resource.
 
 #include "discextractplan.h"
 
 #include <XboxInternals/Disc/ISO.h>
+#include <XboxInternals/Xex/Xex.h>
 
 #include <CLI/CLI.hpp>
 #include <nlohmann/json.hpp>
@@ -567,6 +569,26 @@ int cmdHeader(const Options &opt)
 
 #endif // XBSTORE_WITH_HEADER
 
+// A XEX names its title's resource after the title ID; Xex decrypts and unpacks the image to reach it.
+int cmdResource(const Options &opt)
+{
+    Xex xex(opt.isos.front());
+    const std::string wanted = std::format("{:08X}", xex.GetTitleID());
+    for (const auto &entry : xex.GetResourceFileInfo())
+    {
+        std::string name = entry.name.substr(0, entry.name.find('\0'));
+        for (char &c : name)
+            c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        if (name == wanted)
+        {
+            xex.ExtractResource(entry.name, opt.outDir);
+            return 0;
+        }
+    }
+    std::fprintf(stderr, "resource: no resource named %s\n", wanted.c_str());
+    return 2;
+}
+
 // --set Name=games|content|skip
 std::string checkOverride(const std::string &value)
 {
@@ -593,7 +615,8 @@ int main(int argc, char **argv)
     CLI::App app{"List, plan and extract Xbox 360 disc images you dumped from your own discs.", "xbstore-cli"};
     argv = app.ensure_utf8(argv);
     app.require_subcommand(1);
-    app.footer("Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused.");
+    app.footer("Exit codes: 0 ok, 1 usage or I/O error, 2 plan has FATX errors (plan) / extraction refused /"
+               " no such resource.");
 
     Options opt;
     std::vector<std::string> sets;
@@ -616,6 +639,10 @@ int main(int argc, char **argv)
     CLI::App *header = app.add_subcommand("header", "Print the XContent header of packages (needs a Botan build)");
     header->add_flag("--json", opt.json, "Print JSON (the only output format)")->required();
     header->add_option("package", opt.isos, "Packages (STFS/SVOD)")->required();
+
+    CLI::App *resource = app.add_subcommand("resource", "Write the title's resource (names and icon) of a XEX");
+    resource->add_option("--out", opt.outDir, "Output file")->required();
+    resource->add_option("xex", opt.isos, "default.xex")->required()->expected(1);
 
     try
     {
@@ -641,6 +668,7 @@ int main(int argc, char **argv)
         if (*list) return cmdList(opt);
         if (*plan) return cmdPlan(opt);
         if (*extract) return cmdExtract(opt);
+        if (*resource) return cmdResource(opt);
 #ifdef XBSTORE_WITH_HEADER
         return cmdHeader(opt);
 #else

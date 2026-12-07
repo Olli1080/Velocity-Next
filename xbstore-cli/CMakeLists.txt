@@ -49,6 +49,13 @@ target_sources(xbstore-cli PRIVATE
   ${XI}/src/Cryptography/XeCrypt.cpp
   ${XI}/src/Gpd/XdbfHelpers.cpp
   ${XI}/src/AvatarAsset/AssetHelpers.cpp
-  ${XI}/src/IO/MemoryIO.cpp)
+  ${XI}/src/IO/MemoryIO.cpp
+  ${XI}/src/Xex/Xex.cpp
+  ${XI}/src/Xex/XexLzxDecoder.cpp
+  ${XI}/src/Xex/LzxBitReader.cpp
+  ${XI}/src/Xex/LzxHuffman.cpp
+  ${XI}/src/IO/XexAesIO.cpp
+  ${XI}/src/IO/XexBaseIO.cpp
+  ${XI}/src/IO/XexZeroBasedCompressionIO.cpp)
 target_compile_definitions(xbstore-cli PRIVATE XBSTORE_WITH_HEADER)
 target_link_libraries(xbstore-cli PRIVATE botan::botan-static)
