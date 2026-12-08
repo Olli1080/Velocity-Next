@@ -40,14 +40,11 @@ def tree_files(root):
 
 
 def check_header(cli, work):
-    """`header --json` on synthetic packages; skipped when the CLI was built without Botan (exit code 3)."""
+    """`header --json` on synthetic packages."""
     pkg_dir = os.path.join(work, "pkgs")
     pkg.main(pkg_dir)
     names = ["dlc.pkg", "update.pkg", "game.pkg", "badhash.pkg", "truncated.pkg", "bound.pkg", "notpkg.txt"]
     rc, out, err = run(cli, "header", "--json", *[os.path.join(pkg_dir, n) for n in names])
-    if rc == 3:
-        print("skipped: header checks (xbstore-cli built without Botan)")
-        return
     check(rc == 0, f"header exits 0 ({rc}: {err.strip()})")
     got = {os.path.basename(p["path"]): p for p in json.loads(out)["packages"]}
     expected = json.load(open(os.path.join(pkg_dir, "expected.json")))

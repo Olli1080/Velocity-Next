@@ -206,6 +206,7 @@ if(EXISTS "${_botan_upstream_port}" AND EXISTS "${_botan_overlay_port}")
 endif()
 
 find_package(Botan 3 CONFIG REQUIRED)
+include(cmake/BotanDebugLibrary.cmake)
 
 # ====================================================================
 # BUILD CONFIGURATION SUMMARY

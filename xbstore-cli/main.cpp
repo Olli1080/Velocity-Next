@@ -22,7 +22,6 @@
 #include <CLI/CLI.hpp>
 #include <nlohmann/json.hpp>
 
-#ifdef XBSTORE_WITH_HEADER
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Hex.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
@@ -32,7 +31,6 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
-#endif
 
 #include <cstdint>
 #include <cstdio>
@@ -314,8 +312,6 @@ int cmdExtract(const Options &opt)
     return 0;
 }
 
-#ifdef XBSTORE_WITH_HEADER
-
 // ---- header: what the XContent header (STFS/SVOD, LIVE/PIRS/CON) of a package says ----------------
 
 std::string wideToUtf8(const std::wstring &w)
@@ -567,8 +563,6 @@ int cmdHeader(const Options &opt)
     return 0;
 }
 
-#endif // XBSTORE_WITH_HEADER
-
 // A XEX names its title's resource after the title ID; Xex decrypts and unpacks the image to reach it.
 int cmdResource(const Options &opt)
 {
@@ -669,12 +663,7 @@ int main(int argc, char **argv)
         if (*plan) return cmdPlan(opt);
         if (*extract) return cmdExtract(opt);
         if (*resource) return cmdResource(opt);
-#ifdef XBSTORE_WITH_HEADER
         return cmdHeader(opt);
-#else
-        std::fprintf(stderr, "header: this build has no Botan; rebuild with the vcpkg toolchain (see xbstore-cli/CMakeLists.txt)\n");
-        return 3;
-#endif
     }
     catch (const std::exception &e)
     {

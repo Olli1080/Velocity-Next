@@ -35,6 +35,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 target_link_libraries(xbstore-cli PRIVATE CLI11::CLI11 nlohmann_json::nlohmann_json)
 
 find_package(Botan 3 CONFIG REQUIRED)
+include(${CMAKE_CURRENT_LIST_DIR}/../cmake/BotanDebugLibrary.cmake)
 target_sources(xbstore-cli PRIVATE
   ${XI}/src/Stfs/XContentHeader.cpp
   ${XI}/src/Stfs/StfsDefinitions.cpp
@@ -57,5 +58,4 @@ target_sources(xbstore-cli PRIVATE
   ${XI}/src/IO/XexAesIO.cpp
   ${XI}/src/IO/XexBaseIO.cpp
   ${XI}/src/IO/XexZeroBasedCompressionIO.cpp)
-target_compile_definitions(xbstore-cli PRIVATE XBSTORE_WITH_HEADER)
 target_link_libraries(xbstore-cli PRIVATE botan::botan-static)
