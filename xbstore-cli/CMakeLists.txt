@@ -47,6 +47,8 @@ target_sources(xbstore-cli PRIVATE
   ${XI}/src/Stfs/IXContentHeader.cpp
   ${XI}/src/IO/StfsIO.cpp
   ${XI}/src/Utils.cpp
+  ${XI}/src/Account/Account.cpp
+  ${XI}/src/Account/AccountHelpers.cpp
   ${XI}/src/Cryptography/XeCrypt.cpp
   ${XI}/src/Gpd/XdbfHelpers.cpp
   ${XI}/src/AvatarAsset/AssetHelpers.cpp

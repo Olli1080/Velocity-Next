@@ -5,6 +5,7 @@
 //   xbstore-cli extract --out <dir> [options] <iso>...
 //   xbstore-cli header  --json <package>...        (only when built with Botan, see CMakeLists.txt)
 //   xbstore-cli resource --out <file> <default.xex>   the title's resource (XDBF: its names and icon)
+//   xbstore-cli profile --json <package>              gamertag and XUID of a profile
 //
 // options: --set <TopLevelName>=games|content|skip   (applies to every disc; repeatable)
 //          --prefix-len <n>   on-console path length in front of a planned path (FATX limit 240)
@@ -22,9 +23,13 @@
 #include <CLI/CLI.hpp>
 #include <nlohmann/json.hpp>
 
+#include <XboxInternals/Error.h>
 #include <XboxInternals/IO/FileIO.h>
 #include <XboxInternals/Hex.h>
 #include <XboxInternals/Stfs/XContentHeader.h>
+#include <XboxInternals/Stfs/StfsPackage.h>
+#include <XboxInternals/Account/Account.h>
+#include <XboxInternals/Utils.h>
 
 #include <botan/hash.h>
 
@@ -563,6 +568,33 @@ int cmdHeader(const Options &opt)
     return 0;
 }
 
+// A profile keeps its gamertag in the encrypted "Account" file inside the package.
+int cmdProfile(const Options &opt)
+{
+    // removes the extracted file however the command ends
+    struct Temporary
+    {
+        std::string path = Utils::GetTemporaryFileName();
+        ~Temporary() { Utils::DeleteLocalFile(path); }
+    } account;
+
+    StfsPackage package(opt.isos.front());
+    package.ExtractFile("Account", account.path);
+
+    // the file does not say which kind of console encrypted it; the wrong key is refused
+    std::unique_ptr<Account> data;
+    try
+    {
+        data = std::make_unique<Account>(account.path, true, ConsoleType::Retail);
+    }
+    catch (const XboxInternals::Error &)
+    {
+        data = std::make_unique<Account>(account.path, true, ConsoleType::DevKit);
+    }
+    printJson({{"gamertag", wideToUtf8(data->GetGamertag())}, {"xuid", std::format("{:016X}", data->GetXUID())}});
+    return 0;
+}
+
 // A XEX names its title's resource after the title ID; Xex decrypts and unpacks the image to reach it.
 int cmdResource(const Options &opt)
 {
@@ -634,6 +666,10 @@ int main(int argc, char **argv)
     header->add_flag("--json", opt.json, "Print JSON (the only output format)")->required();
     header->add_option("package", opt.isos, "Packages (STFS/SVOD)")->required();
 
+    CLI::App *profile = app.add_subcommand("profile", "Print the gamertag and XUID of a profile package");
+    profile->add_flag("--json", opt.json, "Print JSON (the only output format)")->required();
+    profile->add_option("package", opt.isos, "Profile package")->required()->expected(1);
+
     CLI::App *resource = app.add_subcommand("resource", "Write the title's resource (names and icon) of a XEX");
     resource->add_option("--out", opt.outDir, "Output file")->required();
     resource->add_option("xex", opt.isos, "default.xex")->required()->expected(1);
@@ -663,6 +699,7 @@ int main(int argc, char **argv)
         if (*plan) return cmdPlan(opt);
         if (*extract) return cmdExtract(opt);
         if (*resource) return cmdResource(opt);
+        if (*profile) return cmdProfile(opt);
         return cmdHeader(opt);
     }
     catch (const std::exception &e)
